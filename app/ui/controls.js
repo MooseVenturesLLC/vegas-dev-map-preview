@@ -276,7 +276,7 @@
       '<div class="sc-row"><span class="sc-l">Show it on the site</span><button type="button" class="sc-sw" role="switch" data-show="' + esc(r.id) + '" aria-checked="' + !r.hidden + '" aria-label="Show it on the site"><i></i></button></div>' +
       field(F + '"name"', 'Name', r.v('name'), { max: 120 }) +
       '<div class="sc-field"><label for="sc-f-cat">Group</label><div class="sc-select"><select id="sc-f-cat" data-pf="category">' + val('menu.order').map(function (g) { return '<option value="' + g + '"' + (g === ct ? ' selected' : '') + '>' + esc(gname(g)) + '</option>'; }).join('') + '</select>' + ic('down') + '</div></div>' +
-      '<div class="sc-seg-w"><span class="sc-l">Status</span><div class="sc-seg" role="radiogroup" aria-label="Status">' + ['planned', 'construction'].map(function (s) { return '<button type="button" role="radio" data-st="' + s + '" aria-checked="' + (s === st) + '">' + H.STATUSES[s].label + '</button>'; }).join('') + '</div></div>' +
+      '<div class="sc-seg-w"><span class="sc-l">Status</span><div class="sc-seg" role="radiogroup" aria-label="Status">' + ['construction', 'planned'].map(function (s) { return '<button type="button" role="radio" data-st="' + s + '" aria-checked="' + (s === st) + '">' + H.STATUSES[s].label + '</button>'; }).join('') + '</div></div>' +
       field(F + '"cost"', 'Cost', c === null || c === undefined ? '' : costWords(c), { max: 40, ph: 'Not disclosed', hint: costHint(c) }) +
       field(F + '"completion"', 'Estimated completion', r.v('completion'), { max: 40, ph: 'Such as 2028' }) +
       field(F + '"location"', 'Place', r.v('location'), { max: 160 }) +
@@ -509,7 +509,7 @@
     if (on || !VS.dev()) return;
     var dash = document.querySelector('#vdm-ui .vdm-dash'); if (!dash) return;
     on = true; ctx = S.ctx;
-    if (!link) { link = document.createElement('link'); link.rel = 'stylesheet'; link.href = new URL('controls.css?v=1222105451', HERE).href; }
+    if (!link) { link = document.createElement('link'); link.rel = 'stylesheet'; link.href = new URL('controls.css?v=1222110847', HERE).href; }
     document.head.appendChild(link);
     btn = document.createElement('button'); btn.type = 'button'; btn.className = 'vdm-appr sc-open-b'; btn.setAttribute('aria-expanded', 'false'); btn.innerHTML = '<span>Site controls</span><span class="vdm-appr-n" aria-hidden="true" hidden></span>';
     btn.addEventListener('click', function () { if (open) hide(); else show(); });

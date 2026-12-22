@@ -554,16 +554,11 @@
       var l = P.filter(function (p) { return p.status === k; }), c = costed(l);
       var lb = VDMData.STATUSES[k].label; return { k: k, label: lb.charAt(0) + lb.slice(1).toLowerCase(), n: l.length, c: c.length, sum: sum(c) };
     });
-    // the sentence: the larger by projects, and by disclosed cost (they may differ)
-    var take;
+    // the sentence: under construction first, always (the partner's note 11): its share of the projects, then of the disclosed cost
+    var take, uc = SR[0], all = uc.n === n ? uc : SR[1];
     if (!n) take = 'No project in this choice.';
-    else {
-      var byN = SR[0].n >= SR[1].n ? SR[0] : SR[1], byM = SR[0].sum >= SR[1].sum ? SR[0] : SR[1];
-      var nT = (byN.n === n ? 'All are ' : share(byN.n, n) + ' are ') + byN.label.toLowerCase();
-      if (!tot) take = nT + '; none discloses a cost.';
-      else if (byM === byN || SR[0].sum === SR[1].sum) take = nT + ', with ' + share(byM.sum, tot) + ' of the disclosed cost.';
-      else take = nT + '; ' + byM.label.toLowerCase() + ' hold ' + share(byM.sum, tot) + ' of the disclosed cost.';
-    }
+    else if (all.n === n) take = 'All are ' + all.label.toLowerCase() + (tot ? '.' : '; none discloses a cost.');
+    else take = share(uc.n, n) + ' are under construction' + (!tot ? '; none discloses a cost.' : uc.sum ? ', with ' + share(uc.sum, tot) + ' of the disclosed cost.' : ', with none of the disclosed cost.');
     function bar(kind) {
       var total = kind === 'n' ? n : tot;
       var segs = SR.filter(function (r) { return (kind === 'n' ? r.n : r.sum) > 0; }).map(function (r) {

@@ -18,8 +18,8 @@
     transportation: { key: 'transportation', label: 'Transportation', color: '#5de2ef', order: 3 }
   };
   var STATUSES = {
-    planned: { key: 'planned', label: 'Planned', order: 1 },
-    construction: { key: 'construction', label: 'Under Construction', order: 2 }
+    construction: { key: 'construction', label: 'Under Construction', order: 1 },   /* under construction first, everywhere (the partner's review, 2026-12-22) */
+    planned: { key: 'planned', label: 'Planned', order: 2 }
   };
 
   function str(v) { return v === null || v === undefined ? '' : String(v).trim(); }
