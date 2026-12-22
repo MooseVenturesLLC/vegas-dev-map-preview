@@ -79,7 +79,8 @@
   function ic(name, cls) { return '<svg class="i' + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24" aria-hidden="true"><path d="' + P[name] + '"/></svg>'; }
   function glyph(p) { return '<i class="vdm-g' + (p.status === 'planned' ? ' is-planned' : '') + '" aria-hidden="true"></i>'; }
   function catVars(ck) { return '--c:' + (CATS[ck] ? CATS[ck].color : '#6b7280') + ';--t:var(--t-' + ck + ',#cfd5de)'; }
-  function matches(p, q) { return !q || (p.name + ' ' + p.statusLabel).toLowerCase().indexOf(q) >= 0; }
+  var KNOWN_AS = { '1483': 'The Mirage' };   // a name people still search by that the project's own name no longer has
+  function matches(p, q) { return !q || (p.name + ' ' + p.statusLabel + ' ' + (KNOWN_AS[p.id] || '')).toLowerCase().indexOf(q) >= 0; }
   /* no widows (owner, 2026-12-21: "no widows, that's very important"): join the last two words with a no-break space,
      so a name or a paragraph never ends on one word alone; the visible words never change. Works on escaped html and only
      touches the plain text after the last tag. The CSS asks for balanced (names) and pretty (paragraphs) lines first; this
@@ -1298,7 +1299,7 @@
     var el = document.createElement('div'); el.className = 'vdm-dashlayer is-loading'; el.hidden = true;
     el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Project Dashboard');
     el.innerHTML = '<p class="vdm-dashlayer-wait">Opening the dashboard</p>';
-    var fr = document.createElement('iframe'); fr.title = 'Project Dashboard'; fr.src = DASH + 'index.html?layer=1&v=1222110847';
+    var fr = document.createElement('iframe'); fr.title = 'Project Dashboard'; fr.src = DASH + 'index.html?layer=1&v=1222111412';
     el.appendChild(fr); document.body.appendChild(el); DSH.el = el; DSH.fr = fr;
   }
   function dashOpen(fromHistory, noPause) {
@@ -1469,7 +1470,7 @@
     var el = document.createElement('div'); el.className = 'vdm-approvelayer is-loading'; el.hidden = true;
     el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Dev mode');
     el.innerHTML = '<p class="vdm-approvelayer-wait">Opening dev mode</p>';
-    var fr = document.createElement('iframe'); fr.title = 'Dev mode'; fr.src = APPR + 'index.html?layer=1&v=1222110847';
+    var fr = document.createElement('iframe'); fr.title = 'Dev mode'; fr.src = APPR + 'index.html?layer=1&v=1222111412';
     el.appendChild(fr); document.body.appendChild(el); APR.el = el; APR.fr = fr;
   }
   function apprOpen(fromHistory, noPause) {

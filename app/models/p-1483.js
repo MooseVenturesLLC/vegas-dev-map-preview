@@ -1,4 +1,4 @@
-/* Hard Rock Rebrand of the Mirage (id 1483), Tourism, Under Construction.
+/* Hard Rock Las Vegas (id 1483), Tourism, Under Construction.
    Site pictures: _photos/1483/hero.jpg (the Strip at dusk from the south, the guitar lit behind Caesars Palace),
    _photos/1483/gallery-1.jpg (the guitar face on from the south: two blues of glass, white floor lines, darker pickguard,
    white neck with strings, curved balconies up the east horn, the renovated tri-tower in blue glass to the west).
@@ -9,7 +9,7 @@
    blue-tinted glass" with "exterior sheathing" on the lower portion (Aug 2026), built on the volcano site, the Mirage
    tri-tower kept and renovated. */
 VDMModels.define('1483', {
-  name: 'Hard Rock Rebrand of the Mirage',
+  name: 'Hard Rock Las Vegas',
   archetype: 'hotel tower (guitar) with the renovated resort',
   status: 'Under Construction',
   clear: 70,
