@@ -321,13 +321,16 @@
         ctx.requestFrame(); setTimeout(rel, 60);
       }
       if (ctx.query.get('fixes') === '0') { finish([]); return; }
-      fetch(new URL('../data/building-fixes.json?v=1222111640', SRC).href).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (d) {
+      fetch(new URL('../data/building-fixes.json?v=1222112007', SRC).href).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (d) {
         var out = [];
-        (d && Array.isArray(d.buildings) ? d.buildings : []).forEach(function (b) {
-          var p = b && b.point, h = b && +b.height_m;
-          if (p && isFinite(+p[0]) && isFinite(+p[1]) && Math.abs(+p[0]) <= 180 && Math.abs(+p[1]) <= 90 && h > 0 && h < 900) out.push([+p[0], +p[1], h]);
-        });
-        finish(out);
+        function put(lng, lat, h, fl) { if (isFinite(lng) && isFinite(lat) && Math.abs(lng) <= 180 && Math.abs(lat) <= 90 && h > 0 && h < 900) out.push(lng, lat, h, fl); }
+        (d && Array.isArray(d.buildings) ? d.buildings : []).forEach(function (b) { var p = b && b.point; if (p) put(+p[0], +p[1], +b.height_m, 0); });
+        /* the City of Las Vegas downtown layer, one short row per building (city.columns names the fields): flag 1, plus 2 for
+           a flat roof or 4 for a pitched one */
+        var C = d && d.city, cols = C && C.columns, rows = C && C.rows;
+        if (Array.isArray(cols) && Array.isArray(rows)) { var iL = cols.indexOf('lng'), iT = cols.indexOf('lat'), iH = cols.indexOf('height_m'), iR = cols.indexOf('roof');
+          if (iL >= 0 && iT >= 0 && iH >= 0) rows.forEach(function (w) { if (Array.isArray(w)) put(+w[iL], +w[iT], +w[iH], 1 | (iR >= 0 && w[iR] === 'F' ? 2 : iR >= 0 && w[iR] === 'P' ? 4 : 0)); }); }
+        finish(out.length ? new Float64Array(out) : []);
       }).catch(function (e) { console.warn('buildings: height fixes not used (' + (e && e.message || e) + ')'); finish([]); });
     })();
     var own = {

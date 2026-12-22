@@ -57,28 +57,41 @@
   /* squared distance from a point to the nearest edge of a ring */
   function ringD2(x, z, r) { var best = 1e18, n = r.length; for (var i = 0, j = n - 2; i < n; j = i, i += 2) { var ax = r[j], az = r[j + 1], dx = r[i] - ax, dz = r[i + 1] - az, L2 = dx * dx + dz * dz || 1,
     t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2)), ex = ax + dx * t - x, ez = az + dz * t - z, d = ex * ex + ez * ez; if (d < best) best = d; } return best; }
-  /* sourced height corrections (data/building-fixes.json, read by buildings.js, which passes params.fixes = [[lng, lat,
-     metres], ...] only when the file has entries). For each entry the smallest footprint that contains its point takes its
-     height; failing that, the nearest footprint whose outline passes within 4 m. The match is made over EVERY drawn
-     footprint of the tile's data, whole and unclipped, before this tile's own filters, so a building cut by a tile edge gets
-     the same height in both tiles and an outline round a tower part never takes the part's height. Nothing else changes. */
+  /* sourced height corrections (data/building-fixes.json, read by buildings.js, which passes params.fixes as one flat
+     Float64Array [lng, lat, metres, flags, ...] only when the file has entries; flags: 1 = from the City of Las Vegas
+     downtown layer (the height is the walls' height whatever the kind), 2 = the city says a flat roof, 4 = a pitched roof).
+     For each entry the smallest footprint that contains its point takes its height; failing that, the nearest footprint
+     whose outline passes within 4 m. The match is made over EVERY drawn footprint of the tile's data, whole and unclipped,
+     before this tile's own filters, so a building cut by a tile edge gets the same height in both tiles and an outline round
+     a tower part never takes the part's height. Thousands of entries stay cheap: entries far from the tile are dropped by
+     longitude and latitude before any work, footprints sit in a 32 m grid, and a footprint is found in the list by its own
+     ring (the list keeps the very ring the data gave). Nothing else changes. */
   function applyFixes(list, feats, tile, env, params) {
     var F = params && params.fixes; if (!F || !F.length || !list.length) return;
-    var reach = tile.size / 2 + 400, pts = [];
-    for (var i = 0; i < F.length; i++) { var p = env.toLocal(F[i][0], F[i][1]); if (Math.abs(p[0]) <= reach && Math.abs(p[1]) <= reach) pts.push([p[0], p[1], F[i][2]]); }
+    var reach = tile.size / 2 + 400, pts = [], st = F.length % 4 === 0 && typeof F[0] === 'number' ? 4 : 0;
+    var c0 = env.toLngLat(-reach, -reach), c1 = env.toLngLat(reach, reach), lo0 = Math.min(c0[0], c1[0]), lo1 = Math.max(c0[0], c1[0]), la0 = Math.min(c0[1], c1[1]), la1 = Math.max(c0[1], c1[1]);
+    var nF = st ? F.length / 4 : F.length;
+    for (var i = 0; i < nF; i++) {
+      var lg = st ? F[4 * i] : F[i][0], lt = st ? F[4 * i + 1] : F[i][1];
+      if (lg < lo0 || lg > lo1 || lt < la0 || lt > la1) continue;
+      var p = env.toLocal(lg, lt); if (Math.abs(p[0]) <= reach && Math.abs(p[1]) <= reach) pts.push([p[0], p[1], st ? F[4 * i + 2] : F[i][2], st ? F[4 * i + 3] : 0]);
+    }
     if (!pts.length) return;
-    var outers = [];
+    var outers = [], GC = 32, grid = {};
     for (var f = 0; f < feats.length; f++) { var ft = feats[f]; if (ft.type !== 3 || ft.props.hide_3d) continue;
-      var polys = env.classify(ft.rings); for (var q = 0; q < polys.length; q++) { var r = polys[q][0]; outers.push({ r: r, b: bbox(r), A: Math.abs(sArea(r)) }); } }
-    function same(r, t) { if (Math.abs(Math.abs(sArea(r)) - t.A) > 0.5) return false; var b = bbox(r); return Math.abs(b[0] - t.b[0]) < 0.05 && Math.abs(b[1] - t.b[1]) < 0.05 && Math.abs(b[2] - t.b[2]) < 0.05 && Math.abs(b[3] - t.b[3]) < 0.05; }
+      var polys = env.classify(ft.rings); for (var q = 0; q < polys.length; q++) { var r = polys[q][0], b0 = bbox(r), oi = outers.length; outers.push({ r: r, b: b0, A: Math.abs(sArea(r)) });
+        for (var gz = Math.floor((b0[1] - 4) / GC); gz <= Math.floor((b0[3] + 4) / GC); gz++) for (var gx = Math.floor((b0[0] - 4) / GC); gx <= Math.floor((b0[2] + 4) / GC); gx++) { var gk = gx + ',' + gz; (grid[gk] = grid[gk] || []).push(oi); } } }
+    var byRing = new Map(); for (var m0 = 0; m0 < list.length; m0++) { var rr = list[m0].raw || list[m0].o, l0 = byRing.get(rr); if (l0) l0.push(list[m0]); else byRing.set(rr, [list[m0]]); }
     for (var k = 0; k < pts.length; k++) {
-      var x = pts[k][0], z = pts[k][1], best = null, near = null, nearD = 16;
-      for (var j = 0; j < outers.length; j++) { var o = outers[j], bb = o.b;
+      var x = pts[k][0], z = pts[k][1], best = null, near = null, nearD = 16, cand = grid[Math.floor(x / GC) + ',' + Math.floor(z / GC)];
+      if (!cand) continue;
+      for (var j = 0; j < cand.length; j++) { var o = outers[cand[j]], bb = o.b;
         if (x < bb[0] - 4 || x > bb[2] + 4 || z < bb[1] - 4 || z > bb[3] + 4) continue;
         if (inRing(x, z, o.r)) { if (!best || o.A < best.A) best = o; }
         else { var d = ringD2(x, z, o.r); if (d < nearD) { nearD = d; near = o; } } }
       var t = best || near; if (!t) continue;
-      for (var m = 0; m < list.length; m++) if (same(list[m].raw || list[m].o, t)) { list[m].h = pts[k][2]; list[m].hasH = true; }
+      var hit = byRing.get(t.r); if (!hit) continue;   // a footprint this tile does not draw (another tile owns it)
+      for (var h1 = 0; h1 < hit.length; h1++) { hit[h1].h = pts[k][2]; hit[h1].hasH = true; hit[h1].fx = pts[k][3]; }
     }
   }
   /* drop repeated points, tiny edges and nearly straight corners (tol metres) */
@@ -398,6 +411,10 @@
       if (!(bd.h0 > 0) && (kind === K.SHOP || kind === K.OFFICE || kind === K.HOSPITAL || kind === K.SCHOOL || kind === K.APT) && F.rect > 0.95 && fill > 0.9 && aspect > 1.15 && aspect < 3.6 &&
         A > 2500 && A < 22000 && (!bd.hasH || (bd.h >= 7 && bd.h <= 26)) && r1 < 0.1 + 0.3 * urban + (campus ? 0.3 : 0)) {
         kind = B.kind = K.GARAGE; Hw = bd.hasH ? bd.h : 1.2 + 3.1 * (3 + Math.floor(r2 * 3)); B.r = 184; B.g = 180; B.b = 172; }
+      // the City of Las Vegas downtown layer (flag 1): its height is the walls' height for every kind (a one-storey shop is not
+      // lifted to the guessed six metres, a house of two storeys is not drawn as one); never under 2.6 m (a house) or 2.8 m
+      if ((bd.fx & 1) && !(bd.h0 > 0)) Hw = Math.max(kind === K.HOUSE ? 2.6 : 2.8, bd.h);
+      var flatR = (bd.fx & 2) !== 0, pitR = (bd.fx & 4) !== 0;
       var y0, base = g;
       if (bd.h0 > 0) { y0 = gm + bd.h0; Hw = Math.max(1, bd.h - bd.h0); base = gm + bd.h0; }
       else y0 = g - 1.2;
@@ -407,7 +424,7 @@
 
       // roof: pitched for houses and low apartment blocks with simple enough outlines; flat with a parapet otherwise
       var rs = null, pitch = 0.36 + r3 * 0.1, ov = kind === K.HOUSE ? 0.5 : 0.4;
-      if (!bd.clipped && !bd.holes.length && (kind === K.HOUSE || (kind === K.APT && Hw < 10 && A < 2600 && r2 < 0.85))) {
+      if (!bd.clipped && !bd.holes.length && !flatR && (kind === K.HOUSE || (kind === K.APT && Hw < (pitR ? 14 : 10) && A < 2600 && (pitR || r2 < 0.85)))) {
         if (lod === 0) rs = rects(lr, F.rect > 0.86, A);
         else { var sc = Math.sqrt(A / Math.max(1, W * D)); rs = [{ x0: (lb[0] + lb[2]) / 2 - W * sc / 2, x1: (lb[0] + lb[2]) / 2 + W * sc / 2, z0: (lb[1] + lb[3]) / 2 - D * sc / 2, z1: (lb[1] + lb[3]) / 2 + D * sc / 2, core: A }]; }
       }
@@ -560,8 +577,9 @@
       var fill = A2 / Math.max(1, W * D), campus = cl === 'hospital' || cl === 'university' || cl === 'college' || cl === 'school';
       if (!(bd.h0 > 0) && (kind === K.SHOP || kind === K.OFFICE || kind === K.HOSPITAL || kind === K.SCHOOL || kind === K.APT) && F.rect > 0.95 && fill > 0.9 && aspect > 1.15 && aspect < 3.6 &&
         A2 > 2500 && A2 < 22000 && (!bd.hasH || (bd.h >= 7 && bd.h <= 26)) && r1 < 0.1 + 0.3 * urban + (campus ? 0.3 : 0)) { kind = K.GARAGE; Hw = bd.hasH ? bd.h : 1.2 + 3.1 * (3 + Math.floor(r2 * 3)); }
+      if ((bd.fx & 1) && !(bd.h0 > 0)) Hw = Math.max(kind === K.HOUSE ? 2.6 : 2.8, bd.h);   // as the blocks do (the city's downtown layer)
       var top = (bd.h0 > 0 ? bd.h : Hw) + (kind === K.HOUSE ? 0.36 * Math.min(W, D) * 0.5 : 0.8);   // the ridge, or the parapet
-      var pitched = bd.rings.length === 1 && (kind === K.HOUSE || (kind === K.APT && Hw < 10 && A2 < 2600 && r2 < 0.85));
+      var pitched = bd.rings.length === 1 && !(bd.fx & 2) && (kind === K.HOUSE || (kind === K.APT && Hw < ((bd.fx & 4) ? 14 : 10) && A2 < 2600 && ((bd.fx & 4) || r2 < 0.85)));
       cols.push(farRoof(kind, pitched, env.rand(sd ^ 0x5bd1e995), Hw, params.houseGrey || 0)); var ci = cols.length - 1, tall = Hw > 24 || bd.h > 24;
       // 2. fill (even-odd over every ring, so courtyards stay open) at the cell centres
       var bb = bbox(o2), j0 = Math.max(0, Math.ceil((bb[1] + e) / px - 0.5)), j1 = Math.min(N - 1, Math.floor((bb[3] + e) / px - 0.5)), xs = [];

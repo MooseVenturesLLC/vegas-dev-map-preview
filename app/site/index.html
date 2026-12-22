@@ -1,46 +1,46 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Southern Nevada Community Developments</title>
-<link href="../base/base.css?v=1222111640" rel="stylesheet">
+<link href="../base/base.css?v=1222112007" rel="stylesheet">
 <style>html,body{background:#4a3c45}/* the first paint: the plain dusk ground of the map, never black (the opening, modules/intro.js DUSK) */#hud{position:fixed;right:10px;bottom:34px;color:#cfd8f0;font:11px/1.4 Menlo,monospace;z-index:50;white-space:pre;pointer-events:none;text-shadow:0 1px 2px #000;text-align:right}</style></head>
 <body>
 <canvas id="gl" tabindex="0" aria-label="3D map of Southern Nevada. Drag to pan, scroll or pinch to zoom, right-drag to turn."></canvas>
 <div id="labels" aria-hidden="true"></div><div id="perf"></div><div id="hud"></div>
 <script>window.VDM_PUBLIC = true; window.VDM_APPROVE = true; window.VDM_ANSWERS_URL = "https://vegas-dev-map-answers.myanalyticaledge.workers.dev";</script>
-<script src="../ui/site-settings.js?v=1222111640"></script><!-- site controls: what a person in dev mode changed on this device; does nothing otherwise -->
-<script src="../modules/intro.js?v=1222111640"></script><!-- the opening: a loading card, the Strip first, one pull-out to the normal view (&intro=0 off, &intro=1 forces it) -->
+<script src="../ui/site-settings.js?v=1222112007"></script><!-- site controls: what a person in dev mode changed on this device; does nothing otherwise -->
+<script src="../modules/intro.js?v=1222112007"></script><!-- the opening: a loading card, the Strip first, one pull-out to the normal view (&intro=0 off, &intro=1 forces it) -->
 <script>/* test aid only: ?raf=timer keeps the page drawing in a browser tab that is not on screen */
 if (/[?&]raf=timer/.test(location.search)) { window.requestAnimationFrame = function (cb) { return setTimeout(function () { cb(performance.now()); }, 16); }; window.cancelAnimationFrame = clearTimeout; }
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
-<script src="../base/js/landmarks.js?v=1222111640"></script>
-<script src="../base/js/resortkit.js?v=1222111640"></script>
-<script src="../base/js/resorts-centre.js?v=1222111640"></script>
-<script src="../base/js/resorts-south.js?v=1222111640"></script>
-<script src="../base/js/resorts-mid.js?v=1222111640"></script>
-<script src="../base/js/resorts-north.js?v=1222111640"></script>
-<script src="../base/js/landscape.js?v=1222111640"></script>
-<script src="../base/js/core.js?v=1222111640"></script>
-<script src="../base/js/strip.js?v=1222111640"></script>
-<script src="../base/js/app.js?v=1222111640"></script>
-<script src="../engine/core-guide.js?v=1222111640"></script>
-<script src="../engine/tiles.js?v=1222111640"></script>
-<script src="../models/kit/devkit.js?v=1222111640"></script>
-<script src="../modules/devmodels.js?v=1222111640"></script>
-<script src="../modules/landmarks.js?v=1222111640"></script><!-- hand-built landmarks that are not projects (models/landmarks.json; &landmarks=0 off) -->
+<script src="../base/js/landmarks.js?v=1222112007"></script>
+<script src="../base/js/resortkit.js?v=1222112007"></script>
+<script src="../base/js/resorts-centre.js?v=1222112007"></script>
+<script src="../base/js/resorts-south.js?v=1222112007"></script>
+<script src="../base/js/resorts-mid.js?v=1222112007"></script>
+<script src="../base/js/resorts-north.js?v=1222112007"></script>
+<script src="../base/js/landscape.js?v=1222112007"></script>
+<script src="../base/js/core.js?v=1222112007"></script>
+<script src="../base/js/strip.js?v=1222112007"></script>
+<script src="../base/js/app.js?v=1222112007"></script>
+<script src="../engine/core-guide.js?v=1222112007"></script>
+<script src="../engine/tiles.js?v=1222112007"></script>
+<script src="../models/kit/devkit.js?v=1222112007"></script>
+<script src="../modules/devmodels.js?v=1222112007"></script>
+<script src="../modules/landmarks.js?v=1222112007"></script><!-- hand-built landmarks that are not projects (models/landmarks.json; &landmarks=0 off) -->
 <script>
 /* switches: &city=buildings,nature,farview,ground chooses the real layers (default buildings,nature,farview; roads are a stand-in until the ground layer is ready);
    &ui=0 hides the interface; &models=0 no development models; &hud=1 numbers; &sel=<id> opens a project (the interface reads it) */
 var Qa = new URLSearchParams(location.search), CITY = (Qa.get('city') == null ? 'buildings,nature,farview,ground' : Qa.get('city')).split(',').filter(Boolean);   /* default: every real layer that is ready; &city= (empty) gives the plain stand-ins */
 function has(n) { return CITY.indexOf(n) >= 0 || CITY.indexOf('all') >= 0; }
 window.VDM_DEBUG = { terrain: false, buildings: !has('buildings'), roads: !has('ground'), look: 'guide', range: 2500 };
-document.write('<script src="../modules/_debug-tiles.js?v=1222111640"><\/script>');
-['farview', 'ground', 'buildings', 'nature'].forEach(function (n) { if (has(n)) document.write('<script src="../modules/' + n + '.js?v=1222111640"><\/script>'); });
-if (Qa.get('ui') !== '0') document.write('<link href="../ui/ui.css?v=1222111640" rel="stylesheet"><script src="../base/ui-shim.js?v=1222111640"><\/script><script src="../ui/data.js?v=1222111640"><\/script><script src="../ui/ui.js?v=1222111640"><\/script>');
-document.write('<script src="../modules/beacon.js?v=1222111640"><\/script>');
+document.write('<script src="../modules/_debug-tiles.js?v=1222112007"><\/script>');
+['farview', 'ground', 'buildings', 'nature'].forEach(function (n) { if (has(n)) document.write('<script src="../modules/' + n + '.js?v=1222112007"><\/script>'); });
+if (Qa.get('ui') !== '0') document.write('<link href="../ui/ui.css?v=1222112007" rel="stylesheet"><script src="../base/ui-shim.js?v=1222112007"><\/script><script src="../ui/data.js?v=1222112007"><\/script><script src="../ui/ui.js?v=1222112007"><\/script>');
+document.write('<script src="../modules/beacon.js?v=1222112007"><\/script>');
 </script>
-<script src="../modules/labels.js?v=1222111640"></script><!-- place names, street names and freeway shields over the map (&names=0 off) -->
+<script src="../modules/labels.js?v=1222112007"></script><!-- place names, street names and freeway shields over the map (&names=0 off) -->
 <script>
 if (Qa.get('models') === '0') VDM.modules = VDM.modules.filter(function (m) { return m.id !== 'devmodels'; });
 if (Qa.get('hud') === '1') VDM.use({ id: 'hud', frame: function (ctx) { var V = ctx.view, D = VDM.devmodels || {};
