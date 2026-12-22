@@ -97,7 +97,7 @@
    },
    "want_note": false,
    "note_hint": "",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "can_apply": false
   },
   {
@@ -163,7 +163,7 @@
    },
    "want_note": false,
    "note_hint": "",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "can_apply": false
   },
   {
@@ -224,7 +224,7 @@
    },
    "want_note": false,
    "note_hint": "",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "can_apply": false
   },
   {
@@ -285,7 +285,7 @@
    },
    "want_note": false,
    "note_hint": "",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "can_apply": false
   },
   {
@@ -351,7 +351,7 @@
    },
    "want_note": false,
    "note_hint": "",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "can_apply": false
   },
   {
@@ -417,7 +417,7 @@
    },
    "want_note": false,
    "note_hint": "",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "can_apply": false
   },
   {
@@ -495,7 +495,7 @@
    },
    "want_note": false,
    "note_hint": "",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "can_apply": false
   },
   {
@@ -556,7 +556,7 @@
    },
    "want_note": false,
    "note_hint": "",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "can_apply": false
   },
   {
@@ -622,7 +622,7 @@
    },
    "want_note": false,
    "note_hint": "",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "can_apply": false
   },
   {
@@ -683,7 +683,7 @@
    },
    "want_note": false,
    "note_hint": "",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "can_apply": false
   },
   {
@@ -756,7 +756,7 @@
    },
    "want_note": false,
    "note_hint": "",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "can_apply": false
   },
   {
@@ -829,7 +829,7 @@
    },
    "want_note": false,
    "note_hint": "",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "can_apply": false
   },
   {
@@ -902,7 +902,7 @@
    },
    "want_note": false,
    "note_hint": "",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "can_apply": false
   },
   {
@@ -975,7 +975,7 @@
    },
    "want_note": false,
    "note_hint": "",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "can_apply": false
   },
   {
@@ -1036,7 +1036,7 @@
    },
    "want_note": false,
    "note_hint": "",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "can_apply": false
   },
   {
@@ -1097,7 +1097,7 @@
    },
    "want_note": false,
    "note_hint": "",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "can_apply": false
   },
   {
@@ -1158,7 +1158,7 @@
    },
    "want_note": false,
    "note_hint": "",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "can_apply": false
   },
   {
@@ -1219,7 +1219,7 @@
    },
    "want_note": false,
    "note_hint": "",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "can_apply": false
   },
   {
@@ -1280,7 +1280,7 @@
    },
    "want_note": false,
    "note_hint": "",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "can_apply": false
   },
   {
@@ -1341,7 +1341,7 @@
    },
    "want_note": false,
    "note_hint": "",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "can_apply": false
   },
   {
@@ -1402,7 +1402,7 @@
    },
    "want_note": false,
    "note_hint": "",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "can_apply": false
   },
   {
@@ -1472,7 +1472,7 @@
    },
    "want_note": false,
    "note_hint": "",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "can_apply": false
   }
  ]

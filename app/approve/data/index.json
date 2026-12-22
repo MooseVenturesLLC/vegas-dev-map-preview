@@ -6,11 +6,11 @@
   "count": 118,
   "as_of": "2026-12-21"
  },
- "waiting_total": 171,
+ "waiting_total": 173,
  "waiting_by": {
   "site": 137,
   "new": 24,
-  "daily": 10
+  "daily": 12
  },
  "waiting_more": 36,
  "runs": [
@@ -30,11 +30,11 @@
     "For your yes or no": 14,
     "Left out by your standard": 11,
     "Still waiting for a second source": 15,
-    "Found on December 22, 2026": 0,
+    "Found on December 22, 2026": 2,
     "Found on December 21, 2026": 10,
     "Found on December 21, 2026, set aside": 11
    },
-   "waiting": 58,
+   "waiting": 60,
    "decided": 0,
    "groups": [
     {
@@ -114,8 +114,8 @@
     },
     {
      "group": "Found on December 22, 2026",
-     "count": 0,
-     "about": "The search did not finish that morning, so this may not be everything.",
+     "count": 2,
+     "about": "What the search found that morning and a second reading confirmed.",
      "folded": false,
      "read_only": false,
      "tab": "daily"
@@ -182,15 +182,15 @@
     {
      "key": "daily",
      "title": "Daily sweep",
-     "count": 10,
-     "waiting": 10,
-     "to_answer": 10,
+     "count": 12,
+     "waiting": 12,
+     "to_answer": 12,
      "about": "What the morning search found, newest day first. Anything not answered stays here until it is.",
      "groups": [
       "Found on December 22, 2026",
       "Found on December 21, 2026"
      ],
-     "line": "The newest search was on December 22, 2026: it did not finish.",
+     "line": "The newest search was on December 22, 2026: 2 projects found.",
      "more": {
       "title": "Found, but not your kind of project or not confirmed",
       "count": 11,
@@ -206,9 +206,9 @@
    "waiting_by": {
     "site": 137,
     "new": 24,
-    "daily": 10
+    "daily": 12
    },
-   "waiting_total": 171,
+   "waiting_total": 173,
    "waiting_more": 36
   },
   {
@@ -216,23 +216,24 @@
    "sweep": "daily",
    "title": "New projects found by the morning sweep of 2026-12-22",
    "date": "2026-12-22",
-   "result": "SWEEP FAILED at read-first-1",
-   "message": "Claude stopped with an error (exit code 1) during read-first-1. Its words: You've hit your Fable limit · resets 6pm (America/Los_Angeles). Trying again at once would not help, so the run stops here.",
-   "finished": "2026-12-22 08:26",
+   "result": "SWEEP OK",
+   "message": "Daily sweep finished.",
+   "finished": "2026-12-22 08:30",
    "from": "the in-house computer",
    "judged": false,
    "counts": {
     "belongs": 0,
     "borderline": 0,
     "does not belong": 0,
-    "not confirmed": 0
+    "not confirmed": 0,
+    "confirmed": 2
    },
-   "waiting": 0,
+   "waiting": 2,
    "decided": 0,
    "groups": [
     {
      "group": "Confirmed by a second reader",
-     "count": 0,
+     "count": 2,
      "about": "Confirmed by a second reader; not judged against your standard this time.",
      "folded": false,
      "read_only": false
@@ -358,5 +359,5 @@
   }
  ],
  "answers_by_message": true,
- "made": "2026-12-22 08:31"
+ "made": "2026-12-22 08:35"
 }

@@ -14,11 +14,11 @@
   "For your yes or no": 14,
   "Left out by your standard": 11,
   "Still waiting for a second source": 15,
-  "Found on December 22, 2026": 0,
+  "Found on December 22, 2026": 2,
   "Found on December 21, 2026": 10,
   "Found on December 21, 2026, set aside": 11
  },
- "waiting": 58,
+ "waiting": 60,
  "decided": 0,
  "groups": [
   {
@@ -98,8 +98,8 @@
   },
   {
    "group": "Found on December 22, 2026",
-   "count": 0,
-   "about": "The search did not finish that morning, so this may not be everything.",
+   "count": 2,
+   "about": "What the search found that morning and a second reading confirmed.",
    "folded": false,
    "read_only": false,
    "tab": "daily"
@@ -166,15 +166,15 @@
   {
    "key": "daily",
    "title": "Daily sweep",
-   "count": 10,
-   "waiting": 10,
-   "to_answer": 10,
+   "count": 12,
+   "waiting": 12,
+   "to_answer": 12,
    "about": "What the morning search found, newest day first. Anything not answered stays here until it is.",
    "groups": [
     "Found on December 22, 2026",
     "Found on December 21, 2026"
    ],
-   "line": "The newest search was on December 22, 2026: it did not finish.",
+   "line": "The newest search was on December 22, 2026: 2 projects found.",
    "more": {
     "title": "Found, but not your kind of project or not confirmed",
     "count": 11,
@@ -190,9 +190,9 @@
  "waiting_by": {
   "site": 137,
   "new": 24,
-  "daily": 10
+  "daily": 12
  },
- "waiting_total": 171,
+ "waiting_total": 173,
  "waiting_more": 36,
  "ok": true,
  "items": [
@@ -319,7 +319,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -382,7 +382,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -450,7 +450,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -514,7 +514,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -656,7 +656,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -724,7 +724,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -787,7 +787,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -855,7 +855,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -997,7 +997,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -1061,7 +1061,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -1125,7 +1125,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -1181,7 +1181,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -1311,7 +1311,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -1375,7 +1375,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -1439,7 +1439,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -1503,7 +1503,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -1645,7 +1645,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -1708,7 +1708,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -1772,7 +1772,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -1836,7 +1836,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -1979,7 +1979,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -2043,7 +2043,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -2107,7 +2107,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -2171,7 +2171,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -2314,7 +2314,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -2378,7 +2378,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -2442,7 +2442,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -2591,7 +2591,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -2655,7 +2655,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -2719,7 +2719,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -2874,7 +2874,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -2938,7 +2938,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -3002,7 +3002,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -3144,7 +3144,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -3207,7 +3207,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -3271,7 +3271,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -3413,7 +3413,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -3481,7 +3481,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -3537,7 +3537,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -3675,7 +3675,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -3731,7 +3731,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -3795,7 +3795,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -3940,7 +3940,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -4009,7 +4009,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -4073,7 +4073,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -4221,7 +4221,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -4292,7 +4292,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -4361,7 +4361,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -4503,7 +4503,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -4571,7 +4571,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -4640,7 +4640,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -4785,7 +4785,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -4841,7 +4841,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -4905,7 +4905,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -5047,7 +5047,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -5103,7 +5103,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -5167,7 +5167,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -5328,7 +5328,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -5399,7 +5399,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -5467,7 +5467,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -5609,7 +5609,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -5680,7 +5680,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -5749,7 +5749,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -5904,7 +5904,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -5972,7 +5972,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -6043,7 +6043,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -6185,7 +6185,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -6241,7 +6241,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -6378,7 +6378,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -6446,7 +6446,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -6588,7 +6588,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -6644,7 +6644,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -6781,7 +6781,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -6849,7 +6849,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -7009,7 +7009,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -7065,7 +7065,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -7228,7 +7228,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -7291,7 +7291,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -7434,7 +7434,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -7498,7 +7498,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -7635,7 +7635,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -7703,7 +7703,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -7848,7 +7848,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -7904,7 +7904,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -8041,7 +8041,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -8109,7 +8109,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -8269,7 +8269,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -8325,7 +8325,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -8462,7 +8462,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -8530,7 +8530,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -8691,7 +8691,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -8755,7 +8755,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -8892,7 +8892,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -8960,7 +8960,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -9097,7 +9097,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -9165,7 +9165,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -9325,7 +9325,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -9388,7 +9388,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -9543,7 +9543,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -9614,7 +9614,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -9783,7 +9783,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -9839,7 +9839,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -9999,7 +9999,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -10062,7 +10062,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -10204,7 +10204,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -10260,7 +10260,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -10397,7 +10397,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -10461,7 +10461,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -10598,7 +10598,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -10662,7 +10662,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -10823,7 +10823,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -10897,7 +10897,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -11040,7 +11040,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -11104,7 +11104,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -11246,7 +11246,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -11302,7 +11302,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -11444,7 +11444,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -11500,7 +11500,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -11643,7 +11643,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -11780,7 +11780,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -11917,7 +11917,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -12072,7 +12072,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -12209,7 +12209,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -12346,7 +12346,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -12483,7 +12483,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -12626,7 +12626,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -12795,7 +12795,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -12950,7 +12950,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -13093,7 +13093,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -13230,7 +13230,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -13375,7 +13375,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -13530,7 +13530,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -13667,7 +13667,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -13810,7 +13810,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -13947,7 +13947,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -14084,7 +14084,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -17479,7 +17479,7 @@
    },
    "want_note": false,
    "note_hint": "",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "tab": "site"
   },
   {
@@ -17587,7 +17587,7 @@
    },
    "want_note": false,
    "note_hint": "",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "tab": "new"
   },
   {
@@ -17732,7 +17732,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -17757,7 +17757,7 @@
    },
    "want_note": false,
    "note_hint": "",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "tab": "new"
   },
   {
@@ -17904,7 +17904,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -17966,7 +17966,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -18030,7 +18030,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -18055,7 +18055,7 @@
    },
    "want_note": false,
    "note_hint": "",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "tab": "new"
   },
   {
@@ -18163,7 +18163,7 @@
    },
    "want_note": false,
    "note_hint": "",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "tab": "new"
   },
   {
@@ -18319,7 +18319,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -18382,7 +18382,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -18450,7 +18450,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -18475,7 +18475,7 @@
    },
    "want_note": false,
    "note_hint": "",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "tab": "new"
   },
   {
@@ -18577,7 +18577,7 @@
    },
    "want_note": false,
    "note_hint": "",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "tab": "new"
   },
   {
@@ -18733,7 +18733,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -18789,7 +18789,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -18853,7 +18853,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -18878,7 +18878,7 @@
    },
    "want_note": false,
    "note_hint": "",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "tab": "new"
   },
   {
@@ -18986,7 +18986,7 @@
    },
    "want_note": false,
    "note_hint": "",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "tab": "new"
   },
   {
@@ -19094,7 +19094,7 @@
    },
    "want_note": false,
    "note_hint": "",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "tab": "new"
   },
   {
@@ -19250,7 +19250,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -19314,7 +19314,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     },
     {
@@ -19370,7 +19370,7 @@
      },
      "want_note": false,
      "note_hint": "",
-     "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+     "on_yes": "",
      "key": "2026-12-21/weekly"
     }
    ],
@@ -19395,7 +19395,7 @@
    },
    "want_note": false,
    "note_hint": "",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "tab": "new"
   },
   {
@@ -19469,7 +19469,7 @@
    },
    "want_note": false,
    "note_hint": "",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "can_apply": false,
    "run_group": "Belongs by your standard",
    "description": "Redevelopment of the Sahara Event Center at 800 Liberace Ave in the Historic Commercial Center District by Insomniac; Clark County earmarked $10 million in September 2026 and the company is expected to add $20 million of its own. No size or dates given; stage: planned.",
@@ -19586,7 +19586,7 @@
    },
    "want_note": true,
    "note_hint": "a few words on why",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "tab": "new",
    "more": true
   },
@@ -19692,7 +19692,7 @@
    },
    "want_note": true,
    "note_hint": "a few words on why",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "tab": "new",
    "more": true
   },
@@ -19798,7 +19798,7 @@
    },
    "want_note": true,
    "note_hint": "a few words on why",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "tab": "new",
    "more": true
   },
@@ -19904,7 +19904,7 @@
    },
    "want_note": true,
    "note_hint": "a few words on why",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "tab": "new",
    "more": true
   },
@@ -20010,7 +20010,7 @@
    },
    "want_note": true,
    "note_hint": "a few words on why",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "tab": "new",
    "more": true
   },
@@ -20116,7 +20116,7 @@
    },
    "want_note": true,
    "note_hint": "a few words on why",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "tab": "new",
    "more": true
   },
@@ -20222,7 +20222,7 @@
    },
    "want_note": true,
    "note_hint": "a few words on why",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "tab": "new",
    "more": true
   },
@@ -20328,7 +20328,7 @@
    },
    "want_note": true,
    "note_hint": "a few words on why",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "tab": "new",
    "more": true
   },
@@ -20434,7 +20434,7 @@
    },
    "want_note": true,
    "note_hint": "a few words on why",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "tab": "new",
    "more": true
   },
@@ -20540,7 +20540,7 @@
    },
    "want_note": true,
    "note_hint": "a few words on why",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "tab": "new",
    "more": true
   },
@@ -20646,7 +20646,7 @@
    },
    "want_note": true,
    "note_hint": "a few words on why",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "tab": "new",
    "more": true
   },
@@ -20752,7 +20752,7 @@
    },
    "want_note": true,
    "note_hint": "a few words on why",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "tab": "new",
    "more": true
   },
@@ -20858,7 +20858,7 @@
    },
    "want_note": true,
    "note_hint": "a few words on why",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "tab": "new",
    "more": true
   },
@@ -20964,7 +20964,7 @@
    },
    "want_note": true,
    "note_hint": "a few words on why",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "tab": "new",
    "more": true
   },
@@ -21052,7 +21052,7 @@
    },
    "want_note": true,
    "note_hint": "a few words on why",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "tab": "new",
    "more": true
   },
@@ -21140,7 +21140,7 @@
    },
    "want_note": true,
    "note_hint": "a few words on why",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "tab": "new",
    "more": true
   },
@@ -21228,7 +21228,7 @@
    },
    "want_note": true,
    "note_hint": "a few words on why",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "tab": "new",
    "more": true
   },
@@ -21316,7 +21316,7 @@
    },
    "want_note": true,
    "note_hint": "a few words on why",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "tab": "new",
    "more": true
   },
@@ -21404,7 +21404,7 @@
    },
    "want_note": true,
    "note_hint": "a few words on why",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "tab": "new",
    "more": true
   },
@@ -21492,7 +21492,7 @@
    },
    "want_note": true,
    "note_hint": "a few words on why",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "tab": "new",
    "more": true
   },
@@ -21580,7 +21580,7 @@
    },
    "want_note": true,
    "note_hint": "a few words on why",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "tab": "new",
    "more": true
   },
@@ -21668,7 +21668,7 @@
    },
    "want_note": true,
    "note_hint": "a few words on why",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "tab": "new",
    "more": true
   },
@@ -21756,7 +21756,7 @@
    },
    "want_note": true,
    "note_hint": "a few words on why",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "tab": "new",
    "more": true
   },
@@ -21844,7 +21844,7 @@
    },
    "want_note": true,
    "note_hint": "a few words on why",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "tab": "new",
    "more": true
   },
@@ -21932,7 +21932,7 @@
    },
    "want_note": true,
    "note_hint": "a few words on why",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "tab": "new",
    "more": true
   },
@@ -22935,6 +22935,155 @@
    "more": true
   },
   {
+   "item": "2026-12-22/daily/NEW-1",
+   "kind": "candidate",
+   "title": "Airfield Rescue and Fire Fighting (ARFF) Station at LAS Airport",
+   "project_id": "",
+   "facts": [
+    {
+     "label": "What it is",
+     "text": "Rebuild of the airport fire and rescue station at Harry Reid International Airport, replacing or reconfiguring the 10-acre site: nearly 11,000 sq ft of living and operational space and just over 16,000 sq ft of apparatus bays; the page is a May 2025 funding request; search results (not read) report a groundbreaking in late October 2026"
+    },
+    {
+     "label": "Why it fits",
+     "text": "A public airport building at Harry Reid International, of the airport and public-building kind on our list"
+    },
+    {
+     "label": "Like ours",
+     "text": "Harry Reid Airport Expansion, Clark County Fire Department Training Facility"
+    }
+   ],
+   "words": "\"nearly 11,000 square-feet of living and operational spaces\"",
+   "words_found": "found word for word",
+   "sources": [
+    {
+     "site": "susielee.house.gov",
+     "url": "https://susielee.house.gov/sites/evo-subsites/susielee.house.gov/files/evo-media-document/sl-cpf-disclosure-cc-dept-of-aviation-airfield-rescue%29.pdf",
+     "published": "2025-05-23",
+     "strength": "record"
+    }
+   ],
+   "why": "The second reader read a source and agrees on what and where.",
+   "verdict": "",
+   "closest": {
+    "id": "",
+    "name": ""
+   },
+   "tip": "",
+   "group": "Found on December 22, 2026",
+   "decision": {
+    "answer": "",
+    "value": "",
+    "note": "",
+    "by": "",
+    "when": ""
+   },
+   "answers": [
+    "yes",
+    "no"
+   ],
+   "answer_labels": {
+    "yes": "Approve",
+    "no": "No, leave it out"
+   },
+   "answer_does": {
+    "yes": "We prove every fact and then add it to the map.",
+    "no": "Noted. The daily sweep stops raising it unless there is real news."
+   },
+   "want_note": false,
+   "note_hint": "",
+   "on_yes": "",
+   "can_apply": false,
+   "run_group": "Confirmed by a second reader",
+   "description": "Rebuild of the airport fire and rescue station at Harry Reid International Airport, replacing or reconfiguring the 10-acre site: nearly 11,000 sq ft of living and operational space and just over 16,000 sq ft of apparatus bays; the page is a May 2025 funding request; search results (not read) report a groundbreaking in late October 2026",
+   "category": "",
+   "status": "",
+   "cost": "",
+   "finish": "",
+   "place": "",
+   "dot": "none",
+   "dot_note": "",
+   "from_run": "2026-12-22/daily",
+   "tab": "daily"
+  },
+  {
+   "item": "2026-12-22/daily/NEW-2",
+   "kind": "candidate",
+   "title": "GridLiance West Core Upgrades Project",
+   "project_id": "",
+   "facts": [
+    {
+     "label": "What it is",
+     "text": "A $1 billion power transmission project: about 155 miles of new 230 kV and 500 kV lines plus new and upgraded substations in Nevada; construction started 2026-09-08, due mid-2028"
+    },
+    {
+     "label": "Cost",
+     "text": "$1 billion",
+     "map": true
+    },
+    {
+     "label": "Why it fits",
+     "text": "A large power works project under construction, like the Greenlink line on our list; search results place it in Clark and Nye counties near Jean"
+    },
+    {
+     "label": "Like ours",
+     "text": "Greenlink Nevada - Las Vegas Area Portion (One-Third of Total Project Cost), Arida Solar Center"
+    }
+   ],
+   "words": "\"The $1 billion project includes approximately 155 mi. of new 230-kilovolt\"",
+   "words_found": "found word for word",
+   "sources": [
+    {
+     "site": "constructionequipmentguide.com",
+     "url": "https://www.constructionequipmentguide.com/gridliance-wests-transmission-upgrades-project-debuts/72491",
+     "published": "2026-10-13",
+     "strength": "press"
+    }
+   ],
+   "why": "The second reader read a source and agrees on what and where.",
+   "verdict": "",
+   "closest": {
+    "id": "",
+    "name": ""
+   },
+   "tip": "",
+   "group": "Found on December 22, 2026",
+   "decision": {
+    "answer": "",
+    "value": "",
+    "note": "",
+    "by": "",
+    "when": ""
+   },
+   "answers": [
+    "yes",
+    "no"
+   ],
+   "answer_labels": {
+    "yes": "Approve",
+    "no": "No, leave it out"
+   },
+   "answer_does": {
+    "yes": "We prove every fact and then add it to the map.",
+    "no": "Noted. The daily sweep stops raising it unless there is real news."
+   },
+   "want_note": false,
+   "note_hint": "",
+   "on_yes": "",
+   "can_apply": false,
+   "run_group": "Confirmed by a second reader",
+   "description": "A $1 billion power transmission project: about 155 miles of new 230 kV and 500 kV lines plus new and upgraded substations in Nevada; construction started 2026-09-08, due mid-2028",
+   "category": "",
+   "status": "",
+   "cost": "$1 billion",
+   "finish": "",
+   "place": "",
+   "dot": "none",
+   "dot_note": "",
+   "from_run": "2026-12-22/daily",
+   "tab": "daily"
+  },
+  {
    "item": "2026-12-21/daily/NEW-1",
    "kind": "candidate",
    "title": "Red Rock Canyon Hotel & Spa",
@@ -23004,7 +23153,7 @@
    },
    "want_note": false,
    "note_hint": "",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "can_apply": false,
    "run_group": "Borderline",
    "description": "the Clark County Zoning Commission approved the project on Dec. 16. A 64-room hotel and spa of 201,800 sq ft on 22.37 acres at 200 Bonnie Springs Road, with cottages and small multi-unit housing buildings, an events center and 432 parking spaces.",
@@ -23084,7 +23233,7 @@
    },
    "want_note": false,
    "note_hint": "",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "can_apply": false,
    "run_group": "Borderline",
    "description": "A casino operator is developing a casino and event center under this name; the item names it once, in passing, and gives no place, size, cost or date. The same sentence says the operator plans to reopen the Gold Spike hotel in 2027.",
@@ -23181,7 +23330,7 @@
    },
    "want_note": false,
    "note_hint": "",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "can_apply": false,
    "run_group": "Borderline",
    "description": "A new NBA arena in Las Vegas, part of an expansion bid worth about $13 billion (the bid, not the arena alone)",
@@ -23266,7 +23415,7 @@
    },
    "want_note": false,
    "note_hint": "",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "can_apply": false,
    "run_group": "Borderline",
    "description": "A proposed renovation of T-Mobile Arena of up to $500 million to raise hospitality space from about 19% to about 40% of the arena; proposed by the hockey team's owner, not yet agreed by the co-owners; a new arena of 18,000 to 20,000 seats is the stated alternative.",
@@ -23358,7 +23507,7 @@
    },
    "want_note": false,
    "note_hint": "",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "can_apply": false,
    "run_group": "Borderline",
    "description": "Proposed four-story mixed-use development of 728 residential units and 34,630 square feet of commercial space on 28.07 acres at the southeast corner of Sahara Avenue and Crystal Water Way, City of Las Vegas Ward 2",
@@ -23450,7 +23599,7 @@
    },
    "want_note": false,
    "note_hint": "",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "can_apply": false,
    "run_group": "Borderline",
    "description": "Proposed 176,358 square-foot shopping center on 24.02 acres at the northeast corner of N Skye Canyon Park Drive and Interstate 11, City of Las Vegas Ward 6",
@@ -23542,7 +23691,7 @@
    },
    "want_note": false,
    "note_hint": "",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "can_apply": false,
    "run_group": "Borderline",
    "description": "Proposed 116,115 square-foot shopping center on 17.67 acres at the northwest corner of Iron Mountain Road and Skye Village Road, City of Las Vegas Ward 6",
@@ -23622,7 +23771,7 @@
    },
    "want_note": false,
    "note_hint": "",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "can_apply": false,
    "run_group": "Borderline",
    "description": "A new county recreation center and the second phase of Mountain's Edge Regional Park in the southwest valley, built together under one contractor; the Clark County Commission approved a pre-construction services contract; groundbreaking expected December 2027 or January 2028, about 24 months of building, opening December 2029 or January 2030. The page gives no size or cost.",
@@ -23702,7 +23851,7 @@
    },
    "want_note": false,
    "note_hint": "",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "can_apply": false,
    "run_group": "Borderline",
    "description": "A proposed 404,000 sq ft casino hotel on a vacant 13.5-acre lot at the northwest corner of Las Vegas Boulevard and Richmar Avenue, about five miles south of the Strip: 450 rooms in two phases (a six-story, 300-room hotel with a 57,000 sq ft casino and a five-story garage, then a second six-story tower of 150 rooms), 946 parking spaces; by Ochoa Development Corporation; set for the Clark County Zoning Commission on 2026-09-02. The page does not give the outcome or a cost.",
@@ -23782,7 +23931,7 @@
    },
    "want_note": false,
    "note_hint": "",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "can_apply": false,
    "run_group": "Borderline",
    "description": "A master-planned community of up to 6,000 homes in upper northwest Las Vegas, with mixed-use and commercial space, future school sites, parks, sports fields, trails and a community center; Olympia Companies bought the federal land through the City of Las Vegas at the end of August 2026; planned, no building dates given. The release gives no acreage.",
@@ -23867,7 +24016,7 @@
    },
    "want_note": false,
    "note_hint": "",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "can_apply": false,
    "run_group": "Does not belong by your standard",
    "description": "A homebuilder's community of about 70 acres that includes the Cashman Center site; the City of Las Vegas sold the complex for $36.15 million to an investment firm that gave the homebuilder an option on most of it; ceremonial groundbreaking was held in October.",
@@ -23948,7 +24097,7 @@
    },
    "want_note": false,
    "note_hint": "",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "can_apply": false,
    "run_group": "Does not belong by your standard",
    "description": "A new 90,000 sq ft retail plaza near the southwest corner of Tropicana Avenue and Grand Canyon Drive, anchored by a 40,000 sq ft gym due to open in summer 2028; the developer plans to break ground in January.",
@@ -24034,7 +24183,7 @@
    },
    "want_note": false,
    "note_hint": "",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "can_apply": false,
    "run_group": "Does not belong by your standard",
    "description": "County-owned New Orleans Square at 900 Liberace Way, 1.15 acres bought in 2024 for $6.3 million. The Clark County Redevelopment Agency voted on 2026-12-16 to vacate all 10 tenants as part of a wider plan to redevelop the district; the county has not yet decided whether to restore the building (about $25 million) or demolish it (about $4 million). Stage: proposed, no plan approved.",
@@ -24115,7 +24264,7 @@
    },
    "want_note": false,
    "note_hint": "",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "can_apply": false,
    "run_group": "Does not belong by your standard",
    "description": "A 632-foot condominium tower of 280 units with retail, between Venetian and Palazzo on the Strip; work stopped in 2008; the Clark County Zoning Commission approved a seventh extension, of five years, on 2026-11-04. The source says there are no plans to finish it.",
@@ -24196,7 +24345,7 @@
    },
    "want_note": false,
    "note_hint": "",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "can_apply": false,
    "run_group": "Does not belong by your standard",
    "description": "A data center on federal land near Boulder City; the Bureau of Land Management approved it in June and a federal judge put it on hold in September. The source gives no name, size or cost.",
@@ -24289,7 +24438,7 @@
    },
    "want_note": false,
    "note_hint": "",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "can_apply": false,
    "run_group": "Does not belong by your standard",
    "description": "Proposed three-story, 195,900 square-foot primary school on 8.18 acres at 2625 East St. Louis Avenue, City of Las Vegas Ward 3",
@@ -24370,7 +24519,7 @@
    },
    "want_note": false,
    "note_hint": "",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "can_apply": false,
    "run_group": "Does not belong by your standard",
    "description": "Redapt plans to move its global headquarters to Henderson and set up a facility for AI-ready infrastructure; announced in 2026; 75 jobs expected. The page gives no address, building size or cost, and does not say whether it is a new building or space in an existing one.",
@@ -24451,7 +24600,7 @@
    },
    "want_note": false,
    "note_hint": "",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "can_apply": false,
    "run_group": "Does not belong by your standard",
    "description": "A new two-level clubhouse for Wynn Golf Club at Wynn Las Vegas, with a pro shop, locker rooms, a player's lounge, a restaurant and a rooftop tee; opened 2026-10-02. The release gives no size or cost.",
@@ -24532,7 +24681,7 @@
    },
    "want_note": false,
    "note_hint": "",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "can_apply": false,
    "run_group": "Does not belong by your standard",
    "description": "A full redesign of the XS nightclub in the Encore Esplanade at Wynn Las Vegas, more than 40,000 sq ft; reopened 2026-11-05. The release gives no cost.",
@@ -24613,7 +24762,7 @@
    },
    "want_note": false,
    "note_hint": "",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "can_apply": false,
    "run_group": "Does not belong by your standard",
    "description": "Clark County commissioners approved the use of a 38-acre vacant property across from Wynn Las Vegas for concerts, festivals and other outdoor events of more than 5,000 people, three to four a year, with a two-year limit and a one-year review; applicant WestWynn LLC. The same meeting approved a separate outdoor event request by Resorts World Las Vegas, with no details on the page. No building is described.",
@@ -24695,7 +24844,7 @@
    },
    "want_note": false,
    "note_hint": "",
-   "on_yes": "Your answer stays on this device until you send it. Nothing changes on the map until we carry it out.",
+   "on_yes": "",
    "can_apply": false,
    "run_group": "Not confirmed by a second reader",
    "description": "A data center company bought 610 acres in Southern Nevada, mostly in the Apex Industrial Park in North Las Vegas, for about $501.7 million since late 2025, for new facilities; the item gives no building plans, sizes or dates.",
