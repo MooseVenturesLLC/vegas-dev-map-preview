@@ -9,13 +9,13 @@ VDMModels.define('1464', {
   status: 'Planned',
   clear: 0,
   rot: 0,
-  note: 'The site\'s picture is a diagram of the whole junction, but the project as now planned is smaller: Phase I ' +
+  note: 'GRADE B (the city\'s written scope and the map\'s own geometry; no design drawing published). The site\'s picture is a diagram of the whole junction, but the project as now planned is smaller: Phase I ' +
     '"includes widening I-215 westbound from the I-11/I-215 interchange to Stephanie Street, and adding an additional lane ' +
-    'on the I-11 northbound to I-215 westbound ramp" (City of Henderson, March 2026), giving "five general-purpose lanes and ' +
+    'on the I-11 northbound to I-215 westbound ramp" (City of Henderson news release, 2026-03-17, read 2026-12-22 via pubt.io; it also names an added lane on the Lake Mead Parkway westbound to 215 westbound ramp, not drawn: its geometry was not traced), giving "five general-purpose lanes and ' +
     'an auxiliary lane" (FOX5, 2026-12-11). The junction itself is drawn by the city layer from the map. Modelled: only the ' +
     'new work, on the real geometry: a second deck widening the I-11 northbound to 215 westbound flyover along its outer ' +
     'edge, on new piers, at the height the city layer gives that bridge (8 m), and the new outer lane, shoulder and wall ' +
-    'along the westbound 215 to the west edge of the model. Assumed: the widening on the outside of the curve, 5 m wide; ' +
+    'along the westbound 215 west to Stephanie Street (round of 2026-12-22: extended from 0.8 km to the full 2.5 km the city names, the line west of x -812 traced from the scene\'s street layer; a fresh white edge line on the new lane). Assumed: the widening on the outside of the curve, 5 m wide; ' +
     'the wall 3 m high. Planned: finished design, dashed outline round the work.',
   build: function (K, info) {
     var R = K.begin(info, { color: '#f2f4ff', material: 'precast' });
@@ -27,6 +27,7 @@ VDMModels.define('1464', {
     function widen(pts, off, w, h, piers) {
       var P = side(pts, off), L = len(P);
       R.ribbon(P, w, function (t) { return h(t) + .12; }, Lnew);
+      R.ribbon(side(P, -w / 2 + .6), .22, function (t) { return h(t) + .15; }, R.L.mat('#ecebe6'));
       var Q = side(P, -w / 2), acc = 0;
       R.along(Q, 3, { start: 0 }).forEach(function (p, i, arr) { if (!i) return; var q = arr[i - 1], hh = h(p.t), hq = h(q.t);
         R.facePoly([[[q.x, q.y], hq - (hq > .5 ? 1.6 : 0)], [[p.x, p.y], hh - (hh > .5 ? 1.6 : 0)], [[p.x, p.y], hh + 1.15], [[q.x, q.y], hq + 1.15]], Lc); });
@@ -47,12 +48,12 @@ VDMModels.define('1464', {
     widen(fly, -(3.5 + 2.6), 5.2, function (t) { return 8 * sm(tA, tB)(t); }, true);
 
     /* ---- the westbound 215 west of the junction: the new outer lane, shoulder and wall ---- */
-    var wb = [[-243, -90], [-247, -90], [-470, -121], [-641, -145], [-696, -152], [-812, -179]];
+    var wb = [[-243, -90], [-247, -90], [-470, -121], [-641, -145], [-696, -152], [-812, -179], [-1142, -236], [-1800, -332], [-2522, -437]];   // on to Stephanie Street (traced from the scene's street layer west of x -812)
     var Lw = len(wb);
     var hw = function (t) { return 8 * (1 - sm(0, 90 / Lw)(t)); };           // down off the 215 bridge over the city's 90 m ramp
     var W = widen(wb, -(8.75 + 2.6), 5.2, hw, true);   // on the north, the outside of the westbound carriageway
     var wall = side(W, -3.2);
-    R.along(wall, 4, { start: 0 }).forEach(function (p, i, arr) { if (!i || arr[i - 1].t < 90 / Lw) return; var q = arr[i - 1];
+    R.along(wall, 4, { start: 0 }).forEach(function (p, i, arr) { if (!i || arr[i - 1].t < 90 / Lw || Math.abs(p.x + 1142) < 45) return; var q = arr[i - 1];
       R.facePoly([[[q.x, q.y], 0], [[p.x, p.y], 0], [[p.x, p.y], 3.2], [[q.x, q.y], 3.2]], Lwall);
       R.facePoly([[[p.x, p.y], 0], [[q.x, q.y], 0], [[q.x, q.y], 3.2], [[p.x, p.y], 3.2]], Lwall); });
 

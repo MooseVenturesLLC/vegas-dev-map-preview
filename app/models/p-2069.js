@@ -1,52 +1,58 @@
 /* Las Vegas Boulevard Project (id 2069), Transportation, Under Construction. Picture: _photos/2069/gallery-1.jpg (a map of
-   the work phases along the Boulevard from I-215 to Sahara Avenue; no picture of the works themselves). */
+   the work phases along the Boulevard from I-215 to Sahara Avenue). Research (2026-12-22, saved in _photos/2069/research/):
+   - Clark County Public Works, "Notice of Road Construction, Las Vegas Blvd, Russell Rd to Tropicana Ave (Phase C&D)"
+     (lvblvnoticeenglish.pdf on clarkcountynv.gov, read 2026-12-22): construction began Monday, June 16, 2025, a two year job
+     that "involves the installation of a replacement waterline for the Las Vegas Valley Water District along Las Vegas
+     Boulevard between Russell Road and Tropicana Avenue"; the $60 million project "includes roadway resurfacing, traffic
+     signal modifications, street lighting and smart poles, power upgrades, and bollard installation".
+   - Clark County Public Works, "Las Vegas Boulevard Cross Section" for Phase C&D (las-vegas-blvd-ph-c-and-d-cross-section.pdf,
+     read 2026-12-22): a 187 ft right of way, four travel lanes each way (11 ft, 11 ft, 11 ft and a 14 ft kerb lane), 2 ft
+     curb and gutter, sidewalks of varying width, a raised median with landscaping of varying width carrying twin-arm
+     street lights on green poles.
+   - Clark County project page "Las Vegas Blvd Phase C & D" (read 2026-12-22): Russell Road to Tropicana Avenue. */
 VDMModels.define('2069', {
   name: 'Las Vegas Boulevard Project',
-  archetype: 'utility and road works compound',
+  archetype: 'road improvements (boulevard corridor)',
   status: 'Under Construction',
-  clear: 30,
+  clear: 0,
   rot: 0,
-  offset: [0, -40],                 // the yard, south of the point, clear of the Tropicana viaduct
-  note: 'The record describes water main replacement, resurfacing, new signals, lighting and power along the Boulevard; ' +
-    'the only picture is the phase map. Clark County describes the current part as Phase C and D, a two year job from ' +
-    'June 2025 replacing the water district\'s waterline on the Boulevard between Russell Road and Tropicana Avenue, worked ' +
-    'overnight, and its look-ahead sheets list a 36-inch waterline install. The map point sits on the south side of ' +
-    'Tropicana Avenue at the I-15 interchange, in the ground between the ramps (the yard stands about 40 m south of the point, clear of the viaduct), so it is modelled as the works yard there: ' +
-    'a fenced compound about 40 x 28 m with stacked site cabins with lit windows, a stack of blue 36-inch pipe, cable ' +
-    'spools, a trench with shoring and pipe in it, an excavator, a loader, a truck, light towers, and barriers with lamps ' +
-    'and an arrow board along the kerb. Nothing new is built here; sizes are assumed.',
+  offset: [612, -781],              // the middle of the Phase C&D stretch on the Boulevard (the list's point is 650 m west, at I-15)
+  note: 'GRADE A (the county\'s own cross-section and notice). The work now under way is Phase C&D, Las Vegas Boulevard from ' +
+    'Russell Road to Tropicana Avenue (Clark County notice and project page): a replacement waterline under the road, ' +
+    'resurfacing, signal changes, street lighting and smart poles, power and bollards. The finished street is what the ' +
+    'county\'s cross-section shows: four lanes each way, a raised landscaped median with twin-arm lights on green poles. ' +
+    'The Guide\'s Strip already draws this stretch of the Boulevard (lanes, the planted median with its palms, lamps), so ' +
+    'the model adds only what the county names as new and that shows from above: the twin-arm green median lights every ' +
+    '40 m and the line of steel bollards along both kerbs, on the real line of the Boulevard (the Guide\'s street data: ' +
+    'carriageway centres about 25 m apart, almost due north to south), and the outline of the 1.6 km stretch. Placed by ' +
+    'offset [612, -781] on the middle of the stretch, between Luxor and Mandalay Bay: the list\'s map point lies 650 m to the west, at the I-15 and ' +
+    'Tropicana interchange, off the Boulevard. Assumed: the pole spacing, the bollard spacing (3.5 m), the bollards just ' +
+    'behind the kerb; the smart poles are not drawn (no published picture).',
   build: function (K, info) {
-    var R = K.begin(info, { color: '#ffe8c8' });
-    var PI = Math.PI, uc = R.status === 'uc';
-    var yard = K.rect(0, -13, 40, 28, .04);
-    R.pad(yard, { color: '#8a8070' });                                                 // gravel
-    R.hoarding(yard, { h: 2.2, spacing: 9, color: '#28323e' });
+    var R = K.begin(info, { color: '#fff0dc' });
+    var PI = Math.PI;
+    // the Boulevard's centre line, Tropicana (north end) to Russell (south end), local metres (Guide street data)
+    var C = [[-3, 815], [-1.5, 400], [0, -20], [1.5, -420], [3, -812]];
+    var half = 19.7;                                                          // centre to kerb: half the median plus 47 ft of lanes
+    var Lpole = R.L.paint('#2e5236', .03), Lhead = R.L.light('#fff1dc', 1.8), Lbol = R.L.paint('#4a4640', .03);
 
-    // site cabins, two stacked and one beside, lit windows, a stair
-    var Lcab = R.facade('plain', { H: 2.8, albedo: '#d8d4cc', color: '#ffd9a8' }), Lw = R.L.light('#ffe4c0', .9);
-    [[-12, -4, 0], [-12, -4, 2.8], [-12, -8, 0]].forEach(function (c) { R.box(c[0], c[1], c[2], 12, 3, 2.8, .04, Lcab, R.L.concrete(.03, '#8a8680'));
-      for (var w = -4; w <= 4; w += 4) [1.52, -1.52].forEach(function (o) { R.box(c[0] + w * Math.cos(.04), c[1] + w * Math.sin(.04) + o, c[2] + 1.1, 1.4, .05, 1, .04, Lw, Lw); }); });
-    R.member([-4.5, -2.3, 0], [-6.5, -2.3, 2.8], 1, .2, R.L.paint('#8a8a88', .1));
-    // the pipe stack: large blue water main in a pyramid
-    var Lp = R.L.paint('#2c5aa0', .12);
-    for (var row = 0; row < 3; row++) for (var k = 0; k < 4 - row; k++) { var y = -16 + k * 1.05 + row * .52, h = .5 + row * .9;
-      R.member([4, y, h], [16, y, h], .95, .95, Lp, true); }
-    [[10, -22], [13, -22]].forEach(function (p) { R.cyl(p[0], p[1], 1.1, .1, 1.3, 12, R.L.paint('#7a5a3a', .05), R.L.paint('#2a2a2a', .02)); });   // cable spools
-    // the trench along the yard's south side, shoring boxes, the pipe going in
-    var tr = [[-18, -24.5], [18, -24.5]];
-    R.ribbon(tr, 3, .11, R.L.paint('#120f0c', .01));
-    R.ribbon(R.sidePts(tr, 1.6), 1, .16, R.L.concrete(.02, '#6e5a44'));
-    [-12, -2, 8].forEach(function (x) { R.box(x, -24.5, 0, 3.4, 2.3, .9, 0, R.L.paint('#c8a020', .1), R.L.paint('#8a7020', .05), true); });
-    R.member([-17, -24.5, -.3], [17, -24.5, -.3], .92, .92, Lp, true);
-    // machines and light towers
-    R.machine('excavator', -2, -19, .1); R.machine('loader', 6, -7, PI * .9); R.machine('truck', -4, -14, PI);
-    [[-19, 0], [19, -27]].forEach(function (q) { R.floodlight(q[0], q[1], { h: 9, aim: Math.atan2(-13 - q[1], -q[0]), k: .26 }); });
-    // barriers with amber lamps along the kerb of Tropicana Avenue
-    for (var b = -26; b <= 26; b += 4) { R.box(b, 35.5, 0, 3.8, .6, .9, 0, R.L.concrete(.12, '#d8d4cc'), R.L.concrete(.08, '#c8c4bc'));
-      if (b % 8 === 2 || b % 8 === -6) R.box(b, 35.5, .95, .25, .25, .25, 0, R.L.light('#ffa020', 2.4, 1), R.L.light('#ffa020', 2.4)); }
-    R.box(30, 35, 0, 2.6, 1.2, 1.4, 0, R.L.paint('#e8a020', .1), R.L.paint('#222', .02));                     // arrow board
-    R.box(30, 34.35, 1.6, 2.4, .1, 1.3, 0, R.L.light('#ffb030', 1.8));
-    R.site(K.rect(0, 0, 64, 74, .04), { feather: 10 });
+    /* twin-arm lights on green poles down the middle of the median (cross-section) */
+    R.along(C, 40, { start: 14 }).forEach(function (p) {
+      var nx = -Math.sin(p.rot), ny = Math.cos(p.rot), H = 11;
+      R.cyl(p.x, p.y, .2, .3, H, 8, Lpole);
+      [-1, 1].forEach(function (sd) { var ax = p.x + nx * sd * 3.2, ay = p.y + ny * sd * 3.2;
+        R.member([p.x, p.y, H - .4], [ax, ay, H + .2], .16, .16, Lpole);
+        R.box(ax, ay, H - .05, 1.3, .55, .22, p.rot, Lhead, Lpole);
+        R.glow(p.x + nx * sd * 7, p.y + ny * sd * 7, .2, 9, 7, p.rot, '#ffe8c8', .06); });
+    });
+
+    /* steel bollards a little behind both kerbs (the notice's bollard installation) */
+    [-1, 1].forEach(function (sd) { R.along(R.sidePts(C, sd * (half + .9)), 3.5, { start: 0 }).forEach(function (p) {
+      R.box(p.x, p.y, 0, .3, .3, 1.05, p.rot, Lbol, R.L.paint('#5a5650', .03)); }); });
+
+    /* the outline of the stretch: the 187 ft right of way */
+    var band = K.orient(K.clean(R.sidePts(C, 29).concat(R.sidePts(C, -29).reverse())), true);
+    R.site(band, { pad: false, halo: .06 });
     return R.finish();
   }
 });

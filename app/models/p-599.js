@@ -7,15 +7,16 @@ VDMModels.define('599', {
   status: 'Under Construction',
   clear: 45,
   rot: 0,
-  note: 'Research (notes-D.md): the Southern Nevada Water Authority board approved construction contracts totaling $227 ' +
-    'million in May 2025 for the Garnet Valley water and wastewater systems serving the Apex industrial area (water ' +
-    'transmission, sewer pipeline, wastewater works; 20 million gallons a day when complete); an earlier phase was a 12 ' +
-    'mile line from North Hollywood Boulevard near I-15 to the southern part of Apex. The exact route of the 2025 work ' +
-    'was not found. A pipeline is underground, so the model is the visible work at the map point: an open trench beside ' +
-    'I-15 on its north-east side (placed from the street data clear of the interchange ramps), a spoil bank, large ' +
-    'steel pipe sections lowered in and strung out, excavators, a loader and roller, a fenced lay-down yard with stacked ' +
-    'pipe and lit site trailers, mast lights. Assumed: pipe about 1.5 m across in 12 m sections, 260 m of line shown, ' +
-    'the yard about 70 x 44 m. Nothing stays above ground, so clear is small.',
+  note: 'GRADE C (the honest placeholder for a buried line). Research (notes-D.md; 2026-12-22): the Southern Nevada Water ' +
+    'Authority board approved about $227 million of contracts on 2025-05-22 for the Garnet Valley water and wastewater ' +
+    'systems serving the Apex industrial area: the water transmission pipeline (TAB Contractors, about $29.9 million) and ' +
+    'wastewater works, "3 large lift stations", "11 miles of force-main" and "5 miles of gravity wastewater pipeline" ' +
+    '(Granite news release, 2025-07-29), 20 million gallons a day when complete. No route map, reservoir or pump station ' +
+    'of the water line was found published, and the lift stations\' sites are not given. The finished line is buried, ' +
+    'so the finished form is what stays to be seen of it: a 300 m stretch of restored right of way (a paler strip of ' +
+    'regraded desert), the concrete lids of valve and air release vaults, and the outline, beside I-15 at the map point. ' +
+    'Assumed: that the line passes here at all, the strip\'s width and the vault spacing. The old work-site form (trench, ' +
+    'pipe, machines, lay-down yard) is kept only for the work-site view (&forms=site).',
   build: function (K, info) {
     var R = K.begin(info, { color: '#eef0ff', material: 'stucco' });
     var PI = Math.PI, a = 135 * PI / 180, c = Math.cos(a), s = Math.sin(a), O = [-20, 170];   // the line runs north-west, beside I-15
@@ -26,6 +27,19 @@ VDMModels.define('599', {
       R.pipe([A[0], A[1], z + r], [B[0], B[1], z + r], r, Lpipe, { seg: 12, caps: true });
     }
 
+    /* ---- the finished line (design first): a buried pipeline leaves no structure. What stays to be seen is the restored
+       right of way: a long, slightly paler strip of regraded desert along the line, the concrete lids of the valve and air
+       release vaults at intervals, and the outline. No visible facility (pump station, reservoir) of this contract was found
+       published (searched 2026-12-22), so none is drawn. ---- */
+    if (R.status !== 'uc') {
+      var strip = function (u0, u1, w) { return K.orient([P(u0, -w / 2), P(u1, -w / 2), P(u1, w / 2), P(u0, w / 2)], true); };
+      R.pad(strip(-150, 150, 12), { color: '#b29a7a', feather: 5, alpha: .28 });
+      R.pad(strip(-150, 150, 4), { color: '#a68e70', feather: 2, alpha: .3 });
+      [-120, -30, 60, 140].forEach(function (u) { var q = P(u, 0); R.box(q[0], q[1], 0, 2.4, 2.4, .35, a, R.L.concrete(.03, '#a9a59c'), R.L.concrete(.03, '#b4b0a6'));
+        R.cyl(q[0] + .5, q[1] + .5, .45, .35, .5, 8, R.L.paint('#3a3a3c', .02)); });
+      R.site(K.rect(P(0, 0)[0], P(0, 0)[1], 320, 40, a), { pad: false, halo: .08 });
+      return R.finish();
+    }
     /* ---- the trench and the spoil bank, the haul road beside it ---- */
     var line = [P(-130, 0), P(130, 0)];
     R.ribbon(line, 4.2, .03, R.L.paint('#16120e', .01));

@@ -3,6 +3,11 @@
    marina drawn in its south part: one long main dock parallel to the river, four long covered slips with white roofs hanging
    from it toward the river bank at its west end, about a dozen open finger docks full of boats to the east, an island of
    scrub north of the docks).
+   GRADE A: built from that plan of THIS design. Research 2026-12-22 found no newer design: Clark County's Laughlin Town
+   Advisory Board minutes of 2025-02-11 list a "State of Nevada Laughlin Lagoon Boat Slip project" and a "Laughlin Lagoon
+   River Park proposed project" handout (search summary of files.clarkcountynv.gov; the county's file server did not answer
+   our reader); Nevada State Parks closed the Big Bend launch from 2026-04-06 for lagoon dredging
+   (https://parks.nv.gov/news/boat-launch-closure-at-big-bend-of-the-colorado-state-recreation-area-for-lagoon-dredging-project).
    Drawn in the marina's own frame (the main dock along x); rot and offset stand it on the real lagoon. drape is off: the
    docks float level on the water. */
 (function () {
@@ -22,7 +27,7 @@
     rot: 24.3,
     offset: [135.5, -195.7],
     drape: false,
-    note: 'Built from the aerial plan, on the real lagoon. The lagoon outline is traced from the terrain tiles (its bed lies at ' +
+    note: 'Grade A. Built from the aerial plan, on the real lagoon. The lagoon outline is traced from the terrain tiles (its bed lies at ' +
       'the river\'s level inside higher banks; the map has no water there), so the model draws the lagoon\'s water itself and ' +
       'stands level at the water. The plan is lined up with the lagoon and the river: the main dock runs parallel to the river ' +
       'bank, about 465 m long, with four covered slips about 27 x 120 m with white gabled metal roofs at its west end reaching ' +
@@ -47,7 +52,8 @@
         R.box(m[0], m[1], fy - .22, l, w, .22, rot, Lside, Ldeck); R.box(m[0], m[1], W0 - .15, l, w * .8, fy - .22 - W0 + .15, rot, Lpontoon, null, true); }
       /* a moored boat: white hull with a pointed bow, a cabin with dark glass; heading rot, length len */
       function boat(x, y, rot, len) { var c = Math.cos(rot), s = Math.sin(rot), w = len * .34, P = function (u, v) { return [x + u * c - v * s, y + u * s + v * c]; };
-        R.box(x - c * len * .1, y - s * len * .1, W0 - .2, len * .8, w, .95, rot, Lhull, R.L.mat('#d8d0c0'));
+        R.box(x - c * len * .1, y - s * len * .1, W0 - .2, len * .8, w, .95, rot, Lhull, R.L.mat('#f2f1ec'));
+        var cv = R.rand(); if (cv < .35) R.box(x - c * len * .25, y - s * len * .25, W0 + .75, len * .3, w * .8, .5, rot, R.L.mat(cv < .18 ? '#24466e' : '#2f6f78'), R.L.mat(cv < .18 ? '#24466e' : '#2f6f78'));   // canvas covers
         R.facePoly([[P(len * .3, -w / 2), W0 + .75], [P(len * .5, 0), W0 + .85], [P(len * .3, w / 2), W0 + .75]], Lhull, { toward: [0, 0, 1] });
         if (len > 8) { R.box(x - c * len * .05, y - s * len * .05, W0 + .75, len * .32, w * .7, 1.1, rot, R.facade('glass', { H: 1.2, lit: 0, albedo: '#2a3038' }), Lcab); } }
 

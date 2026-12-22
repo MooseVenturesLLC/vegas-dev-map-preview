@@ -1,68 +1,131 @@
-/* Boyd Gaming Las Vegas Headquarters (id 1026), Non-Tourism, Planned. Picture: _photos/1026/hero.png (the company logo only:
-   "BOYD" in dark blue over "GAMING" in grey; no rendering of the buildings is published). */
+/* Boyd Gaming Las Vegas Headquarters (id 1026), Non-Tourism, Planned. GRADE A (the current design's own site plan and
+   north-east elevation, by EV&A Architects, as published with the county's credit).
+   Pictures (in _photos/1026/): hero.png (the record's picture, the company logo); boyd-site-plan-2026.png (the site plan) and
+   boyd-ne-elevation-2026.png ("BUILDING ELEVATION (PARTIAL) - NORTH EAST"), both credited "EV&A Architects/Clark County" in
+   NVBEX, "Boyd Gaming Corp. Revives Plans for 200KSF+ Office Headquarters in Spring Valley", 2026-12-11,
+   https://nevbex.com/2026/12/11/boyd-gaming-headquarters-project-horizon/ (read 2026-12-22).
+   That article: a 213.1 thousand square foot headquarters, "four stories, maximum height of 75 feet"; a parking garage of
+   "three stories, 45 feet tall" with 630 spaces, built for a future expansion; the two joined by "a subterranean walkway and
+   a ground-level open plaza"; the staff report's design "consists of interconnected metal panels which run down the faces
+   of the buildings", with glass walls, painted metal panels, recessed coloured curtain wall in blue or gray and painted
+   metal louvers; 740 spaces in all (630 in the garage, 75 visitor spaces in a south-west lot, 35 loading and vendor spaces
+   in a north-west lot); four driveways (two from Teco Avenue, one each from Sunset Road and Buffalo Drive); 10.78 acres at
+   Buffalo Drive and Teco Avenue; to the Zoning Commission on 16 December 2026. The 2019 plan (two 10-storey towers up to
+   180 ft and a 64 ft garage) is replaced by this one. */
 VDMModels.define('1026', {
   name: 'Boyd Gaming Las Vegas Headquarters',
-  archetype: 'office campus',
+  archetype: 'office headquarters',
   status: 'Planned',
-  clear: 60,
+  clear: 70,
   rot: 0,
-  note: 'No rendering is published (the picture is the logo). Research (notes-F.md): plans filed in 2019 for "two 10-story ' +
-    'office buildings" of about 322,600 and 316,600 square feet and a six level parking garage on a 10.8 acre site at the ' +
-    'north-east corner of Buffalo Drive and Sunset Road. Modelled as a typical class A pair from those numbers: two blue ' +
-    'glass slabs of ten floors (floor plates about 76 x 38 m, about 42 m with a screened roof) side by side along Sunset ' +
-    'Road with pale stone corner frames, a two storey glass lobby between them, a landscaped court behind, and the six level ' +
-    'garage (about 184 x 70 m) along the north service road; the site is the west part of the vacant block (map data). The ' +
-    'layout and the facades are assumed; the name on the crown is the logo the picture shows. Planned: dashed outline.',
+  offset: [0, 0],
+  note: 'GRADE A: drawn from the architect\'s site plan and north-east elevation of the current (December 2026) design. ' +
+    'The block between Buffalo Drive (west), Teco Avenue (north) and Sunset Road (south), as the site plan draws it; the ' +
+    'map data puts Teco 100 m north and Sunset 100 m south of the record\'s point and Buffalo 164 m west, so the plan was ' +
+    'scaled to that block (0.335 m a pixel): the traced office footprint then comes to 4,956 square metres, times four ' +
+    'floors 213,400 square feet, against the published 213.1 thousand, which confirms the scale. The office is one bent bar: ' +
+    'a block on Buffalo Drive, a long arm running diagonally south-east, and a wing down to Sunset Road. Its north-east face ' +
+    'follows the elevation: four levels to a 75 ft parapet (floors at 17 ft, the top one 24 ft to the parapet), pale metal ' +
+    'panels running down the face between narrow vertical glass strips with grey spandrels, a continuous blue glass top ' +
+    'floor under a dark roof edge, and in the middle a recessed blue curtain wall held in a dark slanted frame (two ' +
+    'horizontal bars and leaning legs, pale wedges either side); the ends turn at an angle in lighter panels. The other ' +
+    'faces are not published: they are drawn in the same panels, strips and top floor (assumed). The garage (site plan: ' +
+    'about 104 x 54 m along Teco Avenue) is three storeys and 45 ft, in matching panels (assumed); the plaza between with ' +
+    'its round feature, the garden toward Sunset Road, the visitor lot at Buffalo and Sunset and the loading lot at Buffalo ' +
+    'and Teco are placed as the site plan shows. Planned: dashed outline.',
   build: function (K, info) {
-    var R = K.begin(info, { color: '#eef4ff', material: { glass: '#2a4664', coat: .4, light: '#d8e8ff', stone: '#e2ded6', podium: '#c8c8c8' } });
-    var PI = Math.PI, H = 41.5;
-    var Ls = R.L.concrete(.05, '#e6e2da'), Lst = R.L.concrete(.06, '#d8d4cc');
-    function office(cx, cy, w, d, rot, signDir) {
-      var ring = K.rect(cx, cy, w, d, rot), c = Math.cos(rot), s = Math.sin(rot);
-      var info2 = R.tower(ring, H, { facade: 'glass', kind: 'office', lit: .58, crown: 0, parapet: 1.2, plant: .5, coat: .4, albedo: '#2a4664', light: '#e8f0ff' });
-      // pale stone frames on both ends, full height, and a thin stone band at each floor of the ends
-      [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function (q) { var u = q[0] * (w / 2 - 1.4), v = q[1] * (d / 2 - 1.4);
-        R.box(cx + c * u - s * v, cy + s * u + c * v, 0, 3.4, 3.4, H + 2.6, rot, Ls, Lst); });
-      R.walls(K.offset(ring, -.5), H - .4, H + 2.6, Ls, H - .4);                 // the pale crown band
-      R.band(K.offset(ring, -.5), K.offset(ring, 1.2), H + 2.6, H + 2.6, Lst);
-      // slim vertical mullion fins every bay on the long faces
-      [-1, 1].forEach(function (sd) { for (var k = 1; k < 10; k++) { var u2 = -w / 2 + w * k / 10, v2 = sd * (d / 2 + .35);
-        R.box(cx + c * u2 - s * v2, cy + s * u2 + c * v2, 8.2, .35, .7, H - 8.6, rot, R.L.concrete(.12, '#c8c8c4'), Lst); } });
-      // the screened roof: a set-back metal screen round the plant
-      var scr = K.rect(cx, cy, w * .5, d * .55, rot);
-      R.walls(scr, H + 1.2, H + 5.2, R.L.paint('#8c949e', .1), H + 1.2); R.cap(scr, [], H + 5.2, R.L.roof(.3, rot));
-      // the double height lobby glass at the foot, brighter
-      R.walls(K.offset(ring, -.15), 0, 7.4, R.facade('glass', { H: 7.4, lit: .95, albedo: '#34506c', light: '#ffeed8' }), 0);
-      R.walls(K.offset(ring, -.3), 7.4, 8.2, Ls, 7.4);
-      return ring;
+    var R = K.begin(info, { color: '#eef4ff', material: { glass: '#3e5f86', coat: .45, light: '#e6eeff', stone: '#d4cdc0', podium: '#c8c8c8' } });
+    var PI = Math.PI, i, j;
+    var F1 = 5.2, F2 = 10.4, F3 = 15.5, ROOF = 21.4, PAR = 22.9;
+    var PANEL = '#d2cbbd', PANEL2 = '#e4e1da', DARK = '#33363c';
+    var Lpan = R.L.concrete(.03, PANEL), Lpan2 = R.L.concrete(.03, PANEL2), Ldk = R.L.concrete(.03, DARK), Lsp = R.L.concrete(.03, '#7c828a');
+    var Gstrip = R.facade('glass', { H: F3, lit: .55, albedo: '#4a6280', coat: .4, light: '#eef3ff' });
+    var Gtop = R.facade('glass', { H: PAR, lit: .22, albedo: '#335f92', coat: .6, light: '#eef3ff' });
+    var Gcw = R.facade('glass', { H: F3, lit: .6, albedo: '#3a6496', coat: .6, light: '#eef3ff' });
+
+    /* ---- the office footprint, traced from the site plan (counter-clockwise) ---- */
+    var P = [[-133.3, 41.4], [-133.3, 4.6], [-103.1, 4.6], [-66.3, -30.6], [-66.3, -60.8], [-34.4, -60.8], [-34.4, -11.5], [-88.0, 41.4]];
+    var n = P.length;
+    // the body: panel walls to the top floor, the glass top floor, the dark roof edge
+    R.walls(P, 0, F3, Lpan, 0);
+    R.walls(K.offset(P, .05), F3, ROOF, Gtop, F3);
+    R.walls(K.offset(P, -.6), ROOF, PAR, Ldk, ROOF);
+    R.band(K.offset(P, -.6), K.offset(P, .4), PAR, PAR, Ldk);
+    R.cap(K.offset(P, .4), [], PAR - .4, R.L.roof(.4, 0));
+    R.cap(K.offset(P, -.6), [], ROOF, R.L.concrete(.03, '#2c2e33'), true);   // soffit of the roof edge
+    R.plant(K.rect(-118, 24, 20, 20, 0), [], PAR - .4, { density: .5, skylights: 0 });
+    R.plant(K.rect(-52, -38, 18, 26, 0), [], PAR - .4, { density: .5, skylights: 0 });
+    // spandrel lines at the floors on the top floor glass (as the elevation's thin bands)
+    R.walls(K.offset(P, -.08), F3 - .2, F3 + .6, Ldk, F3);
+
+    /* ---- every face: narrow vertical glass strips with grey spandrels between pale panels; the north-east face gets the
+       elevation's slanted frame and recessed curtain wall ---- */
+    for (i = 0; i < n; i++) {
+      var a = P[i], b = P[(i + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L, nx = uy, ny = -ux;
+      var isNE = Math.abs(a[0] + 34.4) < .1 && Math.abs(a[1] + 11.5) < .1;   // edge from P[6] (-34.4,-11.5) to P[7] (-88,41.4): the published face
+      var at = function (t, off) { return [a[0] + dx * t + nx * off, a[1] + dy * t + ny * off]; };
+      var pitch = 4.2, ns = Math.floor(L / pitch);
+      for (j = 0; j < ns; j++) {
+        var t = (j + .5) / ns;
+        if (isNE && t > .36 && t < .86) continue;                              // the frame zone (t from the south-east end, the elevation's left)
+        var p0 = at(t - .8 / L, .06), p1 = at(t + .8 / L, .06);
+        R.walls([p0, p1], .3, F3 - .25, Gstrip, 0, 0, true);
+        for (var f = 1; f < 3; f++) { var hh = f * F1; R.member([p0[0], p0[1], hh], [p1[0], p1[1], hh], .9, .12, Lsp); }
+      }
+      if (isNE) {
+        // the published face runs from P[6] (south-east end, the elevation's left) to P[7] (north-west end)
+        var Q = function (te, off) { return at(te, off); };
+        // recessed blue curtain wall in the frame zone, full height to the top floor, a little set back
+        var c0 = Q(.36, -.5), c1 = Q(.86, -.5);
+        R.walls([c1, c0], 0, F3, Gcw, 0, 0, true);
+        // mullions on the curtain wall
+        for (j = 0; j <= 16; j++) { var tm = .36 + .5 * j / 16, m0 = Q(tm, -.35); R.member([m0[0], m0[1], 0], [m0[0], m0[1], F3], .12, .2, Ldk); }
+        [F1, F2].forEach(function (hh) { var e0 = Q(.36, -.35), e1 = Q(.86, -.35); R.member([e0[0], e0[1], hh], [e1[0], e1[1], hh], .12, .3, Ldk); });
+        // the dark slanted frame: lower bar at level 2, upper bar at level 4, leaning legs, standing proud of the face
+        var fr = function (te0, h0, te1, h1) { var A = Q(te0, .7), B = Q(te1, .7); R.member([A[0], A[1], h0], [B[0], B[1], h1], 1.0, 1.1, Ldk); };
+        fr(.41, F1, .80, F1); fr(.45, F3, .84, F3); fr(.36, 0, .45, F3); fr(.80, F1, .84, F3);
+        // the pale wedges either side of the frame (solid panel triangles, as the elevation's beige wedges)
+        var w0 = Q(.33, .1), w1 = Q(.36, .1), w2 = Q(.45, .1);
+        R.facePoly([[w0, 0], [w1, 0], [w2, F3], [w0, F3]], Lpan2, { toward: [nx, ny, 0] });
+        var v0 = Q(.84, .1), v1 = Q(.88, .1), v2 = Q(.80, .1);
+        R.facePoly([[v2, F1], [v1, 0], [v1, F3], [v0, F3]], Lpan2, { toward: [nx, ny, 0] });
+        R.facePoly([[v2, 0], [v1, 0], [v2, F1]], Lpan2, { toward: [nx, ny, 0] });
+        // the lit lobby behind the lower bar
+        var g0 = Q(.42, -.45), g1 = Q(.80, -.45); R.glow((g0[0] + g1[0]) / 2 + nx * 4, (g0[1] + g1[1]) / 2 + ny * 4, .3, 16, 6, Math.atan2(dy, dx), '#ffe6c4', .22);
+      }
     }
-    var A = office(-104, -62, 76, 38, 0), B = office(10, -62, 76, 38, 0);
-    // the name on the south crown of the corner building (from the logo)
-    R.sign(-104, -81.4, H - 1.1, 30, 2.6, 0, { name: 'BOYD GAMING', color: '#3a6ad8', k: 1.6, out: .3 });
-    // the two storey glass lobby that joins them across the plaza
-    var lob = [[-66, -70], [-28, -70], [-28, -54], [-66, -54]];
-    R.walls(lob, 0, 9, R.facade('glass', { H: 9, lit: .9, albedo: '#34506c', light: '#ffeed8' }), 0);
-    R.cap(lob, [], 9, R.L.roof(.3)); R.band(lob, K.offset(lob, -1.4), 9, 9, Ls);
-    R.canopy(K.rect(-47, -76, 26, 8, 0), 4.6, 5.3, { color: '#f0f4ff', pool: .25 });
+    // the lighter end panels where the faces turn at an angle (the elevation's "ANGLED" ends): the Buffalo and Sunset ends
+    R.walls(K.offset([[-133.3, 41.4], [-133.3, 4.6]], 0).map(function (q) { return [q[0] - .15, q[1]]; }), .3, F3, Lpan2, 0, 0, true);
+    R.walls([[-66.15, -60.95], [-34.55, -60.95]], .3, F3, Lpan2, 0, 0, true);
+    // no name: the published elevation shows none
 
-    /* ---- the court between the offices and the garage: paving, lawns, trees, a water table ---- */
-    var plaza = [[-142, -40], [48, -40], [48, 14], [-142, 14]];
-    R.deck(plaza, [], .12, .03, '#a49a8a');
-    R.lawn(K.rect(-104, -24, 50, 16, 0), [], .16, '#4e6a3a'); R.lawn(K.rect(10, -24, 50, 16, 0), [], .16, '#4e6a3a');
-    R.pool(K.rect(-47, -26, 20, 6, 0), .1, { halo: .08, k: .7 });
-    R.trees([[-136, -8], [-112, -8], [-88, -8], [-64, -8], [-30, -8], [-6, -8], [18, -8], [42, -8], [-47, -40]], 'tree', { h: 7, color: '#5e7234' });
+    /* ---- the garage along Teco Avenue: three storeys, 45 ft, panels to match, lit top deck ---- */
+    var gar = K.rect(7.5, 59.8, 104, 54, 0), gt = 10.4;
+    var gfp = R.fp(gar, { h: gt, kind: 'parking' }); R.parking(gfp, {});
+    R.walls(K.offset(gar, -.4), 0, 13.7, R.L.mesh ? R.L.mesh('#c9c3b6', .55, .25) : Lpan, 0);
+    for (i = 0; i <= 26; i++) { var gx = -44.5 + i * 4; [32.6, 87].forEach(function (gy) { R.box(gx, gy + (gy < 50 ? -.5 : .5), 0, .7, .7, 13.7, 0, Lpan, Lpan); }); }
+    R.box(-40, 36, 0, 7, 7, 15.5, 0, R.facade('glass', { H: 15.5, lit: .8, albedo: '#3e5f86' }), R.L.roof(.4, 0));   // stair and lift tower by the plaza
 
-    /* ---- the parking structure behind, six levels, along the north service road ---- */
-    var gar = K.rect(-47, 54, 184, 70, 0), gt = 18.6;
-    R.tower(gar, gt, { facade: 'parking', kind: 'parking', parapet: 1.1, plant: 0, albedo: '#d6d2ca', roof: 'none' });
-    R.cap(K.offset(gar, .45), [], gt, R.L.decktop());
-    R.walls(K.rect(-47, 16, 12, 6, 0), 0, gt + 4, R.facade('glass', { H: gt + 4, lit: .8, albedo: '#34506c' }), 0);
-    R.cap(K.rect(-47, 16, 12, 6, 0), [], gt + 4, R.L.roof(.3));
-    for (var i = 0; i < 6; i++) { var lx = -126 + i * 32; R.member([lx, 54, gt], [lx, 54, gt + 6], .2, .2, R.L.paint('#5a5b5e', .02)); R.box(lx, 54, gt + 6, 1.4, .5, .2, 0, R.L.light('#eef0ff', 1.6), R.L.light('#eef0ff', 1.6)); R.glow(lx, 54, gt + .2, 14, 14, 0, '#eef0ff', .1); }
+    /* ---- the plaza: paving, the round feature, planting; the garden toward Sunset Road ---- */
+    R.paving([[-34, -8], [-34, 30], [-46, 30], [-46, 34], [52, 30], [52, -14], [10, -26], [-20, -26]], { color: '#9e9586', size: 1.2 });
+    R.paving(K.circle(-7.6, -2.1, 16.7, 36), { color: '#8f877a', size: .8, band: 1 });
+    R.lawn(K.circle(-7.6, -2.1, 6, 24), [], .24, '#4d6638'); R.trees([[-7.6, -2.1]], 'tree', { h: 8 });
+    for (i = 0; i < 12; i++) { var aa = i / 12 * 2 * PI; R.box(-7.6 + Math.cos(aa) * 12, -2.1 + Math.sin(aa) * 12, 0, 3, .5, .45, aa + PI / 2, R.L.concrete(.03, '#cfc6b4')); }
+    var gd = []; for (i = 0; i < 28; i++) { var ga = i / 28 * 2 * PI; gd.push([0 + Math.cos(ga) * (30 + 3 * Math.sin(3 * ga)), -58 + Math.sin(ga) * (18 + 2 * Math.cos(2 * ga))]); }
+    R.grass(gd, [], .08); R.paving([[-34, -36], [-30, -32], [-6, -44], [14, -40], [34, -50], [30, -54], [12, -45], [-6, -49]], { color: '#a39a8a', size: .9 });
+    R.trees([[-24, -46], [-10, -60], [6, -50], [20, -66], [24, -44], [-16, -74], [12, -76], [-30, -64]], 'tree', { h: 7, color: '#5e7234' });
+    R.trees([[-40, 20], [-20, 26], [0, 26], [20, 26], [40, 26], [48, 0], [30, -16]], 'tree', { h: 7 });
 
-    /* ---- the street edges: palms along Sunset Road and Buffalo Drive, the site ---- */
-    R.treeRow([[-146, -90], [48, -90]], 14, 'palm', { h: 10 }); R.treeRow([[-150, -84], [-150, 92]], 14, 'palm', { h: 10 });
-    R.site([[-155, -97], [52, -97], [52, 98], [-155, 98]], { feather: 16, padAlpha: .3, padColor: '#8a8070' });
+    /* ---- the lots: visitors at Buffalo and Sunset, loading at Buffalo and Teco; the driveways ---- */
+    R.parkingLot(K.rect(-110, -38, 62, 72, 0), { lamp: 24, trees: 14, k: .18 });
+    R.parkingLot(K.rect(-108, 66, 66, 42, 0), { lamp: 24, trees: 10, k: .18 });
+    R.drive([[-149, 10], [-136, 10]], 8, .1); R.drive([[-70, -82], [-70, -64]], 8, .1);
+    R.drive([[-60, 92], [-60, 88]], 8, .1); R.drive([[40, 92], [40, 87]], 8, .1);
+
+    /* ---- the street edges and the site ---- */
+    R.treeRow([[-147, -78], [-147, 88]], 12, 'tree', { h: 7 }); R.treeRow([[-140, -79], [62, -79]], 12, 'tree', { h: 7 });
+    R.treeRow([[-140, 89], [62, 89]], 14, 'tree', { h: 6 });
+    R.site([[-149, -82], [66, -82], [66, 91], [-149, 91]], { feather: 16 });
     return R.finish();
   }
 });

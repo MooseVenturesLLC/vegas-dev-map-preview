@@ -7,15 +7,17 @@ VDMModels.define('3817', {
   status: 'Under Construction',
   clear: 0,
   rot: 0,
-  note: 'A remodel of the guest rooms inside the existing Aria tower (the Guide\'s place aria draws the building; the ' +
-    'only picture is a finished room). The map point sits on the casino podium roof east of the main tower, a side the map\'s eastward view never ' +
-    'shows, so the work is placed on the west side, where it is seen: a materials hoist up the west face of the main ' +
-    'tower to about 120 m, three floors of stripped rooms lit by bright work lights behind the glass, and a fenced ' +
-    'laydown on the podium roof at 20 m south-west of the tower with site cabins, containers, a skip and two light masts, outlined solid in the ' +
-    'category colour. Tower face positions come from the map data; all sizes are assumed.',
+  note: 'GRADE A for what is shown. A remodel of more than 3,200 guest rooms inside the existing Aria tower (project record; ' +
+    'the only picture is a finished room). Nothing changes outside, and the Guide draws Aria itself by hand (its place ' +
+    'aria), so the finished project is that building and the finished form is the outline alone, on the podium roof ' +
+    'west of the main tower where the map\'s eastward view sees it. Design first (2026-12-22): the hoist, the lit ' +
+    'stripped floors and the roof laydown of the old work-site form are kept only for the work-site view (&forms=site).',
   build: function (K, info) {
     var R = K.begin(info, { color: '#eef2ff' });
-    var PI = Math.PI, pod = 20;
+    var PI = Math.PI, pod = 20, uc = R.status === 'uc';
+    /* design first: the finished remodel is Aria as it stands (the Guide's own model; the rooms change inside), so the finished
+       form is the outline alone; the old work dressing below is kept only for the work-site view (&forms=site) */
+    if (uc) {
     // the main tower's west face (map data, local metres), north to south: the face the map's eastward view sees
     var face = [[-58.2, -0.2], [-58.9, -23.8], [-57.9, -36.9], [-55.7, -49.7], [-51.7, -64.5], [-46.8, -77.3]];
     var out = R.sidePts(face, -.35);                                                 // a hair proud of the glass, outside (west)
@@ -45,6 +47,7 @@ VDMModels.define('3817', {
     R.glowLine(yd, 5, pod + .2, R.cat, .16, true);
     for (var i = 0; i < 4; i++) { var a = yd[i], b = yd[(i + 1) % 4]; R.member([a[0], a[1], pod + .12], [b[0], b[1], pod + .12], .6, .1, R.L.light(R.cat, 1.6)); }
 
+    }
     /* ---- the site outline (at street level it lies under the Guide's podium; the lit line on the roof shows it) ---- */
     R.site(K.rect(-80, -50, 40, 30, 0), { pad: false });
     return R.finish();

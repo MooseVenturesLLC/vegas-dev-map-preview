@@ -9,14 +9,15 @@ VDMModels.define('2057', {
   status: 'Planned',
   clear: 0,
   rot: 0,
-  note: 'The map point lies on East Horizon Ridge Parkway in Henderson, south of its roundabout with Paradise Hills Drive, ' +
-    'on the line of the north alternative in the water authority\'s map (the authority names the south alignment, a ' +
-    'tunnel under Sloan Canyon, as preferred; the final route is still to be chosen). As the method asks for a pipeline, ' +
-    'drawn is the visible part of building it in the street: a 300 m work zone in the parkway\'s east lanes behind ' +
-    'concrete barriers and cones, an open trench with a length of large steel pipe laid in it (the diameter is not ' +
-    'published; drawn about 2.4 m), sections strung alongside, steel road plates, two excavators, a loader, trucks, ' +
-    'arrow boards and work lights. Construction is expected from early 2027 to 2030 (water authority). Nothing is ' +
-    'cleared (clear 0): the houses along the parkway stay.',
+  note: 'GRADE C (the honest placeholder for a buried line whose route is not chosen). The water authority\'s Horizon Lateral ' +
+    'page (snwa.com, read 2026-12-22): the south alignment tunnels under Sloan Canyon National Conservation Area and is ' +
+    'preferred; the north alignment would be built "within some of the south valley\'s busiest streets"; "the final route ' +
+    'will be chosen through the environmental and federal permitting process"; construction expected from early 2027 to ' +
+    '2030; no diameter or street names are given. The map point lies on East Horizon Ridge Parkway in Henderson. The ' +
+    'finished pipe would lie buried, so the finished form is a street after the work: a 320 m strip of new asphalt over ' +
+    'the trench in the east lanes of the parkway, the round lids of its access vaults, and the dashed outline of the ' +
+    'corridor. All of it assumed: the route, the lane, the length. The pumping stations and reservoir of the program are ' +
+    'separate places (Paradise Hills is project 2070); none of them is drawn here.',
   build: function (K, info) {
     var R = K.begin(info, { color: '#eef0f6', material: { stone: '#c9b598', light: '#fff0dc' } });
     var PI = Math.PI;
@@ -30,6 +31,17 @@ VDMModels.define('2057', {
     var P = function (t, off) { return [A[0] + ux * t + nx * off, A[1] + uy * t + ny * off]; };        // off > 0: east of the centre line
     var rot = Math.atan2(uy, ux);
 
+    /* ---- the finished line (design first): the pipe lies buried under the parkway; what shows is the long patch of new
+       asphalt over the trench in the east lanes, darker than the old road, the round lids of its access and valve vaults,
+       and the dashed outline of the corridor (the final route is still to be chosen) ---- */
+    if (R.status !== 'uc') {
+      R.ribbon([P(-10, 7.6), P(310, 7.6)], 3.6, .14, R.L.paint('#26262a', .01));
+      R.ribbon([P(-10, 9.5), P(310, 9.5)], .14, .15, R.L.mat('#d8d4ca'));
+      [20, 150, 280].forEach(function (t) { var q = P(t, 7.6); R.cyl(q[0], q[1], .6, .14, .19, 10, R.L.paint('#46464a', .02)); });
+      var band = K.orient([P(-20, -6), P(320, -6), P(320, 20), P(-20, 20)], true);
+      R.site(band, { pad: false, halo: .08 });
+      return R.finish();
+    }
     /* ---- the work zone in the east lanes: barriers, the trench, plates, the pipe ---- */
     [[3, 0, 300], [13, 0, 300]].forEach(function (e) { for (var t = e[1]; t < e[2]; t += 6.2) { var p = P(t + 3, e[0]); R.box(p[0], p[1], 0, 6, .6, .82, rot, Lkr, Lkr); } });
     R.ribbon([P(10, 7.6), P(290, 7.6)], 3.2, .09, Ltr);

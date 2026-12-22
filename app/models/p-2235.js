@@ -1,4 +1,5 @@
-/* NHBC Academic Laboratory (id 2235), Non-Tourism, Planned. Picture: _photos/2235/hero.jpg (daylight from the drive: a
+/* NHBC Academic Laboratory (id 2235), Non-Tourism, Planned. GRADE A (built from the architect's rendering of THIS design).
+   Picture: _photos/2235/hero.jpg (daylight from the drive: a
    two storey lab, a white stucco wing with few windows, a tall mosaic panel of red, yellow and blue capsules on dark blue,
    a red-lined glass entry, a grey metal panel block with wide corner windows and the name, a metal plant screen on the roof). */
 VDMModels.define('2235', {
@@ -8,12 +9,13 @@ VDMModels.define('2235', {
   clear: 55,
   rot: 90,
   scale: .77,
-  note: 'The picture shows a two storey laboratory: a long white stucco wing with a few small punched windows, a full ' +
+  note: 'GRADE A. The rendering (credit Carpenter Sellers Del Gatto Architects, as captioned on KNPR, 2025-10-24 and 2026-08-07, ' +
+    'https://knpr.org/health/2026-08-07/new-academic-laboratory-nears-completion-bringing-multiple-firsts-to-vegas) shows a two storey laboratory: a long white stucco wing with a few small punched windows, a full ' +
     'height mosaic panel of red, yellow and blue capsule shapes on dark blue, a recessed glass entry lined in red, and a ' +
     'grey metal panel block at the corner with long two storey windows wrapping it and the name NHBC ACADEMIC LABORATORY ' +
     'along its top; behind the parapet a long grey metal screen hides the roof plant. Research (sources in notes-C.md): "two stories and 34,000 square feet", $44 million, a blood donor ' +
     'center on the first floor and laboratories on the second, nearing completion in August 2026 with the academic lab ' +
-    'opening in the first quarter of 2027. Assumed: the drawn plan scaled to 56 x 30 m (scale .77), about 10 m ' +
+    'opening in the first quarter of 2027; KNPR (2026-08-07): "The site is located just east of the Kirk Kerkorian School of Medicine\'s medical education building"; the building was then "just a shell". Assumed: the drawn plan scaled to 56 x 30 m (scale .77), about 10 m ' +
     'high with a 3.5 m screen; long side north-south on the open ground at the map point, the front facing east toward ' +
     'the large medical building beside it and the parking to the west (street data). Planned: a dashed site outline.',
   build: function (K, info) {
@@ -40,10 +42,12 @@ VDMModels.define('2235', {
     /* ---- the mosaic panel: capsules of red, yellow and blue on dark blue, full height ---- */
     var mx0 = 4, mx1 = 13;
     R.box((mx0 + mx1) / 2, y0 - .3, 0, mx1 - mx0, .6, H, 0, R.L.concrete(.03, '#1a2040'), R.L.concrete(.03, '#1a2040'));
-    var mc = ['#d8402c', '#f0c02c', '#3a7ad8', '#d8402c', '#3a7ad8'];
-    for (i = 0; i < 9; i++) for (j = 0; j < 7; j++) { if (R.rand() < .18) continue;
-      var c = mc[Math.floor(R.rand() * mc.length)], hh = .5 + R.rand() * 1.0, px = mx0 + .5 + i * (mx1 - mx0 - 1) / 8, pz = .6 + j * 1.35 + R.rand() * .3;
-      R.box(px, y0 - .62, pz, .45, .06, hh, 0, R.L.paint(c, .25), R.L.paint(c, .25)); }
+    // the capsules stand in vertical columns, red, yellow and blue, of mixed lengths (rendering)
+    var mc = ['#d8402c', '#f0c02c', '#3a7ad8', '#d8402c', '#3a7ad8', '#c83a3a'];
+    for (i = 0; i < 12; i++) { var zz = .4, px = mx0 + .45 + i * (mx1 - mx0 - .9) / 11;
+      while (zz < H - .6) { var hh = .35 + R.rand() * .9; if (zz + hh > H - .3) break;
+        if (R.rand() > .12) { var c = mc[Math.floor(R.rand() * mc.length)]; R.box(px, y0 - .62, zz, .4, .06, hh, 0, R.L.paint(c, .28), R.L.paint(c, .28)); }
+        zz += hh + .22; } }
     R.glow((mx0 + mx1) / 2, y0 - 3, .2, 6, 3, 0, '#ffe8d0', .12);
 
     /* ---- the entry: recessed glass under a red lining ---- */
@@ -65,10 +69,12 @@ VDMModels.define('2235', {
     R.sign(27.5, y0 - .2, 8.7, 16, 1.3, 0, { name: 'NHBC ACADEMIC LABORATORY', style: 'painted', albedo: '#f2f2f2' });
 
     /* ---- the roof plant screen, the drive, planting, the site ---- */
-    var scr = K.rect(-6, 4, 40, 24, 0);
-    R.walls(scr, H - .2, H + 3.5, R.L.shell('#a8acb2', .08, .6, '#eef0f4'), H - .2);
-    R.cap(scr, [], H + 3.3, R.L.roof(.5));
-    R.plant(K.offset(scr, 2), [], H + 3.3, { density: .9, skylights: 0, blocks: 0 });
+    // the long ribbed metal screen round the roof plant, a lighter grey than the walls, and the plant penthouse at the far end
+    var scr = K.rect(-4, 3, 50, 28, 0);
+    R.walls(scr, H - .2, H + 3.6, R.L.mesh('#b4b8be', .25, .12), H - .2);
+    for (i = 0; i < 4; i++) R.walls(K.offset(scr, -.05), H + .5 + i * .85, H + .62 + i * .85, R.L.concrete(.03, '#c8ccd2'), H + .5 + i * .85);
+    R.plant(K.offset(scr, 2), [], H - .1, { density: .9, skylights: 0, blocks: 0 });
+    R.box(-30, 6, H - .2, 10, 18, 4.6, 0, R.L.shell('#c0c4ca', .06, 1.2), R.L.roof(.4));
     R.cap(K.rect(-30, y0 - 7, 28, 6, 0), [], .1, R.L.concrete(.03, '#a8704a'));
     R.trees([[-34, y0 - 3], [-20, y0 - 3], [38, y0 - 4], [40, 6], [40, 16]], 'tree', { h: 5, color: '#5a6a38' });
     R.site(K.rect(0, 14, 84, 72, 0), { feather: 12 });

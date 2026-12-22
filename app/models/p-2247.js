@@ -7,15 +7,18 @@ VDMModels.define('2247', {
   status: 'Under Construction',
   clear: 0,
   rot: 0,
-  note: 'An interior renovation (lobby, a new bar, Bugsy\'s Bar, restaurants) of the existing Flamingo, which the Guide ' +
-    'draws as its place flamingo; both pictures are interiors. The map point falls in the hotel garden behind the towers, ' +
-    'among the pools, where a yard would never stand, so the visible signs of the work are placed at the lobby, on the ' +
-    'Strip front of the casino block (positions from the map data): a scaffold over the front facade round the main ' +
-    'entrance with a hoist, a covered sidewalk shed with work lights and printed hoarding along the frontage, and a ' +
-    'fenced laydown with site cabins, containers and a skip on the roof of the front block at 23 m. Sizes assumed.',
+  note: 'GRADE A for what is shown. An interior renovation (lobby, a new bar with tabletop gaming, Bugsy\'s Bar, restaurants) ' +
+    'of the Flamingo as it stands; both pictures are interiors and no outside work was found published. The Guide draws ' +
+    'the Flamingo itself by hand (its place flamingo), so the finished project is that building and the finished form is ' +
+    'the outline alone, round the Strip front of the casino block where the new lobby is (positions from the map data). ' +
+    'Design first (2026-12-22): the scaffold, hoist, sidewalk shed and roof laydown of the old work-site form are kept ' +
+    'only for the work-site view (&forms=site).',
   build: function (K, info) {
     var R = K.begin(info, { color: '#ffe8d0' });
-    var PI = Math.PI, H = 23.1, xf = -217.5;                                  // the front block's roof; its Strip face (west)
+    var PI = Math.PI, H = 23.1, xf = -217.5, uc = R.status === 'uc';           // the front block's roof; its Strip face (west)
+    /* design first: the finished renovation is the Flamingo as it stands (the Guide's own model), so the finished form is the
+       outline alone; the old work dressing below is kept only for the work-site view (&forms=site) */
+    if (uc) {
 
     /* ---- the scaffold over the entrance facade, the hoist ---- */
     R.scaffold([[xf, 22], [xf, -22]], 7.5, H + 1.2, { open: true, off: .6 });
@@ -43,6 +46,7 @@ VDMModels.define('2247', {
     R.glow(-190, 44, H + .3, 14, 10, 0, '#eef0ff', .18);
     for (var i = 0; i < 4; i++) { var a = yd[i], b = yd[(i + 1) % 4]; R.member([a[0], a[1], H + .12], [b[0], b[1], H + .12], .6, .1, R.L.light(R.cat, 1.6)); }
 
+    }
     /* ---- the site outline round the Strip front (solid: under construction) ---- */
     R.site(K.rect(-200, 0, 40, 80, 0), { pad: false });
     return R.finish();

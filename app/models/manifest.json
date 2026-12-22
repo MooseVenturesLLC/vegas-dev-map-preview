@@ -19,14 +19,14 @@
 "name": "Boyd Gaming Las Vegas Headquarters",
 "category": "Non-Tourism",
 "status": "Planned",
-"description": "Boyd Gaming corporate campus will feature two 10-story office buildings and a structured parking garage at Buffalo Drive and Sunset Road, consolidating the company\u2019s corporate operations into a single location.",
+"description": "Boyd Gaming corporate campus will feature two 10-story office buildings and a structured parking garage at Buffalo Drive and Sunset Road, consolidating the company’s corporate operations into a single location.",
 "lng": -115.258957,
 "lat": 36.07113,
-"clear": 60.0,
+"clear": 70.0,
 "rot": 0.0,
 "offset": [
-0,
-0
+0.0,
+0.0
 ]
 },
 {
@@ -94,7 +94,7 @@
 "name": "Henderson Interchange",
 "category": "Transportation",
 "status": "Planned",
-"description": "The \u201cHenderson Spaghetti Bowl\u201d project will reconstruct portions of Lake Mead Parkway, the 215 Beltway, and U.S. 95 to improve traffic flow. Construction is expected to begin in late 2027 and conclude by the end of 2028.",
+"description": "The “Henderson Spaghetti Bowl” project will reconstruct portions of Lake Mead Parkway, the 215 Beltway, and U.S. 95 to improve traffic flow. Construction is expected to begin in late 2027 and conclude by the end of 2028.",
 "lng": -115.016646,
 "lat": 36.034037,
 "clear": 0.0,
@@ -364,14 +364,14 @@
 "name": "Southern Nevada Supplemental Airport",
 "category": "Tourism",
 "status": "Planned",
-"description": "The Southern Nevada Supplemental Airport is a planned aviation project intended to help alleviate future capacity constraints at Harry Reid International Airport. The development also includes plans for a new town in the Jean\u2013Primm area to support the airport and related growth.",
+"description": "The Southern Nevada Supplemental Airport is a planned aviation project intended to help alleviate future capacity constraints at Harry Reid International Airport. The development also includes plans for a new town in the Jean–Primm area to support the airport and related growth.",
 "lng": -115.355456,
 "lat": 35.721355,
 "clear": 200.0,
-"rot": 75.0,
+"rot": 79.2,
 "offset": [
-0,
-0
+-320.0,
+-2580.0
 ]
 },
 {
@@ -379,7 +379,7 @@
 "name": "Suncoast Hotel & Casino Renovations",
 "category": "Tourism",
 "status": "Under Construction",
-"description": "Boyd Gaming Corporation is planning renovations at Suncoast Hotel and Casino to modernize and brighten the property\u2019s design. Planned upgrades include the sportsbook, bingo room, and high-limit gaming areas.",
+"description": "Boyd Gaming Corporation is planning renovations at Suncoast Hotel and Casino to modernize and brighten the property’s design. Planned upgrades include the sportsbook, bingo room, and high-limit gaming areas.",
 "lng": -115.290894,
 "lat": 36.168972,
 "clear": 0.0,
@@ -424,7 +424,7 @@
 "name": "Eureka Renovation - Phase 1",
 "category": "Tourism",
 "status": "Under Construction",
-"description": "Eureka Casino Hotel Resort is undertaking a multi-phase renovation that will modernize hotel rooms, upgrade the property\u2019s exterior, and enhance the casino floor and dining areas.",
+"description": "Eureka Casino Hotel Resort is undertaking a multi-phase renovation that will modernize hotel rooms, upgrade the property’s exterior, and enhance the casino floor and dining areas.",
 "lng": -114.064267,
 "lat": 36.816961,
 "clear": 35.0,
@@ -514,7 +514,7 @@
 "name": "215 Beltway-Summerlin Parkway Exchange",
 "category": "Transportation",
 "status": "Under Construction",
-"description": "Clark County is undertaking a major upgrade to the 215 Beltway\u2013Summerlin Parkway interchange that will add new bridges, widen roadways, and improve safety for pedestrians, cyclists, and motorists.",
+"description": "Clark County is undertaking a major upgrade to the 215 Beltway–Summerlin Parkway interchange that will add new bridges, widen roadways, and improve safety for pedestrians, cyclists, and motorists.",
 "lng": -115.342638,
 "lat": 36.191582,
 "clear": 0.0,
@@ -544,7 +544,7 @@
 "name": "Intermountain Health Southern Nevada Children's Hospital",
 "category": "Non-Tourism",
 "status": "Under Construction",
-"description": "A stand-alone, research-intensive children\u2019s hospital is planned for Southern Nevada at the Harry Reid Technology Center at University of Nevada, Las Vegas.",
+"description": "A stand-alone, research-intensive children’s hospital is planned for Southern Nevada at the Harry Reid Technology Center at University of Nevada, Las Vegas.",
 "lng": -115.274383,
 "lat": 36.07463,
 "clear": 0.0,
@@ -580,8 +580,8 @@
 "clear": 0.0,
 "rot": 0.0,
 "offset": [
-16.0,
-70.0
+0,
+0
 ]
 },
 {
@@ -592,11 +592,11 @@
 "description": "The Desert Pines Redevelopment Project includes the redevelopment of the city-owned Desert Pines Golf Club into a master-planned community with affordable housing, community amenities, commercial space, and supporting infrastructure improvements in East Las Vegas.",
 "lng": -115.100046,
 "lat": 36.172744,
-"clear": 110.0,
+"clear": 60.0,
 "rot": 0.0,
 "offset": [
--185.0,
--76.0
+0,
+0
 ]
 },
 {
@@ -637,11 +637,11 @@
 "description": "Marriott is planning a TownePlace Suites in Southwest Las Vegas on the corner of Jones Blvd and Sunset Rd.",
 "lng": -115.2242,
 "lat": 36.070911,
-"clear": 40.0,
+"clear": 50.0,
 "rot": 0.0,
 "offset": [
-0,
-0
+123.0,
+64.0
 ]
 },
 {
@@ -649,7 +649,7 @@
 "name": "Majestic Plaza",
 "category": "Tourism",
 "status": "Planned",
-"description": "Majestic Plaza is a planned restaurant-and-entertainment \u201cpiazza\u201d concept near the Las Vegas Convention Center, described by the project as a European-style courtyard surrounded by multiple standalone restaurants and live entertainment.",
+"description": "Majestic Plaza is a planned restaurant-and-entertainment “piazza” concept near the Las Vegas Convention Center, described by the project as a European-style courtyard surrounded by multiple standalone restaurants and live entertainment.",
 "lng": -115.1591,
 "lat": 36.131595,
 "clear": 40.0,
@@ -724,7 +724,7 @@
 "name": "Greenlink Nevada - Las Vegas Area Portion (One-Third of Total Project Cost)",
 "category": "Non-Tourism",
 "status": "Under Construction",
-"description": "The Greenlink transmission projects, led by NV Energy, will expand Nevada\u2019s high-voltage grid by connecting major regions with new transmission lines. The upgrades will increase capacity and support the integration of renewable energy statewide.",
+"description": "The Greenlink transmission projects, led by NV Energy, will expand Nevada’s high-voltage grid by connecting major regions with new transmission lines. The upgrades will increase capacity and support the integration of renewable energy statewide.",
 "lng": -115.228544,
 "lat": 36.144848,
 "clear": 0.0,
@@ -799,7 +799,7 @@
 "name": "Space 2.0 Community Center",
 "category": "Non-Tourism",
 "status": "Planned",
-"description": "Mondays Dark Community Center project includes a facility designed to support local entertainment professionals with training, resources, and community services while expanding the organization\u2019s support for Southern Nevada nonprofits.",
+"description": "Mondays Dark Community Center project includes a facility designed to support local entertainment professionals with training, resources, and community services while expanding the organization’s support for Southern Nevada nonprofits.",
 "lng": -115.185851,
 "lat": 36.110773,
 "clear": 45.0,
@@ -829,7 +829,7 @@
 "name": "Amara Golf Club",
 "category": "Non-Tourism",
 "status": "Under Construction",
-"description": "Redevelopment of Bear\u2019s Best Las Vegas into a private luxury golf destination featuring a redesigned course, boutique clubhouse, hospitality suites, upscale amenities, and residential villas.",
+"description": "Redevelopment of Bear’s Best Las Vegas into a private luxury golf destination featuring a redesigned course, boutique clubhouse, hospitality suites, upscale amenities, and residential villas.",
 "lng": -115.337259,
 "lat": 36.120705,
 "clear": 70.0,
@@ -844,7 +844,7 @@
 "name": "UNLV Learning Center for the Arts",
 "category": "Non-Tourism",
 "status": "Planned",
-"description": "A new arts education facility at University of Nevada, Las Vegas featuring performance venues, studios, galleries, classrooms, a caf\u00e9, and rooftop event space.",
+"description": "A new arts education facility at University of Nevada, Las Vegas featuring performance venues, studios, galleries, classrooms, a café, and rooftop event space.",
 "lng": -115.138225,
 "lat": 36.108636,
 "clear": 58.0,
@@ -862,11 +862,11 @@
 "description": "The Las Vegas Boulevard improvement project includes waterline replacement, roadway resurfacing, upgraded traffic signals, improved lighting and power infrastructure, and pedestrian safety enhancements to modernize the corridor and improve traffic flow and overall safety.",
 "lng": -115.179722,
 "lat": 36.100556,
-"clear": 30.0,
+"clear": 0.0,
 "rot": 0.0,
 "offset": [
-0.0,
--40.0
+612.0,
+-781.0
 ]
 },
 {
@@ -994,7 +994,7 @@
 "name": "Bally's Hotel and Entertainment Complex",
 "category": "Tourism",
 "status": "Planned",
-"description": "Bally's Corp. is developing a mixed-use district around the Las Vegas A\u2019s ballpark, featuring hotel towers, a casino, and dining, retail, and entertainment venues.",
+"description": "Bally's Corp. is developing a mixed-use district around the Las Vegas A’s ballpark, featuring hotel towers, a casino, and dining, retail, and entertainment venues.",
 "lng": -115.171944,
 "lat": 36.099722,
 "clear": 0.0,
@@ -1069,7 +1069,7 @@
 "name": "Pacifica Vegas",
 "category": "Non-Tourism",
 "status": "Planned",
-"description": "The Pacifica Vegas project includes a new retail development in Las Vegas\u2019 Chinatown featuring restaurant, retail, and commercial space supporting the area\u2019s growing business district.",
+"description": "The Pacifica Vegas project includes a new retail development in Las Vegas’ Chinatown featuring restaurant, retail, and commercial space supporting the area’s growing business district.",
 "lng": -115.186667,
 "lat": 36.125833,
 "clear": 85.0,
@@ -1084,7 +1084,7 @@
 "name": "Flamingo Hotel and Casino Renovations",
 "category": "Tourism",
 "status": "Under Construction",
-"description": "Flamingo Las Vegas is undergoing renovations that include a redesigned lobby, a 20-seat bar with tabletop gaming, upgrades to Bugsy\u2019s Bar, and new dining concepts.",
+"description": "Flamingo Las Vegas is undergoing renovations that include a redesigned lobby, a 20-seat bar with tabletop gaming, upgrades to Bugsy’s Bar, and new dining concepts.",
 "lng": -115.170278,
 "lat": 36.116667,
 "clear": 0.0,
@@ -1189,7 +1189,7 @@
 "name": "Big Bend Water District Infrastructure Upgrades",
 "category": "Non-Tourism",
 "status": "Under Construction",
-"description": "The Big Bend Water District infrastructure upgrades consist of federally authorized water system improvements designed to enhance reliability, storage capacity, and long-term service delivery within Laughlin\u2019s utility service area.",
+"description": "The Big Bend Water District infrastructure upgrades consist of federally authorized water system improvements designed to enhance reliability, storage capacity, and long-term service delivery within Laughlin’s utility service area.",
 "lng": -114.579722,
 "lat": 35.170556,
 "clear": 0.0,
@@ -1249,7 +1249,7 @@
 "name": "Holiday Inn Resort Water Park",
 "category": "Tourism",
 "status": "Under Construction",
-"description": "The Holiday Inn Resort Mesquite is developing a new water park expansion adjacent to its existing resort property. The project follows the property\u2019s recent rebranding and renovation and will introduce a new recreational amenity to enhance the resort\u2019s guest offerings.",
+"description": "The Holiday Inn Resort Mesquite is developing a new water park expansion adjacent to its existing resort property. The project follows the property’s recent rebranding and renovation and will introduce a new recreational amenity to enhance the resort’s guest offerings.",
 "lng": -114.064722,
 "lat": 36.81,
 "clear": 0.0,
@@ -1312,11 +1312,11 @@
 "description": "The City of Las Vegas is working with a private company to bring another indoor hockey facility to Las Vegas. The 5-acre site is the 8th hockey facility in the Las Vegas Area.",
 "lng": -115.3175,
 "lat": 36.283611,
-"clear": 95.0,
+"clear": 60.0,
 "rot": 0.0,
 "offset": [
-0,
-0
+0.0,
+0.0
 ]
 },
 {
@@ -1462,7 +1462,7 @@
 "description": "The planned plaza project would build a platform from the Hacienda bridge over the Lot C parking area on the north end of the stadium, to create a covered area for ride-hailing operations.",
 "lng": -115.182435,
 "lat": 36.093048,
-"clear": 120.0,
+"clear": 0.0,
 "rot": 0.0,
 "offset": [
 0,
@@ -1522,7 +1522,7 @@
 "description": "Hyatt is building a new hotel near the Las Vegas Convention Center that will feature 258 rooms, meeting space, a lobby bar and an outdoor swimming pool. The project is estimated to be completed in 2027.",
 "lng": -115.146459,
 "lat": 36.126687,
-"clear": 0.0,
+"clear": 55.0,
 "rot": 0.0,
 "offset": [
 -45.0,

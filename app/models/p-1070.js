@@ -19,14 +19,18 @@ VDMModels.define('1070', {
   status: 'Under Construction',
   clear: 340,
   rot: 0,
-  note: 'Brightline West Las Vegas station by Grimshaw, on the block between I-15, Las Vegas Boulevard, Warm Springs and ' +
+  note: 'GRADE A (Grimshaw\'s published renderings of 2023 and the press pictures in _photos/1070/research). ' +
+    'Brightline West Las Vegas station by Grimshaw, on the block between I-15, Las Vegas Boulevard, Warm Springs and ' +
     'Robindale roads. As designed: one at-grade island platform for two coupled trains (about 1,350 feet) beside I-15 under ' +
     'a white branching canopy, the station largely sunk into the ground so that its two rounded triangular roofs read ' +
     'above a planted arroyo plaza, round solar shades, yellow totems, a drop-off loop, a parking garage to the north-east. ' +
     'Under construction as reported in September and October 2026: the parking garage is an unfinished concrete frame, ' +
     'idle for months, the rest of the site graded with utility work complete; station, platform and track not started ' +
     '(financing pending). Assumed: the garage position and size (from the aerial rendering and press photographs), the ' +
-    'pavilion and canopy sizes (scaled from the renderings), the finished garage height (seven storeys, the 2020 plans).',
+    'pavilion and canopy sizes (scaled from the renderings), the finished garage height (seven storeys, the 2020 plans). Round of 2026-12-22: the arroyo\'s slopes ' +
+    'redrawn from the aerial and entrance renderings as low stepped beds (1.1 and 2.2 m, rust stone faces) under dense ' +
+    'desert planting on brown mulch, with paved paths and yellow escalator flights down to the plaza, instead of one ' +
+    '4.2 m raised deck; the plaza islands planted densely; the plant counts and step heights are assumed.',
   build: function (K, info) {
     var R = K.begin(info, { color: '#fff2e2', material: { glass: '#4a5a66', coat: .3, light: '#fff2e2', stone: '#d9d4cb', podium: '#cfcac0' } });
     var uc = R.status === 'uc', lite = !!(K.cfg && K.cfg.lite), i, j, k;
@@ -141,15 +145,31 @@ VDMModels.define('1070', {
       // planted islands in the plaza (the rendering's desert gardens): low stone kerbs, gravel, shrubs and small trees
       [[-200, -100, 30, 14, .4], [-120, -110, 26, 12, -.2], [-40, -90, 22, 12, .9], [-230, 20, 18, 26, .1], [-140, 70, 30, 12, -.5], [-60, 60, 18, 16, .3],
         [-20, -20, 16, 24, 1.2], [-170, -30, 14, 10, .7], [-250, -110, 18, 12, .2], [-90, -150, 24, 8, 0]].forEach(function (b) {
-        var bed = K.rect(b[0], b[1], b[2], b[3], b[4]); R.walls(bed, 0, .6, R.L.stoneBlock('#8a6248'), 0); R.cap(bed, [], .6, R.L.paving('#a8906e', 1.8));
-        for (var t = 0; t < 10; t++) { var tx3 = b[0] + (R.rand() - .5) * b[2] * .8, ty3 = b[1] + (R.rand() - .5) * b[3] * .8;
-          R.tree(tx3, ty3, { h: 1.2 + R.rand() * (t % 3 ? 1.5 : 5), r: .8 + R.rand() * 1.4, y0: .6, color: ['#6a7044', '#7a7a4c', '#8a8452', '#5e6a40'][t % 4] }); } });
-      // the arroyo's planted terraces, faced in rust stone, desert planting on top
+        var bed = K.rect(b[0], b[1], b[2], b[3], b[4]); R.walls(bed, 0, .6, R.L.stoneBlock('#8a6248'), 0); R.cap(bed, [], .6, R.L.concrete(.01, '#6c5c48'));
+        for (var t = 0; t < 22; t++) { var tx3 = b[0] + (R.rand() - .5) * b[2] * .85, ty3 = b[1] + (R.rand() - .5) * b[3] * .85;
+          if (t % 4 === 0) R.tree(tx3, ty3, { h: 4 + R.rand() * 3, r: 1.8 + R.rand() * 1.4, y0: .6, color: ['#4f5f34', '#5a6b3a', '#66703f', '#47562f'][t % 4] });
+          else R.lathe(tx3, ty3, [[.8, .6], [1.1, 1.1], [.05, 1.8 + R.rand()]], 4, R.L.leaf(['#4f5f34', '#5a6b3a', '#66703f', '#76784a'][t % 4]), R.rand() * TAU); } });
+      /* the arroyo's planted slopes (the aerial and entrance renderings): not one raised deck but low stepped beds rising
+         away from the sunken plaza, each step faced in rust stone, the tops dense desert planting on red-brown mulch (shrubs,
+         grasses, small trees), cut by pale paved paths and yellow escalator flights down to the plaza */
       var ter = [[[-260, -140], [-270, -205], [60, -230], [-20, -150]], [[10, -60], [-20, -150], [60, -230], [80, -40]],
         [[-40, 60], [10, -60], [80, -40], [40, 120]], [[-150, 110], [-40, 60], [40, 120], [-120, 180]]];
-      ter.forEach(function (q) { var r = K.orient(q, true); R.walls(r, 0, 4.2, R.L.stoneBlock('#8a6248'), 0); R.cap(r, [], 4.2, R.L.paving('#b39c7e', 2.4));
-        var bb = K.obb(r); for (var t = 0; t < 40; t++) { var tx2 = bb.cx + (R.rand() - .5) * bb.w * .9, ty2 = bb.cy + (R.rand() - .5) * bb.d * .9; if (!K.inRing([tx2, ty2], r)) continue;
-          R.tree(tx2, ty2, { h: 1.5 + R.rand() * (t % 5 ? 2 : 5), r: .9 + R.rand() * 1.6, y0: 4.2, color: ['#6a7044', '#7a7a4c', '#8a8452', '#5e6a40'][t % 4] }); } });
+      var Lrust = R.L.stoneBlock('#8a6248'), Lmulch = R.L.concrete(.01, '#665a48'), Lmulch2 = R.L.concrete(.01, '#74644e'), shrubC = ['#4f5f34', '#5a6b3a', '#66703f', '#47562f', '#76784a'];
+      function shrub(x, y, y0, h, r, c) { R.lathe(x, y, [[r * .8, y0], [r, y0 + h * .4], [.05, y0 + h]], 4, R.L.leaf(c), R.rand() * TAU); }
+      ter.forEach(function (q, n) { var r0 = K.orient(q, true), c0 = K.centroid(r0);
+        // two steps: the outer bed 1.1 m, the inner one (pulled toward the far side, away from the plaza) 2.2 m
+        var r1 = r0.map(function (p) { return [c0[0] + (p[0] - c0[0]) * .62 + (c0[0] - pavA.x) * .1, c0[1] + (p[1] - c0[1]) * .62 + (c0[1] - pavA.y) * .1]; });
+        [[r0, 1.1, Lmulch2], [r1, 2.2, Lmulch]].forEach(function (st) { R.walls(st[0], 0, st[1], Lrust, 0); R.cap(st[0], [], st[1], st[2]); });
+        var bb = K.obb(r0);
+        for (var t = 0; t < 260; t++) { var tx2 = bb.cx + (R.rand() - .5) * bb.w * .96, ty2 = bb.cy + (R.rand() - .5) * bb.d * .96; if (!K.inRing([tx2, ty2], r0)) continue;
+          var y0 = K.inRing([tx2, ty2], r1) ? 2.2 : 1.1, c = shrubC[t % 5];
+          if (t % 10 === 0) R.tree(tx2, ty2, { h: 4.5 + R.rand() * 3, r: 2.4 + R.rand() * 1.6, y0: y0, color: c });
+          else shrub(tx2, ty2, y0, 1.0 + R.rand() * 1.4, .9 + R.rand() * 1.0, c); }
+        // a paved path up through the slope and a yellow escalator flight at its foot
+        var a = r0[n % 4], b = r0[(n + 2) % 4], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], far = [m[0] + (c0[0] - m[0]) * 1.6, m[1] + (c0[1] - m[1]) * 1.6];
+        var dir = Math.atan2(far[1] - m[1], far[0] - m[0]);
+        R.ribbon([[m[0], m[1]], far], 5, 2.25, R.L.paving('#cfc6b4', .6));
+        R.box(m[0] + Math.cos(dir) * 4, m[1] + Math.sin(dir) * 4, 0, 9, 5.4, 2.2, dir, Lyel, R.L.paint('#d8d2c4', .03)); });
       // the pavilions: continuous glazing under rounded triangular roofs; a slightly domed metal top, a white edge, a timber
       // soffit, a skylight; gold columns; yellow escalator portals
       [pavA, pavB].forEach(function (p, n) {
