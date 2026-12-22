@@ -64,7 +64,7 @@
         ' vec3 tc=uCam-w.xyz;float d=length(tc);float lf=liftOf(floor(aA.w+.5));if(lf>0.){w.y+=lf;w.xyz+=tc/d*d*d*4e-8*uLiftK;}',
         ' vW=w.xyz;vec4 mvPosition=viewMatrix*w;gl_Position=projectionMatrix*mvPosition;',
         '#include <fog_vertex>', '}'].join('\n');
-      var GFS = ['#include <fog_pars_fragment>', COMMON, SKY, GG, 'uniform sampler2D uTLM;uniform sampler2D uTint;uniform float uTS;uniform vec2 uCut;',
+      var GFS = ['#include <fog_pars_fragment>', COMMON, SKY, GG, 'uniform sampler2D uTLM;uniform sampler2D uTint;uniform float uTS;uniform vec2 uCut;uniform float uNowG;uniform float uBornG;',
         'varying vec4 vA;varying vec4 vB;varying vec4 vC;varying vec3 vW;varying vec3 vN;varying vec2 vL;uniform float uLow;',
         'const vec3 PAINT=vec3(.64,.64,.61);const vec3 YEL=vec3(.62,.46,.1);',
         'vec3 carCol(float h){return h<.24?vec3(.5,.5,.49):h<.44?vec3(.3,.31,.32):h<.61?vec3(.13,.135,.14):h<.81?vec3(.025,.025,.028):h<.88?vec3(.03,.05,.11):h<.94?vec3(.22,.03,.025):h<.98?vec3(.3,.26,.2):vec3(.03,.06,.04);}',
@@ -191,14 +191,23 @@
         '  vec3 wc=rc*ik*uRib.x*gw*mw*bw*smoothstep(uRib.z,uRib.w,dist);',
         '  #ifdef USE_FOG\n  wc*=1.-.55*(1.-exp(-fogDensity*fogDensity*fogDepth*fogDepth));\n  #endif',
         '  gl_FragColor.rgb+=tmap(wc);}',
-        ' gl_FragColor=vec4(gl_FragColor.rgb*far,far);}'].join('\n');
+        // a landing tile fades in over half a second (uBornG: when it arrived), never a hard square of roads
+        ' float gin=clamp((uNowG-uBornG)/.5,0.,1.);gin*=gin*(3.-2.*gin);if(gin<.01)discard;',   // (not yet begun: no depth either, so the sun pass never sees an unseen road)
+        ' gl_FragColor=vec4(gl_FragColor.rgb*far,far)*gin;}'].join('\n');
       // the fog chunk's depth is a varying in r128 ("fogDepth"): read it under another name for the drape's added light
       GFS = GFS.replace(/vFogDepthG/g, 'fogDepth');
 
       var shared = ['uRib', 'uLow', 'uTime', 'uCam', 'uTgt', 'uAmbOut', 'uLampK', 'uHeadK', 'uLiftK', 'uBox', 'uBoxOn', 'uRes', 'uUp', 'uRight', 'uLM', 'uAO', 'uLMBox', 'uLMS', 'uAmb', 'uCtxK'];
+      /* a tile's first appearance: the road surface fades in over half a second from its arrival (and again when a kept tile
+         comes back on screen) */
+      var NOWG = { value: performance.now() / 1000 }, fadeUntil = 0;
+      this.fadeTick = function () { NOWG.value = performance.now() / 1000; if (performance.now() < fadeUntil) ctx.requestFrame(); };
+      function refade(g) { if (ctx.shot) return; var t = performance.now() / 1000; g.children.forEach(function (m) { if (m.name !== 'ground') return; (Array.isArray(m.material) ? m.material : [m.material]).forEach(function (x) { if (x.uniforms && x.uniforms.uBornG) x.uniforms.uBornG.value = t; }); }); fadeUntil = performance.now() + 550; ctx.requestFrame(); }
       function withShared(u) { shared.forEach(function (k) { u[k] = U[k]; }); return u; }
       function groundMat(tlm, tint, size, mid, solid) {
-        var u = withShared(FOGU({ uTLM: { value: tlm }, uTint: { value: tint }, uTS: { value: size }, uCut: mid ? cutM : cutN }));
+        var u = withShared(FOGU({ uTLM: { value: tlm }, uTint: { value: tint }, uTS: { value: size }, uCut: mid ? cutM : cutN, uNowG: NOWG,
+          uBornG: { value: solid || ctx.shot ? -100 : performance.now() / 1000 } }));
+        if (!solid && !ctx.shot) fadeUntil = performance.now() + 550;
         var o = { uniforms: u, vertexShader: GVS, fragmentShader: GFS, fog: true, side: T.FrontSide, extensions: { derivatives: true } };
         if (solid) { o.transparent = false; o.depthWrite = true; o.side = T.DoubleSide; }
         else { o.transparent = true; o.depthWrite = true; o.blending = T.CustomBlending; o.blendSrc = T.OneFactor; o.blendDst = T.OneMinusSrcAlphaFactor; o.blendSrcAlpha = T.ZeroFactor; o.blendDstAlpha = T.OneFactor; }
@@ -370,14 +379,14 @@
       function nearOn(V) { return V.dist < (LOW ? 2200 : 3300); }
       ctx.tiles.addLayer({ id: 'ground-near', source: 'omt', zoom: 14, groundZoom: CFG.groundZoom || 13, usesMask: true, maxTiles: LOW ? 6 : 16,
         range: function (V) { return nearOn(V) ? nearR + 150 : 0; },
-        worker: { script: SCRIPT, fn: 'vdm-ground' }, params: P('near'), onTile: build(false), onRemove: drop });
+        worker: { script: SCRIPT, fn: 'vdm-ground' }, params: P('near'), onTile: build(false), onRemove: drop, onShow: function (tile, g) { refade(g); } });
       ctx.tiles.addLayer({ id: 'ground-mid', source: 'omt', zoom: 13, groundZoom: CFG.groundZoom || 13, usesMask: true, maxTiles: LOW ? 6 : 16,
         range: function () { return LOW ? 8000 : 10000; }, minRange: function (V) { return nearOn(V) ? nearR : 0; },
-        worker: { script: SCRIPT, fn: 'vdm-ground' }, params: P('mid'), onTile: build(true), onRemove: drop });
+        worker: { script: SCRIPT, fn: 'vdm-ground' }, params: P('mid'), onTile: build(true), onRemove: drop, onShow: function (tile, g) { refade(g); } });
       this.nearOn = nearOn; this.nearR = nearR; this.cutN = cutN; this.cutM = cutM; this.U = U; this.v3 = new T.Vector3(); this.v4 = new T.Vector3();
     },
     frame: function (ctx) {
-      var U = this.U, V = ctx.view; if (!U) return;
+      var U = this.U, V = ctx.view; if (!U) return; if (this.fadeTick) this.fadeTick();
       U.uTgt.value.set(V.target.x, V.target.z);
       var on = this.nearOn(V), R = on ? this.nearR : 0; this.cutN.value.x = R; this.cutM.value.x = R;
       var r = ctx.renderer; if (r) { var sz = r.getDrawingBufferSize ? r.getDrawingBufferSize(this.v4) : null; if (sz) U.uRes.value.set(sz.x, sz.y); }

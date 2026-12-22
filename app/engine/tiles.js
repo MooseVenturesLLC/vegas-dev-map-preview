@@ -510,8 +510,10 @@
     function stats() {
       var s = { queued: queue.length, inflight: inflight, arriving: arrivals.length, flying: flying, kept: cacheN, keptMB: Math.round(cacheBytes / 1048576), keptBudgetMB: Math.round(CACHE_BYTES / 1048576), workers: workers.length, inline: INLINE, jobs: jobsDone, layers: {},
         elevation: workers.reduce(function (a, w) { if (w.dem) { a.loads += w.dem.loads; a.asks += w.dem.asks; } return a; }, { loads: 0, asks: 0 }) };
-      layers.forEach(function (L) { var o = { loaded: 0, building: 0, queued: 0, empty: 0, hidden: 0 };
-        for (var k in L.tiles) { var t = L.tiles[k]; if (t.hidden) { o.hidden++; continue; } if (t.state === 'loaded') { o.loaded++; if (!t.obj) o.empty++; } else if (t.state === 'building') o.building++; else if (t.state === 'queued') o.queued++; }
+      /* pv: of the queued and building ones, how many are wanted only by a prefetch (a view not shown), so a caller can tell
+         whether the view on screen has all it needs while a prefetch is still loading (the opening uses it) */
+      layers.forEach(function (L) { var o = { loaded: 0, building: 0, queued: 0, empty: 0, hidden: 0, pv: 0 };
+        for (var k in L.tiles) { var t = L.tiles[k]; if (t.hidden) { o.hidden++; continue; } if (t.state === 'loaded') { o.loaded++; if (!t.obj) o.empty++; } else if (t.state === 'building' || t.state === 'queued') { if (t.state === 'building') o.building++; else o.queued++; if (t.pvOnly) o.pv++; } }
         s.layers[L.id] = o; });
       return s;
     }

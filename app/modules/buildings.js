@@ -75,6 +75,7 @@
     ' return c*(.88+.24*hh(vec2(s*13.,9.)));}',
     'void main(){',
     ' float D=length(vWP-uCam),nearW=1.-smoothstep(uNear.x,uNear.y,D),dz=ign(gl_FragCoord.xy);',
+    ' if(uAppear<=0.)discard;',   // a tile not yet begun (its born ahead): nothing at all, not even sunk under the ground
     ' if(uLod<.5){if(dz>=nearW*uAppear)discard;}else if(dz<nearW*uNearA)discard;',
     ' float ty=floor(vQ.x+.5),part=floor(vQ.y+.5),flag=floor(vQ.w+.5);float seed=(vQ.z+256.*floor(vC.a*255.+.5))/65536.;',
     ' if(uOnly>-.5&&abs(ty-uOnly)>.5)discard;',
@@ -363,10 +364,12 @@
        over 0.9 s (at once in picture mode) */
     var now = function () { return performance.now() / 1000; }, nearTiles = {};
     function onBefore(rend, scene, cam, geom, m) {
-      var t = this.userData, a = ctx.shot ? 1 : Math.min(1, (now() - t.born) / (t.lod ? 0.9 : 0.7));
+      /* (born may lie a little ahead: the opening, app/modules/intro.js, delays each tile's rise by its distance from the Strip;
+         until then the tile stays down) */
+      var t = this.userData, a = ctx.shot ? 1 : Math.max(0, Math.min(1, (now() - t.born) / (t.lod ? 0.9 : 0.7)));
       if (a < 1) ctx.requestFrame();
       own.uLod.value = t.lod; own.uAppear.value = a;
-      if (t.lod === 1) { var nt = nearTiles[t.key]; own.uNearA.value = nt ? (ctx.shot ? 1 : Math.min(1, (now() - nt.userData.born) / 0.7)) : 0; }
+      if (t.lod === 1) { var nt = nearTiles[t.key]; own.uNearA.value = nt ? (ctx.shot ? 1 : Math.max(0, Math.min(1, (now() - nt.userData.born) / 0.7))) : 0; }
       m.uniformsNeedUpdate = true;
     }
     function part(lod, tile, d, tall, born) {
@@ -435,11 +438,11 @@
     var SMX = new T.Matrix4().multiplyMatrices(smCam.projectionMatrix, smCam.matrixWorldInverse);
     var farOwn = { uEnd: { value: FEND }, uShK: { value: 0 }, uDK: { value: 1 }, uSM: { value: SMX }, uSunY: { value: sun.y },
       uM: { value: +(ctx.query.get('bfm') || 0.2) }, uTint: { value: new T.Vector3().fromArray((ctx.query.get('bft') || '0,0.006,0.016').split(',').map(Number)) },
-      uRG: { value: +(ctx.query.get('bfg') || 1) }, uRoofT: { value: null }, uShT: { value: null }, uBand: { value: new T.Vector4(-2, -1, 1e9, 2e9) } };
+      uRG: { value: +(ctx.query.get('bfg') || 1) }, uFin: { value: 1 }, uRoofT: { value: null }, uShT: { value: null }, uBand: { value: new T.Vector4(-2, -1, 1e9, 2e9) } };
     var FVERT = ['#include <fog_pars_vertex>', 'varying vec2 vUv;varying vec3 vWP;',
       'void main(){vUv=uv;vec4 w=modelMatrix*vec4(position,1.);vWP=w.xyz;vec4 mvPosition=viewMatrix*w;gl_Position=projectionMatrix*mvPosition;', '#include <fog_vertex>', '}'].join('\n');
     var FFRAG = ['#include <fog_pars_fragment>',
-      'uniform vec3 uCam;uniform vec2 uFar;uniform vec2 uEnd;uniform vec4 uBand;uniform float uShK;uniform float uDK;uniform mat4 uSM;uniform float uSunY;uniform float uM;uniform vec3 uTint;uniform float uRG;',
+      'uniform float uFin;uniform vec3 uCam;uniform vec2 uFar;uniform vec2 uEnd;uniform vec4 uBand;uniform float uShK;uniform float uDK;uniform mat4 uSM;uniform float uSunY;uniform float uM;uniform vec3 uTint;uniform float uRG;',
       'uniform float uWide;uniform float uDim;uniform sampler2D uRoofT;uniform sampler2D uShT;uniform sampler2D uShd;uniform vec4 uShdO;uniform float uShdK;',
       'varying vec2 vUv;varying vec3 vWP;', '__LIGHT__',
       'void main(){',
@@ -461,7 +464,7 @@
       '#include <tonemapping_fragment>',
       ' float fF=0.;\n#ifdef FOG_EXP2\n fF=1.-exp(-fogDensity*fogDensity*fogDepth*fogDepth);\n#endif',
       ' float m=mix(uM,1.,fF);vec3 tn=uTint*(1.-fF);',
-      ' gl_FragColor=vec4(gl_FragColor.rgb*cov+tn*sh,cov+sh*(1.-m));',
+      ' gl_FragColor=vec4(gl_FragColor.rgb*cov+tn*sh,cov+sh*(1.-m))*uFin;',   // a landing tile fades in (uFin), never a hard square
       '}'].join('\n');
     var fmat = null;
     function farMaterial() {
@@ -476,13 +479,15 @@
     var maxAniso = ctx.renderer.capabilities.getMaxAnisotropy ? Math.min(4, ctx.renderer.capabilities.getMaxAnisotropy()) : 1;
     function farTex(data, res, fmt) { var t = new T.DataTexture(data, res, res, fmt, T.UnsignedByteType); t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter;
       t.wrapS = t.wrapT = T.ClampToEdgeWrapping; t.anisotropy = maxAniso; t.flipY = false; t.needsUpdate = true; return t; }
-    function farBefore(rend, scene, cam, geom, m) { var u = this.userData; m.uniforms.uRoofT.value = u.roof; m.uniforms.uShT.value = u.shd; m.uniforms.uBand.value = u.band; m.uniformsNeedUpdate = true; }
+    /* a far tile fades in over 0.6 s from its arrival (userData.born, in seconds; at once in picture mode) */
+    function farBefore(rend, scene, cam, geom, m) { var u = this.userData, f = ctx.shot ? 1 : Math.max(0, Math.min(1, (now() - u.born) / 0.6)); if (f < 1) ctx.requestFrame();
+      m.uniforms.uRoofT.value = u.roof; m.uniforms.uShT.value = u.shd; m.uniforms.uBand.value = u.band; m.uniforms.uFin.value = f * f * (3 - 2 * f); m.uniformsNeedUpdate = true; }
     var farStat = { tiles: 0, buildings: 0 };
     function farTile(tile, d) {
       var g = new T.BufferGeometry();
       g.setAttribute('position', new T.BufferAttribute(d.position, 3)); g.setAttribute('uv', new T.BufferAttribute(d.uv, 2)); g.setIndex(new T.BufferAttribute(d.index, 1)); g.computeBoundingSphere();
       var m = new T.Mesh(g, farMaterial()); m.name = 'buildings-far:' + tile.key; m.matrixAutoUpdate = false; m.renderOrder = -2;
-      m.userData = { roof: farTex(d.roof, d.res, T.RGBAFormat), shd: farTex(d.shd, d.res, T.LuminanceAlphaFormat), n: d.count };
+      m.userData = { roof: farTex(d.roof, d.res, T.RGBAFormat), shd: farTex(d.shd, d.res, T.LuminanceAlphaFormat), n: d.count, born: now() };
       if (ctx.query.get('bfdbg') === '1' && tile.z === 13) console.error('BFDBG ' + tile.key + ' buildings ' + d.count + ' carpet texels ' + d.carpN + ' minor roads ' + d.minor);
       if (d.stat && d.stat[0] > 500) console.error('FVSTAT ' + tile.key + ' res texels ' + d.stat[0] + ' roof ' + (d.stat[1] / d.stat[0]).toFixed(3) + ' shade ' + (d.stat[2] / d.stat[0]).toFixed(3) + ' col ' + [d.stat[3], d.stat[4], d.stat[5]].map(function (x) { return (x / d.stat[1]).toFixed(3); }).join(','));
       m.onBeforeRender = farBefore; farStat.tiles++; farStat.buildings += d.count;

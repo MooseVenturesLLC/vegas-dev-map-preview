@@ -186,7 +186,7 @@
     var dlData = new Uint8Array(DS * DS), dlTex = new T.DataTexture(dlData, DS, DS, T.RedFormat, T.UnsignedByteType);
     dlTex.magFilter = T.LinearFilter; dlTex.minFilter = T.LinearMipmapLinearFilter; dlTex.generateMipmaps = true; dlTex.needsUpdate = true;
     U.uDL = { value: dlTex }; U.uDenMean = { value: new T.Vector4(0.3, 0.12, 0.05, 0.06) };   // replaced by the measured mean as tiles land
-    var denSum = [0, 0, 0, 0, 0], denFades = [], FADE_S = 0.45;
+    var denSum = [0, 0, 0, 0, 0], denFades = [], FADE_S = 0.9;
     U.uDen = { value: denTex }; U.uDenO = { value: new T.Vector4(0, 0, 1 / DSPAN, 0) };
     /* each light tile's 32 x 32 grid is resampled into the world-aligned texture over the tile's own world box */
     function denWrite(t, clear, f) {
@@ -286,9 +286,12 @@
       ' if(uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.)return uDenMean*bk;float l=texture2D(uDL,uv,b).r;return mix(uDenMean*bk,texture2D(uDen,uv,b),l);}',
       'float fvHx=-1e4;float fvOw=-1.;',
       'void main(){',
-      // a landing tile dissolves in over 0.45 s (a fine screen-door, too quick to read as a pattern) over the coarser level, which
-      // stays under it until the dissolve is done (coverage() waits for e.fadeEnd): no hard rectangle when a far tile lands
-      ' {float fin=clamp((uNow-uBorn)/.45,0.,1.);if(fin<1.){float ig=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))));ig=fract(ig+fract(uNow*37.1)*.618034);if(ig>fin*fin*(3.-2.*fin))discard;}}',   /* the pattern moves every frame, so it reads as a cross-fade */
+      // a landing tile dissolves in over 0.45 s over the coarser level, which stays under it until the dissolve is done (coverage()
+      // waits for e.fadeEnd): no hard rectangle when a far tile lands. The dissolve runs in soft patches fixed on the ground (a few
+      // hundred metres), never a per-pixel screen-door: the two levels lie at slightly different depths, and a per-pixel mix of
+      // them broke the sun pass's rebuilt facing (core.js: facing from neighbouring depths), so a landing tile showed for half a
+      // second as a dark unlit square (the darker squares seen mid-move in the opening, 2026-12-22)
+      ' {float fin=clamp((uNow-uBorn)/.45,0.,1.);if(fin<1.){vec2 dq=vec2(vW.x,-vW.z);float ig=clamp((vn(dq/310.+vec2(3.1,7.7))*.75+vn(dq/97.+vec2(11.3,1.9))*.25-.5)*2.2+.5,0.,1.);if(ig>=fin*fin*(3.-2.*fin))discard;}}',
       '#ifdef EXACT',   // the depth of the ground exactly as env.ground gives it (bilinear over the elevation pixels), a few cm down
       // the depth where this pixel's own view ray meets the smooth ground (three fixed-point steps from the mesh point, in tile
       // metres); the sun pass rebuilds the surface from this depth, so its facing is the smooth ground's, not the mesh's
@@ -587,7 +590,7 @@
       // the eye is higher or the window narrower)
       ' float mpp=max(1.,-mvPosition.z)/(projectionMatrix[1][1]*uViewH*.5)*uDPR;float dens=min(1.,pow(uMppRef/mpp,2.));',
       ' vec2 mp=vec2(wpos.x,-wpos.z);if(uBoxCut>.5&&mp.x>uBox.x&&mp.x<uBox.z&&mp.y>uBox.y&&mp.y<uBox.w)k*=uFarBox;',   // inside the Guide's box only from far off
-      ' float fin=clamp((uNow-aB)/0.45,0.,1.);',   // a landing light tile fades in (0.45 s) instead of appearing as a block
+      ' float fin=clamp((uNow-aB)/0.9,0.,1.);',   // a landing light tile fades in (0.9 s: slow enough to read as lights coming on, never as a block)
       ' vK=uGain*k*fd*far*max(r*r,uFloor*dens)*lsWide(vec2(wpos.x,-wpos.z))*fin*fin*(3.-2.*fin);vC=col;if(vK<.002)gl_PointSize=0.;',
       '#include <fog_vertex>', '}'].join('\n');
     var PT_FS = ['#include <fog_pars_fragment>', 'varying vec3 vC;varying float vK;', GL_FOG, GL_TM,
@@ -600,7 +603,7 @@
       ' if(ca.w>1.&&cb.w>1.){float asp=projectionMatrix[1][1]/projectionMatrix[0][0];vec2 d=(cb.xy/cb.w-ca.xy/ca.w)*.5*vec2(uViewH*asp,uViewH);f=clamp(uRibPx*uDPR*.5/max(length(d),1e-4),1.,40.);}',
       ' vec3 lp=c+off*aS.x*f;vec4 wp=modelMatrix*vec4(lp,1.);if(uFarBox>0.&&uBoxCut>.5&&wp.x>uBox.x&&wp.x<uBox.z&&-wp.z>uBox.y&&-wp.z<uBox.w)wp.y+=45.;vP=vec2(wp.x,-wp.z);vec4 mvPosition=viewMatrix*wp;gl_Position=projectionMatrix*mvPosition;',
       ' float cd=length(wp.xyz-cameraPosition);vD=cd;vF=(uFade.y>0.?smoothstep(uFade.x,uFade.y,cd):1.)*smoothstep(uNearK.x,uNearK.y,cd);',
-      ' float fin=clamp((uNow-aB)/.45,0.,1.);vF*=fin*fin*(3.-2.*fin);',
+      ' float fin=clamp((uNow-aB)/.9,0.,1.);vF*=fin*fin*(3.-2.*fin);',
       ' vC=aC;vV=aS.x;vI=aS.z/f;vU=aS.w;', '#include <fog_vertex>', '}'].join('\n');
     var RB_FS = ['#include <fog_pars_fragment>', 'uniform float uRibGain;uniform float uFarBox;uniform float uBoxBand;uniform vec4 uBox;uniform float uBoxCut;uniform float uBoxGlow;varying vec3 vC;varying float vV;varying float vI;varying float vU;varying vec2 vP;varying float vF;varying float vD;', GL_FOG, GL_TM, GL_WIDE,
       'void main(){float v2=vV*vV;float g=exp(-v2*3.2)*(1.-v2);',
@@ -632,7 +635,7 @@
         var b = bucketOf(tile), q = tinfo(tile), ox = tile.wx - b.wx, oz = tile.wz - b.wz;
         function place(a) { if (!a) return null; for (var i = 0; i < a.length; i += 3) { a[i] = ox + a[i] * q.kx; a[i + 1] *= q.ky; a[i + 2] = oz + a[i + 2] * q.kz; } return a; }
         var rec = { built: d.built, x: tile.x, y: tile.y, box: tileBox(tile.z, tile.x, tile.y), den: d.den, n: d.n, pos: place(d.pos), col: d.col, size: d.size, aT: d.aT, aM: d.aM, rpos: place(d.rpos), rn: d.rn, rs: d.rs, rc: d.rc, ri: d.ri };
-        rec.live = true; rec.born = ctx.shot ? -100 : performance.now() / 1000; ptFadeUntil = performance.now() + 520; FV._fading = !ctx.shot;
+        rec.live = true; rec.born = ctx.shot ? -100 : performance.now() / 1000; ptFadeUntil = performance.now() + 970; FV._fading = !ctx.shot;
         b.tiles[tile.key] = rec; b.dirty = true; den.tiles[tile.key] = rec; denBlit(tile.key, true);
         var h = new T.Group(); h.userData.fv = { b: b, key: tile.key, rec: rec }; return h;   // a handle: the draws live in the bucket
       },
@@ -640,7 +643,7 @@
       onHide: function (tile, obj) { var f = obj.userData.fv; if (!f) return; var b = f.b, r = b.tiles[f.key]; delete b.tiles[f.key]; b.dirty = true; if (f.rec) f.rec.live = false;
         if (r && den.tiles[f.key] === r) { delete den.tiles[f.key]; denClear(r); } },
       onShow: function (tile, obj) { var f = obj.userData.fv; if (!f || !f.rec) return; f.b = bucketOf(tile);   // the bucket may have emptied and gone while the tile was hidden
-        f.rec.live = true; f.rec.born = performance.now() / 1000; ptFadeUntil = performance.now() + 520; FV._fading = !ctx.shot;
+        f.rec.live = true; f.rec.born = performance.now() / 1000; ptFadeUntil = performance.now() + 970; FV._fading = !ctx.shot;
         f.b.tiles[f.key] = f.rec; f.b.dirty = true; den.tiles[f.key] = f.rec; denBlit(f.key, true); },
       onRemove: function (tile, obj) { var f = obj.userData.fv; if (!f) return; var b = f.b, r = b.tiles[f.key]; delete b.tiles[f.key]; b.dirty = true; if (f.rec) f.rec.live = false;
         if (r && den.tiles[f.key] === r) { delete den.tiles[f.key]; denClear(r); } } });
