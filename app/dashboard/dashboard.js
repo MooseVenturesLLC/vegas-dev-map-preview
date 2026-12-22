@@ -338,7 +338,7 @@
   function sizedPic(sized, n) {
     var tot = sqftSum(sized), L = sized.slice().sort(function (a, b) { return b.sqft - a.sqft; });
     return '<div class="szb" data-rove role="group" aria-label="' + esc('Projects with a published size, largest first') + '">' + L.map(function (p, i) {
-      return '<a class="szb-s" href="' + mapLink(p.id) + '" data-id="' + esc(p.id) + '" data-mk data-ri tabindex="' + (i ? -1 : 0) + '" style="flex:' + p.sqft + ' 1 0;--c:var(--t-' + p.category + ')" aria-label="' + esc(p.name + ', ' + sqft(p.sqft) + '. Open on the map') + '"></a>';
+      return '<a class="szb-s" href="' + mapLink(p.id) + '" data-id="' + esc(p.id) + '" data-mk data-ri tabindex="' + (i ? -1 : 0) + '" style="flex:' + p.sqft + ' 1 0;--c:var(--c-' + p.category + ')" aria-label="' + esc(p.name + ', ' + sqft(p.sqft) + '. Open on the map') + '"></a>';
     }).join('') + '</div>' +
       '<button type="button" class="cov is-btn' + (FL.sized ? ' is-f' : '') + '" data-tk="cov:sized" data-sf="sized:1" aria-label="' + esc('A size is published for ' + sized.length + ' of ' + n + ' projects. List them in the table') + '"><i style="width:' + Math.max(1, sized.length / n * 100).toFixed(2) + '%"></i></button>';
   }

@@ -11,9 +11,9 @@
 .vc-money .vc-take:last-child { margin-bottom: 0; }
 .vc-money .vc-note { margin: 16px 0 0; font-size: 12px; line-height: 16px; color: var(--tx-3, rgba(255,255,255,.62)); }
 .vc-money .vc-money-mny { color: var(--money, #8fcf63); white-space: nowrap; }
-.vc-money .k-nonTourism { --cat: var(--c-nonTourism, #1c40b4); --cat-t: var(--t-nonTourism, #8ea4f5); --cat-ink: #fff; }
-.vc-money .k-tourism { --cat: var(--c-tourism, #5ba727); --cat-t: var(--t-tourism, #8fcf63); --cat-ink: #fff; }
-.vc-money .k-transportation { --cat: var(--c-transportation, #5de2ef); --cat-t: var(--t-transportation, #7fe8f2); --cat-ink: #06222a; }
+.vc-money .k-nonTourism { --cat: var(--c-nonTourism, #1c40b4); --cat-ink: #fff; }
+.vc-money .k-tourism { --cat: var(--c-tourism, #5ba727); --cat-ink: #fff; }
+.vc-money .k-transportation { --cat: var(--c-transportation, #5de2ef); --cat-ink: #06222a; }
 
 /* 1. the headline: a large figure and a few words */
 .vc-money .vc-money-hl { display: flex; align-items: center; gap: 4px 20px; max-width: none; margin-bottom: 24px; }
@@ -74,7 +74,7 @@
 .vc-money-ht { font-size: 12px; line-height: 16px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; color: var(--tx-3, rgba(255,255,255,.62)); text-wrap: balance; }
 .vc-money-lgs { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; line-height: 16px; color: var(--tx-3, rgba(255,255,255,.62)); }
 .vc-money-lg { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-.vc-money-lg i { width: 12px; height: 4px; border-radius: 2px; background: var(--cat-t); }
+.vc-money-lg i { width: 12px; height: 4px; border-radius: 2px; background: var(--cat); }
 
 .vc-money-list { list-style: none; margin: 0; padding: 0; }
 .vc-money-row {
@@ -98,7 +98,7 @@
 .vc-money-name a:focus-visible { outline: 2px solid var(--tx-2, rgba(255,255,255,.82)); outline-offset: 2px; }
 .vc-money-fig { grid-area: fig; font-family: var(--f-title, "Oswald Variable", "Oswald", "Arial Narrow", sans-serif); font-weight: 500; font-size: 16px; line-height: 20px; color: var(--money, #8fcf63); white-space: nowrap; text-align: right; }
 .vc-money-track { grid-area: bar; display: block; height: 6px; border-radius: 3px; background: var(--grid, rgba(255,255,255,.07)); overflow: hidden; }
-.vc-money-fill { display: block; height: 100%; min-width: 2px; border-radius: 3px; background: var(--cat-t, rgba(255,255,255,.6)); }
+.vc-money-fill { display: block; height: 100%; min-width: 2px; border-radius: 3px; background: var(--cat, rgba(255,255,255,.6)); }
 .vc-money-list.is-more { margin-top: 16px; border-top: 1px solid var(--line, rgba(255,255,255,.08)); }
 
 /* the projects with no disclosed cost: muted, names only */
@@ -135,7 +135,7 @@
   .vc-money-five.n4 { grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 16px; }
   .vc-money-five.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 16px; }
   .vc-money-five.n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; }
-  .vc-money-five:not(.n1) .vc-money-fv { grid-template-columns: 20px minmax(0, 1fr); grid-template-areas: "r n" ". f"; row-gap: 4px; align-content: start; padding: 12px 8px 12px 0; border-bottom: 0; border-top: 3px solid var(--cat-t); border-radius: 0 0 4px 4px; }
+  .vc-money-five:not(.n1) .vc-money-fv { grid-template-columns: 20px minmax(0, 1fr); grid-template-areas: "r n" ". f"; row-gap: 4px; align-content: start; padding: 12px 8px 12px 0; border-bottom: 0; border-top: 3px solid var(--cat); border-radius: 0 0 4px 4px; }
   .vc-money-five:not(.n1) .vc-money-fr { grid-area: r; }
   .vc-money-five:not(.n1) .vc-money-fn { grid-area: n; }
   .vc-money-five:not(.n1) .vc-money-ff { grid-area: f; }
@@ -146,7 +146,7 @@
   .vc-money-five.n4 { grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 16px; }
   .vc-money-five.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 16px; }
   .vc-money-five.n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; }
-  .vc-money-five:not(.n1) .vc-money-fv { grid-template-columns: 20px minmax(0, 1fr); grid-template-areas: "r n" ". f"; row-gap: 4px; align-content: start; padding: 12px 8px 12px 0; border-bottom: 0; border-top: 3px solid var(--cat-t); border-radius: 0 0 4px 4px; }
+  .vc-money-five:not(.n1) .vc-money-fv { grid-template-columns: 20px minmax(0, 1fr); grid-template-areas: "r n" ". f"; row-gap: 4px; align-content: start; padding: 12px 8px 12px 0; border-bottom: 0; border-top: 3px solid var(--cat); border-radius: 0 0 4px 4px; }
   .vc-money-five:not(.n1) .vc-money-fr { grid-area: r; }
   .vc-money-five:not(.n1) .vc-money-fn { grid-area: n; }
   .vc-money-five:not(.n1) .vc-money-ff { grid-area: f; }

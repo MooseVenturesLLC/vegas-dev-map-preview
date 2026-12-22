@@ -73,7 +73,7 @@
           '<span class="vc-sizes-nt"><a href="' + esc(d.link(p.id)) + '" data-id="' + esc(p.id) + '"' +
           ' aria-label="' + esc(p.name + ', ' + f.int(p.sqft) + ' square feet, ' + p.categoryLabel + '. Open on the map') + '">' + (f.name ? f.name(p.name) : esc(p.name)) + '</a>' +
           (ms ? '<small class="vc-sizes-ms">' + esc(ms) + '</small>' : '') + '</span></span>' +
-        '<span class="vc-sizes-trk" aria-hidden="true"><i style="width:' + w + '%;--t:' + cv('t', p.category, 1) + '"></i></span>' +
+        '<span class="vc-sizes-trk" aria-hidden="true"><i style="width:' + w + '%;--t:' + cv('c', p.category, 0) + '"></i></span>' +
         '<b class="vc-sizes-v">' + f.sqft(p.sqft) + '</b>' +
         '<span class="vc-sizes-src">' + srcHtml + (dt ? '<small>' + dt + '</small>' : '') + '</span>' +
         '</li>';

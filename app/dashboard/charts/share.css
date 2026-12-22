@@ -30,9 +30,9 @@
 .vc-share-seg.is-off { opacity: .28; }
 .vc-share-seg.is-on { box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .9); }
 .vc-share-segv { font-family: var(--f-title, "Oswald Variable", "Oswald", "Arial Narrow", sans-serif); font-weight: 500; font-size: 16px; line-height: 20px; white-space: nowrap; pointer-events: none; }
-.vc-share-k-nonTourism { --seg: var(--c-nonTourism, #1c40b4); --tint: var(--t-nonTourism, #8ea4f5); --on-seg: #fff; }
-.vc-share-k-tourism { --seg: var(--c-tourism, #5ba727); --tint: var(--t-tourism, #8fcf63); --on-seg: #0b0f14; }
-.vc-share-k-transportation { --seg: var(--c-transportation, #5de2ef); --tint: var(--t-transportation, #7fe8f2); --on-seg: #0b0f14; }
+.vc-share-k-nonTourism { --seg: var(--c-nonTourism, #1c40b4); --on-seg: #fff; }
+.vc-share-k-tourism { --seg: var(--c-tourism, #5ba727); --on-seg: #0b0f14; }
+.vc-share-k-transportation { --seg: var(--c-transportation, #5de2ef); --on-seg: #0b0f14; }
 .vc-share-segv { color: var(--on-seg, #fff); }
 
 /* the category list */
@@ -53,7 +53,7 @@
 .vc-share-row:focus { outline: none; }
 .vc-share-row:focus-visible { outline: 2px solid var(--tx, #fff); outline-offset: -2px; border-radius: var(--r-s, 6px); }
 .vc-share-row.is-on { background: rgba(255, 255, 255, .08); border-radius: var(--r-s, 6px); }
-.vc-share-row.is-on::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 2px; background: var(--tint); }
+.vc-share-row.is-on::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 2px; background: var(--seg); }
 .vc-share-row.is-off { opacity: .55; }
 .vc-share-row.is-off:hover, .vc-share-row.is-off:focus-visible { opacity: 1; }
 
