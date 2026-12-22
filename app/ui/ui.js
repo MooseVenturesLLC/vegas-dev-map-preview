@@ -107,7 +107,7 @@
   function inShow(p) { return S.show === 'both' || p.status === S.show; }
 
   /* ---------- the DOM ---------- */
-  var root, box, side, listV, detailV, catsEl, qIn, qX, totalEl, marksEl, card, needle, northEl, grip, pickEl, keyEl;
+  var root, box, side, listV, detailV, catsEl, qIn, qX, totalEl, marksEl, card, needle, northEl, todashEl, grip, pickEl, keyEl;
   function build() {
     root = document.createElement('div'); root.id = 'vdm-ui';
     var jumpBtns = function (cls, skipHome) { return JUMPS.filter(function (j) { return !(skipHome && j.id === 'home'); }).map(function (j) { return '<button type="button" class="' + cls + '" data-jump="' + j.id + '">' + esc(j.label) + '</button>'; }).join(''); };
@@ -144,6 +144,8 @@
       '<div class="vdm-north"><button type="button" class="vdm-nb" data-north aria-label="Turn the map back to north"><svg class="vdm-needle" viewBox="0 0 40 40" aria-hidden="true"><text x="20" y="12.5" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">N</text><path d="M20 14.5 24.5 24h-9z" fill="#f0574f"/><path d="M20 34 15.5 24h9z" fill="rgba(255,255,255,.6)"/></svg></button>' +
         '<span class="vdm-ntip" aria-hidden="true">Turn the map back to north</span></div>' +
       '<nav class="vdm-jumps" aria-label="Places">' + jumpBtns('vdm-jb') + '</nav></div>' +
+      /* there after a place or a project was opened from the dashboard (partner's note 9) */
+      '<button type="button" class="vdm-todash" aria-label="Back to the dashboard" hidden>' + ic('left') + '<span class="is-w">Back to the dashboard</span><span class="is-n">Dashboard</span></button>' +
       '<div class="vdm-mbrand"><img src="' + ASSETS + 'appliedAnalysis-logo.png" alt="Applied Analysis" width="83" height="26"><span>Southern Nevada<br>Community Developments</span></div>' +
       (PLAIN ? '<div class="vdm-pick" role="dialog" hidden></div>' : '') +
       (DOTS === 'key' ? '<div class="vdm-key" role="note" aria-label="What the marks on the map mean">' +
@@ -153,7 +155,7 @@
     document.body.appendChild(root);
     box = $('.vdm-sheetbox', root); side = $('.vdm-side', root); listV = $('.vdm-list', root); detailV = $('.vdm-detail', root); catsEl = $('.vdm-cats', root);
     qIn = $('#vdm-q', root); qX = $('.vdm-search-x', root); totalEl = $('.vdm-total', root); marksEl = $('.vdm-marks', root);
-    card = $('.vdm-card', root); needle = $('.vdm-needle', root); northEl = $('.vdm-north', root); grip = $('.vdm-grip', root);
+    card = $('.vdm-card', root); needle = $('.vdm-needle', root); northEl = $('.vdm-north', root); todashEl = $('.vdm-todash', root); grip = $('.vdm-grip', root);
     pickEl = $('.vdm-pick', root); keyEl = $('.vdm-key', root);
     wire();
   }
@@ -464,7 +466,7 @@
   }
   /* on a phone a place button or Reset View lowers the open list first (as a place search does), so the map shows where it went */
   function showMap() { if (phone() && !S.sel && S.sheet === 'open') setSheet('peek'); }
-  function goHome() { showMap(); var h = homeView() /* site controls */; move(Object.assign({}, h, { padding: homePadding() })); }
+  function goHome() { toDash(false); showMap(); var h = homeView() /* site controls */; move(Object.assign({}, h, { padding: homePadding() })); }
   function jump(id) {
     if (id === 'home') return goHome();
     var j = JUMPS.filter(function (x) { return x.id === id; })[0]; if (!j) return;
@@ -852,7 +854,7 @@
     if (!S.pickXY || S.pickXY[0] !== x || S.pickXY[1] !== y) { S.pickXY = [x, y]; pickEl.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0)'; }
   }
   /* the key (&dots=key) sits on the map at the bottom left, clear of the menu, the buttons and the map credit */
-  function placeKey() { if (keyEl && !phone()) keyEl.style.left = (sideRight() + 16) + 'px'; else if (keyEl) keyEl.style.left = ''; }
+  function placeKey() { if (todashEl) todashEl.style.left = phone() ? '' : (sideRight() + 16) + 'px'; if (keyEl && !phone()) keyEl.style.left = (sideRight() + 16) + 'px'; else if (keyEl) keyEl.style.left = ''; }
 
   /* ---------- phone sheet: peek (total and search), open (the list), project (the panel), full (the panel, taller) ---------- */
   function sheetPx(state) {
@@ -1085,7 +1087,7 @@
   var V4 = null, VP = null;
   function obstacles() {
     var o = [], add = function (el) { if (!el) return; var r = el.getBoundingClientRect(); if (r.width && r.height) o.push({ x0: r.left - 6, y0: r.top - 6, x1: r.right + 6, y1: r.bottom + 6 }); };
-    add(side); add($('.sc-panel', root)) /* site controls */; add($('.vdm-zoom', root)); if (S.turned) add(northEl); if (!phone()) add($('.vdm-jumps', root)); else add($('.vdm-mbrand', root));
+    add(side); add($('.sc-panel', root)) /* site controls */; add($('.vdm-zoom', root)); if (S.turned) add(northEl); add(todashEl); if (!phone()) add($('.vdm-jumps', root)); else add($('.vdm-mbrand', root));
     if (keyEl) add(keyEl);
     var attr = document.querySelector('.maplibregl-ctrl-bottom-right'); add(attr);
     return o;
@@ -1296,12 +1298,12 @@
     var el = document.createElement('div'); el.className = 'vdm-dashlayer is-loading'; el.hidden = true;
     el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Project Dashboard');
     el.innerHTML = '<p class="vdm-dashlayer-wait">Opening the dashboard</p>';
-    var fr = document.createElement('iframe'); fr.title = 'Project Dashboard'; fr.src = DASH + 'index.html?layer=1';
+    var fr = document.createElement('iframe'); fr.title = 'Project Dashboard'; fr.src = DASH + 'index.html?layer=1&v=1222103507';
     el.appendChild(fr); document.body.appendChild(el); DSH.el = el; DSH.fr = fr;
   }
   function dashOpen(fromHistory, noPause) {
     dashBuild(); if (DSH.open) return;
-    DSH.open = true; hideCardNow();
+    DSH.open = true; hideCardNow(); toDash(false);
     clearTimeout(DSH.tm); clearTimeout(DSH.tm2);
     var h = document.documentElement; h.classList.remove('vdm-dash-back');
     if (DSH.el.hidden) { DSH.el.hidden = false; void DSH.el.offsetWidth; }
@@ -1327,13 +1329,23 @@
     var done = function () { if (DSH.open) return; el.hidden = true; h.classList.remove('vdm-dash-back'); tellDash('hidden'); };
     if (ms) DSH.tm = setTimeout(done, ms + 80); else done();   // after the menu's return (40 ms late, 200 ms long) has ended
     if (root) root.inert = false;
-    if (how !== 'pop') {
+    if (how === 'project' || how === 'jump') {
+      /* off to a place on the map: the dashboard stays one step behind, so the browser's back button returns to it too */
+      DSH.pushed = false; toDash(true);
+      try { history.pushState({ vdmFromDash: 1 }, '', location.pathname + location.search); } catch (e) { /* the button on the map is still there */ }
+    } else if (how !== 'pop') {
       if (DSH.pushed) { DSH.pushed = false; history.back(); }
       else if (location.hash === '#dashboard') history.replaceState(history.state, '', location.pathname + location.search);
     } else DSH.pushed = false;
     if (how !== 'project' && how !== 'jump') { var a = root && root.querySelector('.vdm-dash'); if (a && a.offsetParent) a.focus({ preventScroll: true }); }
   }
   function tellDash(type) { try { DSH.fr.contentWindow.postMessage({ vdmDash: type }, location.origin); } catch (e) { /* not loaded yet */ } }
+  /* "Back to the dashboard" on the map: shown on the way out of the dashboard to a place or a project, gone once the
+     dashboard is open again or Reset View is pressed. The dashboard's page is kept, so it comes back where it was left. */
+  function toDash(on) {
+    if (!todashEl || todashEl.hidden === !on) return;
+    todashEl.hidden = !on; document.documentElement.classList.toggle('vdm-fromdash', on); placeKey(); S.obstN = -1;
+  }
   function hideCardNow() { if (S.hover) setHover(null, null); }
   function dashInit() {
     var a = root.querySelector('.vdm-dash'); if (!a) return;
@@ -1342,6 +1354,7 @@
       if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       e.preventDefault(); dashOpen(false);
     });
+    todashEl.addEventListener('click', function () { dashOpen(false); });
     window.addEventListener('message', function (e) {
       if (e.origin !== location.origin || !DSH.fr || e.source !== DSH.fr.contentWindow || !e.data) return;
       var t = e.data.vdmDash, id = e.data.id != null ? String(e.data.id) : '';
@@ -1351,7 +1364,7 @@
         if (Q.get('dashclose') === '1') dashClose();
       } else if (t === 'close') dashClose();
       else if (t === 'open') { dashClose('project'); select(id); }
-      else if (t === 'jump') { dashClose('jump'); if (S.sel) select(null, { focus: false }); jump(id); }
+      else if (t === 'jump') { dashClose('jump'); if (S.sel) select(null, { focus: false }); jump(id); if (id === 'home') toDash(true); }
     });
     window.addEventListener('popstate', function () {
       if (location.hash === '#dashboard') { if (!DSH.open) dashOpen(true); }
@@ -1456,7 +1469,7 @@
     var el = document.createElement('div'); el.className = 'vdm-approvelayer is-loading'; el.hidden = true;
     el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Dev mode');
     el.innerHTML = '<p class="vdm-approvelayer-wait">Opening dev mode</p>';
-    var fr = document.createElement('iframe'); fr.title = 'Dev mode'; fr.src = APPR + 'index.html?layer=1';
+    var fr = document.createElement('iframe'); fr.title = 'Dev mode'; fr.src = APPR + 'index.html?layer=1&v=1222103507';
     el.appendChild(fr); document.body.appendChild(el); APR.el = el; APR.fr = fr;
   }
   function apprOpen(fromHistory, noPause) {
