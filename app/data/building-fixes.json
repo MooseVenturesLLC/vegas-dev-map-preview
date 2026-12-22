@@ -136,6 +136,26 @@
       "height_m": 86.3,
       "was": "open map data: render_height 97 (OpenStreetMap way 656398429: height 97, building:levels 28, no source)",
       "source": "FAA Digital Obstacle File, obstacle 32-000038, BLDG, AGL 283 ft, verified, action date 2016 day 116 (25 April 2016); read 2026-12-21"
+    },
+    {
+      "name": "Bria Symphony Park apartments (255 Promenade Place, Symphony Park)",
+      "point": [
+        -115.152547,
+        36.170523
+      ],
+      "height_m": 18.3,
+      "was": "open map data: no height (render_height 5); OpenStreetMap way 1481630967 (Bria Apartments, no height tag); outside the City of Las Vegas heights layer, which predates it",
+      "source": "The architect's project page, KTGY, Bria at Symphony Park, https://ktgy.com/Work/bria-at-symphony-park/, read 2026-12-22: \"Number of Stories: 5\". Metres = 5 storeys x 3.66 m, the rule the open map data uses for storeys (our conversion, not the source's figure). Week 4 of the zip code build (89106, west of downtown)."
+    },
+    {
+      "name": "AC Hotel and Element hotel, Symphony Park (330 South Grand Central Parkway)",
+      "point": [
+        -115.153369,
+        36.169523
+      ],
+      "height_m": 18.3,
+      "was": "open map data: no height (render_height 5); OpenStreetMap relation 20155511 (Element by Marriott Las Vegas Symphony Park, no height tag); outside the City of Las Vegas heights layer, which predates it",
+      "source": "The developer's project page, Jackson-Shaw, AC / Element Symphony Park Hotel, https://jacksonshaw.com/ac-element-hotel-symphony-park/, read 2026-12-22: \"a 441-room, 5-story, 261,530-square foot upscale European service hotel\". Metres = 5 storeys x 3.66 m (our conversion). Week 4 of the zip code build (89106, west of downtown)."
     }
   ],
   "city": {
