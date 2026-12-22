@@ -156,6 +156,116 @@
       "height_m": 18.3,
       "was": "open map data: no height (render_height 5); OpenStreetMap relation 20155511 (Element by Marriott Las Vegas Symphony Park, no height tag); outside the City of Las Vegas heights layer, which predates it",
       "source": "The developer's project page, Jackson-Shaw, AC / Element Symphony Park Hotel, https://jacksonshaw.com/ac-element-hotel-symphony-park/, read 2026-12-22: \"a 441-room, 5-story, 261,530-square foot upscale European service hotel\". Metres = 5 storeys x 3.66 m (our conversion). Week 4 of the zip code build (89106, west of downtown)."
+    },
+    {
+      "name": "Tonopah Residence Complex, main L-shaped building (UNLV)",
+      "point": [
+        -115.139908,
+        36.104711
+      ],
+      "height_m": 22.0,
+      "was": "open map data: no height; OpenStreetMap way 27989849 (no height or storey tag)",
+      "source": "UNLV campus map, building page https://www.unlv.edu/maps/ton, read 2026-12-22: \"Year Opened: 1966, Building Floors: 6\". Metres = 6 storeys x 3.66 m, the same rule the open map data uses to turn storeys into height (our conversion, not the source's figure). The university's photograph on that page shows six storeys on this L-shaped building; the separate slab to its north (OpenStreetMap way 1433139886) is not changed, its storeys could not be counted. Step 2, UNLV second round."
+    },
+    {
+      "name": "Alta Ham Fine Arts building (UNLV)",
+      "point": [
+        -115.138399,
+        36.109457
+      ],
+      "height_m": 7.3,
+      "was": "open map data: no height; OpenStreetMap way 129477676 (no height or storey tag)",
+      "source": "UNLV campus map, building page https://www.unlv.edu/maps/hfa, read 2026-12-22: \"Year Opened: 1982, Building Floors: 2\". Metres = 2 storeys x 3.66 m, the same rule the open map data uses to turn storeys into height (our conversion, not the source's figure). Step 2, UNLV second round."
+    },
+    {
+      "name": "William D. Carlson Education Building (UNLV)",
+      "point": [
+        -115.140396,
+        36.10932
+      ],
+      "height_m": 11.0,
+      "was": "open map data: no height; OpenStreetMap way 27989863 (no height or storey tag)",
+      "source": "UNLV campus map, building page https://www.unlv.edu/maps/ceb, read 2026-12-22: \"Year Opened: 1972, Building Floors: 3\". Metres = 3 storeys x 3.66 m, the same rule the open map data uses to turn storeys into height (our conversion, not the source's figure). Step 2, UNLV second round."
+    },
+    {
+      "name": "Chemistry Building (UNLV)",
+      "point": [
+        -115.142316,
+        36.108998
+      ],
+      "height_m": 7.3,
+      "was": "open map data: no height; OpenStreetMap way 129477711 (no height or storey tag)",
+      "source": "UNLV campus map, building page https://www.unlv.edu/maps/che, read 2026-12-22: \"Year Opened: 1970, Building Floors: 2\". Metres = 2 storeys x 3.66 m, the same rule the open map data uses to turn storeys into height (our conversion, not the source's figure). Step 2, UNLV second round."
+    },
+    {
+      "name": "Beverly Rogers Literature and Law Building (UNLV)",
+      "point": [
+        -115.139697,
+        36.108552
+      ],
+      "height_m": 14.6,
+      "was": "open map data: no height; OpenStreetMap way 158777687 (no height or storey tag)",
+      "source": "UNLV campus map, building page https://www.unlv.edu/maps/rll, read 2026-12-22: \"Year Opened: 1962, Building Floors: 4\". Metres = 4 storeys x 3.66 m, the same rule the open map data uses to turn storeys into height (our conversion, not the source's figure). Step 2, UNLV second round."
+    },
+    {
+      "name": "Richard Tam Alumni Center (UNLV)",
+      "point": [
+        -115.138478,
+        36.108115
+      ],
+      "height_m": 7.3,
+      "was": "open map data: no height; OpenStreetMap way 129477698 (no height or storey tag)",
+      "source": "UNLV campus map, building page https://www.unlv.edu/maps/tac, read 2026-12-22: \"Year Opened: 1990, Building Floors: 2\". Metres = 2 storeys x 3.66 m, the same rule the open map data uses to turn storeys into height (our conversion, not the source's figure). Step 2, UNLV second round."
+    },
+    {
+      "name": "Foundation Building (UNLV)",
+      "point": [
+        -115.138889,
+        36.110924
+      ],
+      "height_m": 7.3,
+      "was": "open map data: no height; OpenStreetMap way 129477675 (no height or storey tag)",
+      "source": "UNLV campus map, building page https://www.unlv.edu/maps/fnd, read 2026-12-22: \"Year Opened: 2001, Building Floors: 2\". Metres = 2 storeys x 3.66 m, the same rule the open map data uses to turn storeys into height (our conversion, not the source's figure). Step 2, UNLV second round."
+    },
+    {
+      "name": "System Computing Services (UNLV)",
+      "point": [
+        -115.140579,
+        36.107744
+      ],
+      "height_m": 7.3,
+      "was": "open map data: no height; OpenStreetMap way 129477673 (no height or storey tag)",
+      "source": "UNLV campus map, building page https://www.unlv.edu/maps/scs, read 2026-12-22: \"Year Opened: 1991, Building Floors: 2\". Metres = 2 storeys x 3.66 m, the same rule the open map data uses to turn storeys into height (our conversion, not the source's figure). Step 2, UNLV second round."
+    },
+    {
+      "name": "Campus Resource Center (UNLV)",
+      "point": [
+        -115.142873,
+        36.108205
+      ],
+      "height_m": 7.3,
+      "was": "open map data: no height; OpenStreetMap way 129477705 (no height or storey tag)",
+      "source": "UNLV campus map, building page https://www.unlv.edu/maps/crc, read 2026-12-22: \"Year Opened: 1966, Building Floors: 2\". Metres = 2 storeys x 3.66 m, the same rule the open map data uses to turn storeys into height (our conversion, not the source's figure). Step 2, UNLV second round."
+    },
+    {
+      "name": "Lilly Fong Geoscience (UNLV)",
+      "point": [
+        -115.140999,
+        36.107992
+      ],
+      "height_m": 7.3,
+      "was": "open map data: no height; OpenStreetMap way 129477680 (no height or storey tag)",
+      "source": "UNLV campus map, building page https://www.unlv.edu/maps/lfg, read 2026-12-22: \"Year Opened: 1960, Building Floors: 2\". Metres = 2 storeys x 3.66 m, the same rule the open map data uses to turn storeys into height (our conversion, not the source's figure). Step 2, UNLV second round."
+    },
+    {
+      "name": "Archie C. Grant Hall (UNLV)",
+      "point": [
+        -115.138152,
+        36.108898
+      ],
+      "height_m": 7.3,
+      "was": "open map data: no height; OpenStreetMap way 129477701 (no height or storey tag)",
+      "source": "UNLV campus map, building page https://www.unlv.edu/maps/gra, read 2026-12-22: \"Year Opened: 1958, Building Floors: 2\". Metres = 2 storeys x 3.66 m, the same rule the open map data uses to turn storeys into height (our conversion, not the source's figure). Step 2, UNLV second round."
     }
   ],
   "city": {
