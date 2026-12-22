@@ -209,7 +209,7 @@
       h += bar(c, d);
       h += '<div class="vc-money-head"><span class="vc-money-ht">' +
         (n === 1 ? 'The one project with a disclosed cost' : open || !from ? 'Every project with a disclosed cost, largest first' : 'The next ' + word(Math.min(cut, n) - from, f) + ' by disclosed cost') +
-        '</span><span class="vc-money-lgs" aria-label="Bar colour is the category">' + legend(c, d) + '</span></div>';
+        '</span><span class="vc-money-lgs" aria-label="Bar color is the category">' + legend(c, d) + '</span></div>';
       // closed, the list begins where the label row ends (the five are named there); opened, it is the whole list
       if (open) h += rows(c.costed, 0, max, d, '');
       else h += rows(c.costed.slice(from, cut), from, max, d, '');

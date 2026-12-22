@@ -46,7 +46,7 @@
     reg('menu.total', 'Total cost box', true, shown01); reg('menu.cap', 'Line under the total', CAP0, quote); reg('menu.note', 'Small note under the total', NOTE0, quote);
     BTNS.forEach(function (b) { reg('menu.off.' + b[0], b[1] + ' button', false, function (v) { return shown01(!v); }); });
     reg('menu.order', 'Order of the groups', ORDER0, function (v) { return v.map(function (g) { return gname(g); }).join(', '); });
-    ORDER0.forEach(function (g) { reg('menu.name.' + g, own(g).label + ' group name', own(g).label, quote); reg('menu.col.' + g, own(g).label + ' group colour', own(g).color, String); });
+    ORDER0.forEach(function (g) { reg('menu.name.' + g, own(g).label + ' group name', own(g).label, quote); reg('menu.col.' + g, own(g).label + ' group color', own(g).color, String); });
     reg('dash.order', 'Order of the dashboard sections', VS.SECS, function (v) { return v.map(function (s) { return SECN[s]; }).join(', '); });
     VS.SECS.forEach(function (s) { reg('dash.off.' + s, 'Dashboard section ' + SECN[s], false, function (v) { return shown01(!v); }); });
   }
@@ -230,8 +230,8 @@
         '<p class="sc-sub">The three groups</p>' + o.map(function (g, i) {
           return '<div class="sc-group" data-g="' + g + '"><div class="sc-group-h"><i class="sc-dot" style="background:' + esc(gcol(g)) + '"></i><b>' + esc(gname(g)) + '</b>' + lever('grp', g, gname(g), i, 3) + '</div>' +
             field('data-text="menu.name.' + g + '"', 'Name', gname(g), { max: 24 }) +
-            '<div class="sc-cols" role="group" aria-label="Colour">' + SWATCH.map(function (c) { return '<button type="button" class="sc-c" data-do="col" data-id="' + g + '" data-c="' + c + '" style="--c:' + c + '" aria-pressed="' + (gcol(g).toLowerCase() === c) + '" aria-label="Colour ' + c + '"></button>'; }).join('') +
-            '<label class="sc-c is-any" title="Any colour"><input type="color" data-color="' + g + '" value="' + esc(gcol(g)) + '" aria-label="Any colour"></label></div><p class="sc-hint" data-colhint hidden></p></div>'; }).join(''); } },
+            '<div class="sc-cols" role="group" aria-label="Color">' + SWATCH.map(function (c) { return '<button type="button" class="sc-c" data-do="col" data-id="' + g + '" data-c="' + c + '" style="--c:' + c + '" aria-pressed="' + (gcol(g).toLowerCase() === c) + '" aria-label="Color ' + c + '"></button>'; }).join('') +
+            '<label class="sc-c is-any" title="Any color"><input type="color" data-color="' + g + '" value="' + esc(gcol(g)) + '" aria-label="Any color"></label></div><p class="sc-hint" data-colhint hidden></p></div>'; }).join(''); } },
     { id: 'proj', title: 'Projects', html: projHtml },
     { id: 'dash', title: 'Dashboard', html: function () {
       var o = val('dash.order'), vis = o.filter(function (s) { return !val('dash.off.' + s); }).length;
@@ -509,7 +509,7 @@
     if (on || !VS.dev()) return;
     var dash = document.querySelector('#vdm-ui .vdm-dash'); if (!dash) return;
     on = true; ctx = S.ctx;
-    if (!link) { link = document.createElement('link'); link.rel = 'stylesheet'; link.href = new URL('controls.css?v=1222114219', HERE).href; }
+    if (!link) { link = document.createElement('link'); link.rel = 'stylesheet'; link.href = new URL('controls.css?v=1222115233', HERE).href; }
     document.head.appendChild(link);
     btn = document.createElement('button'); btn.type = 'button'; btn.className = 'vdm-appr sc-open-b'; btn.setAttribute('aria-expanded', 'false'); btn.innerHTML = '<span>Site controls</span><span class="vdm-appr-n" aria-hidden="true" hidden></span>';
     btn.addEventListener('click', function () { if (open) hide(); else show(); });

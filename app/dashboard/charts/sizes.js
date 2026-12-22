@@ -72,10 +72,10 @@
         '<span class="vc-sizes-nm"><span class="vc-sizes-rk" aria-hidden="true">' + (i + 1) + '</span><i class="vc-sizes-dot" style="--c:' + cv('c', p.category, 0) + '" aria-hidden="true"></i>' +
           '<span class="vc-sizes-nt"><a href="' + esc(d.link(p.id)) + '" data-id="' + esc(p.id) + '"' +
           ' aria-label="' + esc(p.name + ', ' + f.int(p.sqft) + ' square feet, ' + p.categoryLabel + '. Open on the map') + '">' + (f.name ? f.name(p.name) : esc(p.name)) + '</a>' +
-          (ms ? '<small class="vc-sizes-ms">' + esc(ms) + '</small>' : '') + '</span></span>' +
+          (ms ? '<small class="vc-sizes-ms">' + esc(ms).replace(/; the source .*$/, '<span class="adm">$&</span>') + '</small>' : '') + '</span></span>' +
         '<span class="vc-sizes-trk" aria-hidden="true"><i style="width:' + w + '%;--t:' + cv('c', p.category, 0) + '"></i></span>' +
         '<b class="vc-sizes-v">' + f.sqft(p.sqft) + '</b>' +
-        '<span class="vc-sizes-src">' + srcHtml + (dt ? '<small>' + dt + '</small>' : '') + '</span>' +
+        '<span class="vc-sizes-src adm">' + srcHtml + (dt ? '<small>' + dt + '</small>' : '') + '</span>' +
         '</li>';
     }).join('');
 
@@ -92,7 +92,7 @@
     el.innerHTML = '<p class="vc-take">' + take + '</p>' +
       '<div class="vc-sizes-wrap">' + sum +
         '<div class="vc-sizes-main">' +
-          '<div class="vc-sizes-hd" aria-hidden="true"><span>Project</span><span class="vc-sizes-hv">Size</span><span class="vc-sizes-hs">Source</span></div>' +
+          '<div class="vc-sizes-hd" aria-hidden="true"><span>Project</span><span class="vc-sizes-hv">Size</span><span class="vc-sizes-hs adm">Source</span></div>' +
           '<ol class="vc-sizes-list" aria-label="' + esc('Projects with a published size, largest first') + '">' + rows + '</ol>' + more + restLine + see +
         '</div>' +
       '</div>';

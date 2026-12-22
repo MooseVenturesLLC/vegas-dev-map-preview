@@ -45,6 +45,12 @@
   var Q = new URLSearchParams(location.search);
   var NS = 'http://www.w3.org/2000/svg';
   var $ = function (id) { return document.getElementById(id); };
+  /* THE ADMIN SIDE (the partner's note 15, 2026-12-22): sources and notes on method show only in dev mode, the switch
+     behind the map's logo. They wear the class 'adm', which dashboard.css hides until <html> carries 'is-admin'. Read at
+     load and each time the map shows this layer again. Hidden, not locked: the figures' files stay as they are. */
+  function admin() { try { return !!(window.VDMSite && VDMSite.dev && VDMSite.dev()); } catch (e) { return false; } }
+  function adminMark() { document.documentElement.classList.toggle('is-admin', admin()); }
+  adminMark();
   var CATS = (window.VDMSite && VDMSite.order()) /* site controls */ || ['nonTourism', 'tourism', 'transportation'];
   var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   var MONTHS_L = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
@@ -125,9 +131,9 @@
      (a pipeline, a rail line, a bus route, a power line) counts where its map point sits. */
   function km(p, lng, lat) { var dx = (p.lng - lng) * 111.32 * Math.cos(lat * Math.PI / 180), dz = (p.lat - lat) * 110.57; return Math.sqrt(dx * dx + dz * dz); }
   var AREAS = [
-    { key: 'mesquite', label: 'Mesquite', rule: 'within 20 km of the centre of Mesquite', test: function (p) { return km(p, -114.0672, 36.8055) <= 20; } },
-    { key: 'laughlin', label: 'Laughlin', rule: 'within 20 km of the centre of Laughlin', test: function (p) { return km(p, -114.573, 35.1678) <= 20; } },
-    { key: 'boulder', label: 'Boulder City', rule: 'within 8 km of the centre of Boulder City', test: function (p) { return km(p, -114.8358, 35.978) <= 8; } },
+    { key: 'mesquite', label: 'Mesquite', rule: 'within 20 km of the center of Mesquite', test: function (p) { return km(p, -114.0672, 36.8055) <= 20; } },
+    { key: 'laughlin', label: 'Laughlin', rule: 'within 20 km of the center of Laughlin', test: function (p) { return km(p, -114.573, 35.1678) <= 20; } },
+    { key: 'boulder', label: 'Boulder City', rule: 'within 8 km of the center of Boulder City', test: function (p) { return km(p, -114.8358, 35.978) <= 8; } },
     { key: 'jean', label: 'Jean and the far south', rule: 'south of latitude 35.85, along the I-15 toward Jean', test: function (p) { return p.lat < 35.85; } },
     { key: 'strip', label: 'The Strip corridor', rule: 'Las Vegas Boulevard from Sahara Avenue to the south end of the airport, with the convention center and the resorts just west of the I-15 (longitude 115.205 to 115.145 west, latitude 36.065 to 36.147 north)', test: function (p) { return p.lng >= -115.205 && p.lng <= -115.145 && p.lat >= 36.065 && p.lat <= 36.147; } },
     { key: 'downtown', label: 'Downtown', rule: 'within 2.5 km of Fremont Street at Las Vegas Boulevard', test: function (p) { return km(p, -115.1446, 36.1707) <= 2.5; } },
@@ -596,6 +602,8 @@
     sqft: { title: 'Square footage', tab: 'Square footage', val: function (r) { return r.sqftCount > 0 ? r.sqftSum : null; }, fmt: sqft, axis: function (v) { return v === 0 ? '0' : v >= 1e6 ? (Math.round(v / 1e5) / 10) + ' M' : Math.round(v / 1e3) + ' K'; }, sub: function (r) { return r.sqftCount || ''; }, subTitle: 'Projects with a published size' }
   };
   function sqRows() { return D.history.filter(function (r) { return r.sqftCount > 0; }); }
+  /* sizes make a line only once their readings are two weeks apart: closer ones share one mark on an empty chart */
+  function sqLine() { var q = sqRows(); return q.length > 1 && q[q.length - 1].t - q[0].t >= 14 * 864e5; }
   /* no project on today's list has a size: one wording everywhere, true whether or not a dated reading counted sizes */
   function sqNone() {
     var SQ = sqRows();
@@ -695,7 +703,7 @@
     $('mtabs').innerHTML = !L ? '' :
       tab('count', int(N.count), two ? badge(N.count - F.count, int) + since : 'On ' + dateText(L.t), '', spark('count')) +
       tab('cost', money1(N.costSum), two ? badge(N.costSum - F.costSum, money1, F.costSum) + since : 'On ' + dateText(L.t), 'mny', spark('cost')) +
-      tab('sqft', sqV, sqS, sqCls, spark('sqft') || '<span class="spark-n">' + (sized.length ? 'Lists the ' + sized.length + ' projects with a size' : 'Nothing to list yet') + '</span>');
+      tab('sqft', sqV, sqS, sqCls, (sqLine() && spark('sqft')) || '<span class="spark-n">' + (sized.length ? 'Lists the ' + sized.length + ' projects with a size' : 'Nothing to list yet') + '</span>');
   }
 
   function timeDraw() {
@@ -711,9 +719,9 @@
     sz.hidden = T.m !== 'sqft' || !window.VDMCharts || !VDMCharts.sizes;
     if (!sz.hidden) partDraw('sizes', 'time-sizes');
     if (!H.length) { box.innerHTML = '<div class="empty-m"><div><b>No history yet</b>The list has not been recorded on a date yet.</div></div>'; side.innerHTML = ''; timeTable(); return; }
-    if (T.m === 'sqft' && SQ.length < 2) {
+    if (T.m === 'sqft' && !sqLine()) {
       var msg;
-      if (SQ.length === 1) msg = '<b>No line over time yet</b>' + nw('Sizes were first counted on ' + dateText(SQ[0].t) + '. The line starts with the next reading.');
+      if (SQ.length) msg = '<b>No line over time yet</b>' + nw('Sizes were first counted on ' + dateText(SQ[0].t) + '. The line starts once there is a later reading to compare.');
       else if (sized.length) msg = '<b>No line over time yet</b>' + nw('No dated reading has counted sizes yet.');
       else msg = '<b>Not collected yet</b>' + nw('No project\u2019s size has been collected so far.');
       box.innerHTML = '<div class="nochart"><div>' + msg + '</div></div>';
@@ -917,7 +925,7 @@
     if (T.m !== 'sqft') rows.push(['Square footage', r.sqftCount ? sqft(r.sqftSum) : 'Not counted']);
     var notes = [];
     (p.rs || []).forEach(function (o) { if (o !== r) notes.push('Shares this mark with the reading of ' + dateText(o.t).replace(/ /g, '\u00a0') + ': ' + int(o.count) + ' projects, ' + (o.costCount ? money1(o.costSum) + ' disclosed by ' + o.costCount : 'no cost disclosed') + '.'); });
-    if (r.source) notes.push('Source: ' + srcHtml(r, true));
+    if (r.source && admin()) notes.push('Source: ' + srcHtml(r, true));
     showTip(tipCard({ t: dateText(r.t), v: fig, k: v === null ? 'nd' : T.m === 'cost' ? 'm' : 'n', s: of, rows: rows, note: notes }), b.left + p.x, b.top + T.y0 + 20, null);
   }
   function timeTable() {
@@ -1165,7 +1173,7 @@
     var facts = [['Location', p.location ? esc(p.location) : '<span class="nd">No location given</span>'],
       ['Expected finish', p.done.year ? esc(p.done.text) : '<span class="nd">To be decided</span>'],
       ['Cost', p.cost !== null ? '<span class="mny">' + money1(p.cost) + '</span>' : '<span class="nd">Not disclosed</span>']];
-    if (p.sqft !== null) facts.push(['Published size', sqft(p.sqft) + (x && /^https?:\/\//i.test(x.source || '') ? ' <a class="xd-src" href="' + esc(x.source) + '" target="_blank" rel="noopener">' + esc(host(x.source) || 'Source') + (x.date ? ', ' + dateText(day(x.date)) : '') + '</a>' : '')]);
+    if (p.sqft !== null) facts.push(['Published size', sqft(p.sqft) + (x && /^https?:\/\//i.test(x.source || '') ? ' <a class="xd-src adm" href="' + esc(x.source) + '" target="_blank" rel="noopener">' + esc(host(x.source) || 'Source') + (x.date ? ', ' + dateText(day(x.date)) : '') + '</a>' : '')]);
     return '<tr class="xrow" id="xd-' + esc(p.id) + '"><td colspan="7"><div class="xd' + (ph ? ' has-pic' : '') + '">' +
       (ph ? '<figure class="xd-pic"><span class="xd-msg">Loading the picture</span><img src="' + esc(ph) + '" alt="' + esc(p.name) + '" decoding="async" width="320" height="200"><span class="xd-err">The picture could not be loaded</span></figure>' : '') +
       '<div class="xd-b"><p class="xd-desc">' + (p.description ? esc(p.description) : '<span class="nd">No description given.</span>') + '</p>' +
@@ -1423,6 +1431,7 @@
       if (e.origin !== location.origin || !e.data) return;
       if (e.data.vdmDash === 'hidden') { entranceReset(); return; }
       if (e.data.vdmDash !== 'shown') return;
+      adminMark();
       entrancePlay();
       try { window.focus(); } catch (err) { /* keys reach the page once it is clicked */ }   // so Escape and the keys reach this page; no ring drawn on a button
     });
