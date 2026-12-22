@@ -1513,6 +1513,7 @@
       var t = e.data.vdmApprove;
       if (t === 'ready') { APR.ready = true; APR.el.classList.remove('is-loading'); if (APR.open) { APR.told = false; apprShown(); } }
       else if (t === 'close') apprClose();
+      else if (t === 'controls') { apprClose(); openControls(); }   // its third header
       else if (t === 'count') apprSetN(e.data.waiting);
     });
     window.addEventListener('popstate', function () {
@@ -1524,6 +1525,12 @@
       e.preventDefault(); e.stopImmediatePropagation(); apprClose();
     }, true);
     if (location.hash === '#approve' && DEV) apprOpen(true, true);
+    if (location.hash === '#controls' && DEV) { history.replaceState(history.state, '', location.pathname + location.search); openControls(); }
+  }
+  /* Site controls is a header of dev mode, not a button in the menu (the owner, 2026-12-22): its panel opens on the map, so
+     each change is seen as it is made. Its file is asked for with dev mode and may still be on its way. */
+  function openControls() {
+    var n = 0; (function go() { if (!DEV || APR.open) return; if (window.VDMControls && S.built && S.ctx) VDMControls.show(); if (!root || !root.classList.contains('sc-open')) { if (++n < 200) setTimeout(go, 100); } })();
   }
   build();
   dashInit();

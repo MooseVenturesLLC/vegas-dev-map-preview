@@ -1,0 +1,2300 @@
+{
+ "made": "2026-12-22 09:13",
+ "changes": {
+  "2026-12-21/weekly|W-046": {
+   "edit": {
+    "id": "1102",
+    "field": "completion"
+   }
+  },
+  "2026-12-21/weekly|W-047": {
+   "edit": {
+    "id": "1102",
+    "field": "description"
+   }
+  },
+  "2026-12-21/weekly|W-048": {
+   "edit": {
+    "id": "1102",
+    "field": "status"
+   }
+  },
+  "2026-12-21/weekly|W-103": {
+   "edit": {
+    "id": "1102",
+    "field": "cost"
+   }
+  },
+  "2026-12-21/weekly|W-006": {
+   "edit": {
+    "id": "2057",
+    "field": "cost"
+   }
+  },
+  "2026-12-21/weekly|W-007": {
+   "edit": {
+    "id": "2057",
+    "field": "location"
+   }
+  },
+  "2026-12-21/weekly|W-024": {
+   "edit": {
+    "id": "2057",
+    "field": "description"
+   }
+  },
+  "2026-12-21/weekly|W-076": {
+   "edit": {
+    "id": "2057",
+    "field": "completion"
+   }
+  },
+  "2026-12-21/weekly|W-008": {
+   "edit": {
+    "id": "2069",
+    "field": "location"
+   }
+  },
+  "2026-12-21/weekly|W-125": {
+   "edit": {
+    "id": "2069",
+    "field": "completion"
+   }
+  },
+  "2026-12-21/weekly|W-126": {
+   "edit": {
+    "id": "2069",
+    "field": "cost"
+   }
+  },
+  "2026-12-21/weekly|W-127": {
+   "edit": {
+    "id": "2069",
+    "field": "description"
+   }
+  },
+  "2026-12-21/weekly|W-115": {
+   "edit": {
+    "id": "2019",
+    "field": "description"
+   }
+  },
+  "2026-12-21/weekly|W-116": {
+   "edit": {
+    "id": "2019",
+    "field": "location"
+   }
+  },
+  "2026-12-21/weekly|W-117": {
+   "edit": {
+    "id": "2019",
+    "field": "name"
+   }
+  },
+  "2026-12-21/weekly|W-118": {
+   "edit": {
+    "id": "2019",
+    "field": "status"
+   }
+  },
+  "2026-12-21/weekly|W-009": {
+   "edit": {
+    "id": "2070",
+    "field": "location"
+   }
+  },
+  "2026-12-21/weekly|W-077": {
+   "edit": {
+    "id": "2070",
+    "field": "description"
+   }
+  },
+  "2026-12-21/weekly|W-128": {
+   "edit": {
+    "id": "2070",
+    "field": "completion"
+   }
+  },
+  "2026-12-21/weekly|W-129": {
+   "edit": {
+    "id": "2070",
+    "field": "cost"
+   }
+  },
+  "2026-12-21/weekly|W-082": {
+   "edit": {
+    "id": "3030",
+    "field": "description"
+   }
+  },
+  "2026-12-21/weekly|W-135": {
+   "edit": {
+    "id": "3030",
+    "field": "cost"
+   }
+  },
+  "2026-12-21/weekly|W-136": {
+   "edit": {
+    "id": "3030",
+    "field": "location"
+   }
+  },
+  "2026-12-21/weekly|W-137": {
+   "edit": {
+    "id": "3030",
+    "field": "status"
+   }
+  },
+  "2026-12-21/weekly|W-083": {
+   "edit": {
+    "id": "3035",
+    "field": "description"
+   }
+  },
+  "2026-12-21/weekly|W-138": {
+   "edit": {
+    "id": "3035",
+    "field": "completion"
+   }
+  },
+  "2026-12-21/weekly|W-139": {
+   "edit": {
+    "id": "3035",
+    "field": "status"
+   }
+  },
+  "2026-12-21/weekly|W-080": {
+   "edit": {
+    "id": "2232",
+    "field": "description"
+   }
+  },
+  "2026-12-21/weekly|W-132": {
+   "edit": {
+    "id": "2232",
+    "field": "completion"
+   }
+  },
+  "2026-12-21/weekly|W-133": {
+   "edit": {
+    "id": "2232",
+    "field": "status"
+   }
+  },
+  "2026-12-21/weekly|W-085": {
+   "edit": {
+    "id": "3048",
+    "field": "description"
+   }
+  },
+  "2026-12-21/weekly|W-141": {
+   "edit": {
+    "id": "3048",
+    "field": "cost"
+   }
+  },
+  "2026-12-21/weekly|W-142": {
+   "edit": {
+    "id": "3048",
+    "field": "status"
+   }
+  },
+  "2026-12-21/weekly|W-001": {
+   "edit": {
+    "id": "1026",
+    "field": "location"
+   }
+  },
+  "2026-12-21/weekly|W-013": {
+   "edit": {
+    "id": "1026",
+    "field": "description"
+   }
+  },
+  "2026-12-21/weekly|W-101": {
+   "edit": {
+    "id": "1026",
+    "field": "name"
+   }
+  },
+  "2026-12-21/weekly|W-044": {
+   "edit": {
+    "id": "1070",
+    "field": "cost"
+   }
+  },
+  "2026-12-21/weekly|W-045": {
+   "edit": {
+    "id": "1070",
+    "field": "status"
+   }
+  },
+  "2026-12-21/weekly|W-102": {
+   "edit": {
+    "id": "1070",
+    "field": "description"
+   }
+  },
+  "2026-12-21/weekly|W-111": {
+   "edit": {
+    "id": "2006",
+    "field": "cost"
+   }
+  },
+  "2026-12-21/weekly|W-112": {
+   "edit": {
+    "id": "2006",
+    "field": "description"
+   }
+  },
+  "2026-12-21/weekly|W-113": {
+   "edit": {
+    "id": "2006",
+    "field": "status"
+   }
+  },
+  "2026-12-21/weekly|W-065": {
+   "yes": {
+    "set": {
+     "id": "1991",
+     "fields": {
+      "cost": "$375,000,000"
+     }
+    }
+   },
+   "edit": {
+    "id": "1991",
+    "field": "cost"
+   }
+  },
+  "2026-12-21/weekly|W-066": {
+   "edit": {
+    "id": "1991",
+    "field": "description"
+   }
+  },
+  "2026-12-21/weekly|W-109": {
+   "edit": {
+    "id": "1991",
+    "field": "completion"
+   }
+  },
+  "2026-12-21/weekly|W-003": {
+   "edit": {
+    "id": "1492",
+    "field": "location"
+   }
+  },
+  "2026-12-21/weekly|W-004": {
+   "yes": {
+    "set": {
+     "id": "1492",
+     "fields": {
+      "name": "South Vegas Industrial Center (the developer's own name for it)"
+     }
+    }
+   },
+   "edit": {
+    "id": "1492",
+    "field": "name"
+   }
+  },
+  "2026-12-21/weekly|W-055": {
+   "edit": {
+    "id": "1492",
+    "field": "description"
+   }
+  },
+  "2026-12-21/weekly|W-023": {
+   "edit": {
+    "id": "2042",
+    "field": "location"
+   }
+  },
+  "2026-12-21/weekly|W-073": {
+   "edit": {
+    "id": "2042",
+    "field": "cost"
+   }
+  },
+  "2026-12-21/weekly|W-074": {
+   "edit": {
+    "id": "2042",
+    "field": "description"
+   }
+  },
+  "2026-12-21/weekly|W-059": {
+   "yes": {
+    "set": {
+     "id": "1525",
+     "fields": {
+      "cost": "$200,000,000"
+     }
+    }
+   },
+   "edit": {
+    "id": "1525",
+    "field": "cost"
+   }
+  },
+  "2026-12-21/weekly|W-104": {
+   "edit": {
+    "id": "1525",
+    "field": "description"
+   }
+  },
+  "2026-12-21/weekly|W-105": {
+   "edit": {
+    "id": "1525",
+    "field": "name"
+   }
+  },
+  "2026-12-21/weekly|W-060": {
+   "edit": {
+    "id": "1908",
+    "field": "cost"
+   }
+  },
+  "2026-12-21/weekly|W-106": {
+   "edit": {
+    "id": "1908",
+    "field": "description"
+   }
+  },
+  "2026-12-21/weekly|W-107": {
+   "edit": {
+    "id": "1908",
+    "field": "name"
+   }
+  },
+  "2026-12-21/weekly|W-033": {
+   "edit": {
+    "id": "3602",
+    "field": "description"
+   }
+  },
+  "2026-12-21/weekly|W-034": {
+   "yes": {
+    "set": {
+     "id": "3602",
+     "fields": {
+      "location": "Southwest corner of West Starr Avenue and South Las Vegas Boulevard"
+     }
+    }
+   },
+   "edit": {
+    "id": "3602",
+    "field": "location"
+   }
+  },
+  "2026-12-21/weekly|W-088": {
+   "edit": {
+    "id": "3602",
+    "field": "cost"
+   }
+  },
+  "2026-12-21/weekly|W-056": {
+   "edit": {
+    "id": "1498",
+    "field": "completion"
+   }
+  },
+  "2026-12-21/weekly|W-057": {
+   "yes": {
+    "set": {
+     "id": "1498",
+     "fields": {
+      "cost": "$100,000,000"
+     }
+    }
+   },
+   "edit": {
+    "id": "1498",
+    "field": "cost"
+   }
+  },
+  "2026-12-21/weekly|W-058": {
+   "edit": {
+    "id": "1498",
+    "field": "description"
+   }
+  },
+  "2026-12-21/weekly|W-028": {
+   "edit": {
+    "id": "2852",
+    "field": "description"
+   }
+  },
+  "2026-12-21/weekly|W-029": {
+   "edit": {
+    "id": "2852",
+    "field": "name"
+   }
+  },
+  "2026-12-21/weekly|W-030": {
+   "yes": {
+    "set": {
+     "id": "2852",
+     "fields": {
+      "status": "Under Construction"
+     }
+    }
+   },
+   "edit": {
+    "id": "2852",
+    "field": "status"
+   }
+  },
+  "2026-12-21/weekly|W-079": {
+   "edit": {
+    "id": "2075",
+    "field": "name"
+   }
+  },
+  "2026-12-21/weekly|W-131": {
+   "edit": {
+    "id": "2075",
+    "field": "description"
+   }
+  },
+  "2026-12-21/weekly|W-031": {
+   "edit": {
+    "id": "3049",
+    "field": "description"
+   }
+  },
+  "2026-12-21/weekly|W-086": {
+   "edit": {
+    "id": "3049",
+    "field": "cost"
+   }
+  },
+  "2026-12-21/weekly|W-072": {
+   "edit": {
+    "id": "2036",
+    "field": "location"
+   }
+  },
+  "2026-12-21/weekly|W-122": {
+   "edit": {
+    "id": "2036",
+    "field": "description"
+   }
+  },
+  "2026-12-21/weekly|W-016": {
+   "edit": {
+    "id": "1475",
+    "field": "description"
+   }
+  },
+  "2026-12-21/weekly|W-051": {
+   "edit": {
+    "id": "1475",
+    "field": "completion"
+   }
+  },
+  "2026-12-21/weekly|W-026": {
+   "edit": {
+    "id": "2074",
+    "field": "status"
+   }
+  },
+  "2026-12-21/weekly|W-130": {
+   "edit": {
+    "id": "2074",
+    "field": "description"
+   }
+  },
+  "2026-12-21/weekly|W-002": {
+   "yes": {
+    "set": {
+     "id": "1483",
+     "fields": {
+      "cost": "$4,000,000,000"
+     }
+    }
+   },
+   "edit": {
+    "id": "1483",
+    "field": "cost"
+   }
+  },
+  "2026-12-21/weekly|W-052": {
+   "edit": {
+    "id": "1483",
+    "field": "description"
+   }
+  },
+  "2026-12-21/weekly|W-071": {
+   "edit": {
+    "id": "2027",
+    "field": "description"
+   }
+  },
+  "2026-12-21/weekly|W-120": {
+   "edit": {
+    "id": "2027",
+    "field": "name"
+   }
+  },
+  "2026-12-21/weekly|W-015": {
+   "edit": {
+    "id": "1464",
+    "field": "description"
+   }
+  },
+  "2026-12-21/weekly|W-049": {
+   "edit": {
+    "id": "1464",
+    "field": "cost"
+   }
+  },
+  "2026-12-21/weekly|W-032": {
+   "yes": {
+    "set": {
+     "id": "3408",
+     "fields": {
+      "completion": "Season",
+      "completionDate": "Summer 2027"
+     }
+    }
+   },
+   "edit": {
+    "id": "3408",
+    "field": "completion"
+   }
+  },
+  "2026-12-21/weekly|W-143": {
+   "edit": {
+    "id": "3408",
+    "field": "description"
+   }
+  },
+  "2026-12-21/weekly|W-053": {
+   "edit": {
+    "id": "1486",
+    "field": "description"
+   }
+  },
+  "2026-12-21/weekly|W-054": {
+   "edit": {
+    "id": "1486",
+    "field": "status"
+   }
+  },
+  "2026-12-21/weekly|W-020": {
+   "edit": {
+    "id": "2026",
+    "field": "name"
+   }
+  },
+  "2026-12-21/weekly|W-119": {
+   "edit": {
+    "id": "2026",
+    "field": "description"
+   }
+  },
+  "2026-12-21/weekly|W-019": {
+   "edit": {
+    "id": "2021",
+    "field": "description"
+   }
+  },
+  "2026-12-21/weekly|W-070": {
+   "edit": {
+    "id": "2021",
+    "field": "cost"
+   }
+  },
+  "2026-12-21/weekly|W-084": {
+   "edit": {
+    "id": "3037",
+    "field": "description"
+   }
+  },
+  "2026-12-21/weekly|W-140": {
+   "edit": {
+    "id": "3037",
+    "field": "location"
+   }
+  },
+  "2026-12-21/weekly|W-014": {
+   "edit": {
+    "id": "1052",
+    "field": "description"
+   }
+  },
+  "2026-12-21/weekly|W-043": {
+   "edit": {
+    "id": "1052",
+    "field": "completion"
+   }
+  },
+  "2026-12-21/weekly|W-063": {
+   "edit": {
+    "id": "1989",
+    "field": "description"
+   }
+  },
+  "2026-12-21/weekly|W-064": {
+   "edit": {
+    "id": "1989",
+    "field": "location"
+   }
+  },
+  "2026-12-21/weekly|W-041": {
+   "edit": {
+    "id": "3814",
+    "field": "completion"
+   }
+  },
+  "2026-12-21/weekly|W-092": {
+   "edit": {
+    "id": "3814",
+    "field": "description"
+   }
+  },
+  "2026-12-21/weekly|W-090": {
+   "edit": {
+    "id": "3811",
+    "field": "description"
+   }
+  },
+  "2026-12-21/weekly|W-091": {
+   "yes": {
+    "set": {
+     "id": "3811",
+     "fields": {
+      "status": "Under Construction"
+     }
+    }
+   },
+   "edit": {
+    "id": "3811",
+    "field": "status"
+   }
+  },
+  "2026-12-21/weekly|W-010": {
+   "yes": {
+    "set": {
+     "id": "2235",
+     "fields": {
+      "status": "Under Construction"
+     }
+    }
+   },
+   "edit": {
+    "id": "2235",
+    "field": "status"
+   }
+  },
+  "2026-12-21/weekly|W-134": {
+   "edit": {
+    "id": "2235",
+    "field": "description"
+   }
+  },
+  "2026-12-21/weekly|W-005": {
+   "edit": {
+    "id": "2020",
+    "field": "completion"
+   }
+  },
+  "2026-12-21/weekly|W-069": {
+   "edit": {
+    "id": "2020",
+    "field": "description"
+   }
+  },
+  "2026-12-21/weekly|W-025": {
+   "edit": {
+    "id": "2058",
+    "field": "status"
+   }
+  },
+  "2026-12-21/weekly|W-123": {
+   "edit": {
+    "id": "2058",
+    "field": "description"
+   }
+  },
+  "2026-12-21/weekly|W-021": {
+   "edit": {
+    "id": "2031",
+    "field": "description"
+   }
+  },
+  "2026-12-21/weekly|W-121": {
+   "edit": {
+    "id": "2031",
+    "field": "location"
+   }
+  },
+  "2026-12-21/weekly|W-068": {
+   "edit": {
+    "id": "2005",
+    "field": "description"
+   }
+  },
+  "2026-12-21/weekly|W-110": {
+   "edit": {
+    "id": "2005",
+    "field": "name"
+   }
+  },
+  "2026-12-21/weekly|W-093": {
+   "edit": {
+    "id": "3818",
+    "field": "description"
+   }
+  },
+  "2026-12-21/weekly|W-094": {
+   "edit": {
+    "id": "3818",
+    "field": "location"
+   }
+  },
+  "2026-12-21/weekly|W-018": {
+   "edit": {
+    "id": "2012",
+    "field": "description"
+   }
+  },
+  "2026-12-21/weekly|W-114": {
+   "edit": {
+    "id": "2012",
+    "field": "name"
+   }
+  },
+  "2026-12-21/weekly|W-061": {
+   "edit": {
+    "id": "1947",
+    "field": "status"
+   }
+  },
+  "2026-12-21/weekly|W-108": {
+   "edit": {
+    "id": "1947",
+    "field": "description"
+   }
+  },
+  "2026-12-21/weekly|W-042": {
+   "edit": {
+    "id": "599",
+    "field": "cost"
+   }
+  },
+  "2026-12-21/weekly|W-100": {
+   "edit": {
+    "id": "599",
+    "field": "description"
+   }
+  },
+  "2026-12-21/weekly|W-062": {
+   "edit": {
+    "id": "1979",
+    "field": "description"
+   }
+  },
+  "2026-12-21/weekly|W-089": {
+   "edit": {
+    "id": "3808",
+    "field": "description"
+   }
+  },
+  "2026-12-21/weekly|W-075": {
+   "edit": {
+    "id": "2048",
+    "field": "description"
+   }
+  },
+  "2026-12-21/weekly|W-036": {
+   "edit": {
+    "id": "3604",
+    "field": "description"
+   }
+  },
+  "2026-12-21/weekly|W-050": {
+   "edit": {
+    "id": "1471",
+    "field": "description"
+   }
+  },
+  "2026-12-21/weekly|W-037": {
+   "edit": {
+    "id": "3805",
+    "field": "description"
+   }
+  },
+  "2026-12-21/weekly|W-040": {
+   "edit": {
+    "id": "3809",
+    "field": "description"
+   }
+  },
+  "2026-12-21/weekly|W-039": {
+   "edit": {
+    "id": "3807",
+    "field": "description"
+   }
+  },
+  "2026-12-21/weekly|W-124": {
+   "edit": {
+    "id": "2061",
+    "field": "completion"
+   }
+  },
+  "2026-12-21/weekly|W-038": {
+   "edit": {
+    "id": "3806",
+    "field": "description"
+   }
+  },
+  "2026-12-21/weekly|W-035": {
+   "edit": {
+    "id": "3603",
+    "field": "description"
+   }
+  },
+  "2026-12-21/weekly|W-022": {
+   "edit": {
+    "id": "2034",
+    "field": "description"
+   }
+  },
+  "2026-12-21/weekly|W-081": {
+   "yes": {
+    "set": {
+     "id": "2240",
+     "fields": {
+      "cost": "$70,000,000"
+     }
+    }
+   },
+   "edit": {
+    "id": "2240",
+    "field": "cost"
+   }
+  },
+  "2026-12-21/weekly|W-087": {
+   "edit": {
+    "id": "3231",
+    "field": "description"
+   }
+  },
+  "2026-12-21/weekly|W-078": {
+   "edit": {
+    "id": "2071",
+    "field": "description"
+   }
+  },
+  "2026-12-21/weekly|W-067": {
+   "edit": {
+    "id": "1997",
+    "field": "description"
+   }
+  },
+  "2026-12-21/weekly|W-027": {
+   "edit": {
+    "id": "2077",
+    "field": "description"
+   }
+  },
+  "2026-12-21/weekly|W-017": {
+   "edit": {
+    "id": "2001",
+    "field": "description"
+   }
+  },
+  "review|off-1935": {
+   "no": {
+    "add": {
+     "type": "Feature",
+     "id": 18,
+     "geometry": {
+      "type": "Point",
+      "coordinates": [
+       -115.137626,
+       36.081763
+      ]
+     },
+     "properties": {
+      "id": "1935",
+      "category": "Tourism",
+      "status": "Under Construction",
+      "name": "Harry Reid Baggage Claim Renovation",
+      "location": "5757 Wayne Newton Blvd, Las Vegas, NV 89119",
+      "bearing": null,
+      "zoom": null,
+      "pitch": null,
+      "address": "",
+      "completion": "Year",
+      "completionDate": "2026",
+      "cost": "$71,000,000",
+      "description": "Harry Reid International Airport is undertaking a renovation of its baggage claim facilities to increase capacity, improve operational efficiency and security, and support long-term passenger growth.",
+      "imageBase": "./assets/images/projects/",
+      "imagesRaw": "",
+      "hero_image_path": "assets/images/projects/01935/hero.png",
+      "gallery_1_path": "",
+      "gallery_2_path": "",
+      "gallery_3_path": "",
+      "_fid": 18
+     }
+    }
+   }
+  },
+  "review|map-90001": {
+   "no": {
+    "hide": "90001"
+   }
+  },
+  "review|map-90002": {
+   "no": {
+    "hide": "90002"
+   }
+  },
+  "2026-12-21/weekly|W-095": {
+   "edit": {
+    "id": "90002",
+    "field": "description"
+   }
+  },
+  "review|map-90003": {
+   "no": {
+    "hide": "90003"
+   }
+  },
+  "2026-12-21/weekly|W-096": {
+   "yes": {
+    "set": {
+     "id": "90003",
+     "fields": {
+      "cost": "$150,000,000"
+     }
+    }
+   },
+   "edit": {
+    "id": "90003",
+    "field": "cost"
+   }
+  },
+  "2026-12-21/weekly|W-144": {
+   "edit": {
+    "id": "90003",
+    "field": "description"
+   }
+  },
+  "2026-12-21/weekly|W-145": {
+   "edit": {
+    "id": "90003",
+    "field": "status"
+   }
+  },
+  "review|map-90004": {
+   "no": {
+    "hide": "90004"
+   }
+  },
+  "review|map-90005": {
+   "no": {
+    "hide": "90005"
+   }
+  },
+  "2026-12-21/weekly|W-097": {
+   "edit": {
+    "id": "90005",
+    "field": "cost"
+   }
+  },
+  "2026-12-21/weekly|W-098": {
+   "edit": {
+    "id": "90005",
+    "field": "description"
+   }
+  },
+  "2026-12-21/weekly|W-099": {
+   "edit": {
+    "id": "90005",
+    "field": "status"
+   }
+  },
+  "review|map-90006": {
+   "no": {
+    "hide": "90006"
+   }
+  },
+  "review|map-90007": {
+   "no": {
+    "hide": "90007"
+   }
+  },
+  "2026-12-21/weekly|W-011": {
+   "edit": {
+    "id": "90007",
+    "field": "completion"
+   }
+  },
+  "2026-12-21/weekly|W-146": {
+   "edit": {
+    "id": "90007",
+    "field": "description"
+   }
+  },
+  "2026-12-21/weekly|W-147": {
+   "edit": {
+    "id": "90007",
+    "field": "name"
+   }
+  },
+  "review|map-90008": {
+   "no": {
+    "hide": "90008"
+   }
+  },
+  "review|map-90009": {
+   "no": {
+    "hide": "90009"
+   }
+  },
+  "review|map-90010": {
+   "no": {
+    "hide": "90010"
+   }
+  },
+  "2026-12-21/weekly|W-012": {
+   "edit": {
+    "id": "90010",
+    "field": "cost"
+   }
+  },
+  "2026-12-21/weekly|W-148": {
+   "edit": {
+    "id": "90010",
+    "field": "completion"
+   }
+  },
+  "2026-12-21/weekly|W-149": {
+   "edit": {
+    "id": "90010",
+    "field": "description"
+   }
+  },
+  "2026-12-21/daily|NEW-6": {
+   "yes": {
+    "add": {
+     "type": "Feature",
+     "id": "new-30519b87e8",
+     "geometry": {
+      "type": "Point",
+      "coordinates": [
+       -115.143957,
+       36.140876
+      ]
+     },
+     "properties": {
+      "id": "new-30519b87e8",
+      "category": "Tourism",
+      "status": "Planned",
+      "name": "Sahara Event Center redevelopment",
+      "location": "The Sahara Event Center, 800 Liberace Ave, in the Historic Commercial Center District (county parcel 162-10-510-030).",
+      "bearing": null,
+      "zoom": null,
+      "pitch": null,
+      "address": "",
+      "completion": "TBD",
+      "completionDate": "TBD",
+      "cost": "DND",
+      "description": "Redevelopment of the Sahara Event Center at 800 Liberace Ave in the Historic Commercial Center District by Insomniac; Clark County earmarked $10 million in September 2026 and the company is expected to add $20 million of its own. No size or dates given; stage: planned.",
+      "imageBase": "./assets/images/projects/",
+      "imagesRaw": "",
+      "hero_image_path": "",
+      "gallery_1_path": "",
+      "gallery_2_path": "",
+      "gallery_3_path": "",
+      "_fid": null
+     }
+    }
+   }
+  },
+  "review|2026-12-21/daily/NEW-6": {
+   "yes": {
+    "add": {
+     "type": "Feature",
+     "id": "new-30519b87e8",
+     "geometry": {
+      "type": "Point",
+      "coordinates": [
+       -115.143957,
+       36.140876
+      ]
+     },
+     "properties": {
+      "id": "new-30519b87e8",
+      "category": "Tourism",
+      "status": "Planned",
+      "name": "Sahara Event Center redevelopment",
+      "location": "The Sahara Event Center, 800 Liberace Ave, in the Historic Commercial Center District (county parcel 162-10-510-030).",
+      "bearing": null,
+      "zoom": null,
+      "pitch": null,
+      "address": "",
+      "completion": "TBD",
+      "completionDate": "TBD",
+      "cost": "DND",
+      "description": "Redevelopment of the Sahara Event Center at 800 Liberace Ave in the Historic Commercial Center District by Insomniac; Clark County earmarked $10 million in September 2026 and the company is expected to add $20 million of its own. No size or dates given; stage: planned.",
+      "imageBase": "./assets/images/projects/",
+      "imagesRaw": "",
+      "hero_image_path": "",
+      "gallery_1_path": "",
+      "gallery_2_path": "",
+      "gallery_3_path": "",
+      "_fid": null
+     }
+    }
+   }
+  },
+  "review|ask-pacific-place": {
+   "yes": {
+    "wait": "Its place is not yet proven from a published source, so it cannot be put on the map yet."
+   }
+  },
+  "review|ask-jewel": {
+   "yes": {
+    "wait": "Its place is not yet proven from a published source, so it cannot be put on the map yet."
+   }
+  },
+  "review|ask-north-valley": {
+   "yes": {
+    "wait": "Its place is not yet proven from a published source, so it cannot be put on the map yet."
+   }
+  },
+  "review|ask-hollywood-boulevard-extension-phase-2": {
+   "yes": {
+    "wait": "Its place is not yet proven from a published source, so it cannot be put on the map yet."
+   }
+  },
+  "review|ask-cc-215-beltway-sunset-road-and-durango-drive-on-ramps": {
+   "yes": {
+    "wait": "Its place is not yet proven from a published source, so it cannot be put on the map yet."
+   }
+  },
+  "review|ask-rancho-drive-improvements-sahara-to-charleston": {
+   "yes": {
+    "wait": "Its place is not yet proven from a published source, so it cannot be put on the map yet."
+   }
+  },
+  "review|ask-tropicana-avenue-and-university-center-drive-grade-separatio": {
+   "yes": {
+    "wait": "Its place is not yet proven from a published source, so it cannot be put on the map yet."
+   }
+  },
+  "review|ask-boulder-city-municipal-airport-air-traffic-control-tower": {
+   "yes": {
+    "wait": "Its place is not yet proven from a published source, so it cannot be put on the map yet."
+   }
+  },
+  "review|ask-edgewood-renewables-biofuel-plant": {
+   "yes": {
+    "wait": "Its place is not yet proven from a published source, so it cannot be put on the map yet."
+   }
+  },
+  "review|ask-las-vegas-fire-rescue-training-center": {
+   "yes": {
+    "wait": "Its place is not yet proven from a published source, so it cannot be put on the map yet."
+   }
+  },
+  "review|ask-echo-trail-community-center": {
+   "yes": {
+    "wait": "Its place is not yet proven from a published source, so it cannot be put on the map yet."
+   }
+  },
+  "review|ask-mountain-s-edge-recreation-center-and-regional-park-phase-ii": {
+   "yes": {
+    "wait": "Its place is not yet proven from a published source, so it cannot be put on the map yet."
+   }
+  },
+  "review|ask-northwest-regional-park": {
+   "yes": {
+    "wait": "Its place is not yet proven from a published source, so it cannot be put on the map yet."
+   }
+  },
+  "review|ask-unlv-brussels-street-garage": {
+   "yes": {
+    "wait": "Its place is not yet proven from a published source, so it cannot be put on the map yet."
+   }
+  },
+  "review|ask-paradise-park": {
+   "yes": {
+    "wait": "Its place is not yet proven from a published source, so it cannot be put on the map yet."
+   }
+  },
+  "review|ask-nba-arena-next-to-area15": {
+   "yes": {
+    "wait": "Its place is not yet proven from a published source, so it cannot be put on the map yet."
+   }
+  },
+  "review|ask-nba-arena-site-at-resorts-world": {
+   "yes": {
+    "wait": "Its place is not yet proven from a published source, so it cannot be put on the map yet."
+   }
+  },
+  "review|ask-james-cashman-prek-8-replacement-school": {
+   "yes": {
+    "wait": "Its place is not yet proven from a published source, so it cannot be put on the map yet."
+   }
+  },
+  "review|left-summerlin-parkway-trail": {
+   "yes": {
+    "wait": "Its place is not yet proven from a published source, so it cannot be put on the map yet."
+   }
+  },
+  "review|left-regional-pickleball-complex-at-wayne-bunker-park": {
+   "yes": {
+    "wait": "Its place is not yet proven from a published source, so it cannot be put on the map yet."
+   }
+  },
+  "review|left-health-wellness-center-bonanza": {
+   "yes": {
+    "wait": "Its place is not yet proven from a published source, so it cannot be put on the map yet."
+   }
+  },
+  "review|left-charleston-storm-drain-commerce-to-maryland": {
+   "yes": {
+    "wait": "Its place is not yet proven from a published source, so it cannot be put on the map yet."
+   }
+  },
+  "review|left-flamingo-wash-cimarron-branch-flood-channel": {
+   "yes": {
+    "wait": "Its place is not yet proven from a published source, so it cannot be put on the map yet."
+   }
+  },
+  "review|left-warm-springs-road-improvements-decatur-blvd-to-dean-martin-d": {
+   "yes": {
+    "wait": "Its place is not yet proven from a published source, so it cannot be put on the map yet."
+   }
+  },
+  "review|left-iron-mountain-road-improvements-bradley-to-decatur": {
+   "yes": {
+    "wait": "Its place is not yet proven from a published source, so it cannot be put on the map yet."
+   }
+  },
+  "review|left-i-11-safetech-corridor-project": {
+   "yes": {
+    "wait": "Its place is not yet proven from a published source, so it cannot be put on the map yet."
+   }
+  },
+  "review|left-switch-apex-data-center-campus": {
+   "yes": {
+    "wait": "Its place is not yet proven from a published source, so it cannot be put on the map yet."
+   }
+  },
+  "review|left-matt-kelly-elementary-school-replacement": {
+   "yes": {
+    "wait": "Its place is not yet proven from a published source, so it cannot be put on the map yet."
+   }
+  },
+  "review|left-skye-canyon-elementary-school": {
+   "yes": {
+    "wait": "Its place is not yet proven from a published source, so it cannot be put on the map yet."
+   }
+  },
+  "2026-12-22/daily|NEW-1": {
+   "yes": {
+    "wait": "Its place is not yet proven from a published source, so it cannot be put on the map yet."
+   }
+  },
+  "review|2026-12-22/daily/NEW-1": {
+   "yes": {
+    "wait": "Its place is not yet proven from a published source, so it cannot be put on the map yet."
+   }
+  },
+  "2026-12-22/daily|NEW-2": {
+   "yes": {
+    "wait": "Its place is not yet proven from a published source, so it cannot be put on the map yet."
+   }
+  },
+  "review|2026-12-22/daily/NEW-2": {
+   "yes": {
+    "wait": "Its place is not yet proven from a published source, so it cannot be put on the map yet."
+   }
+  },
+  "2026-12-21/daily|NEW-1": {
+   "yes": {
+    "add": {
+     "type": "Feature",
+     "id": "new-6044a5710b",
+     "geometry": {
+      "type": "Point",
+      "coordinates": [
+       -115.446668,
+       36.060642
+      ]
+     },
+     "properties": {
+      "id": "new-6044a5710b",
+      "category": "Tourism",
+      "status": "Planned",
+      "name": "Red Rock Canyon Hotel & Spa",
+      "location": "200 Bonnie Springs Road in Red Rock, on 22.37 acres at the south-west corner of Bonnie Springs Road and Gunfighter Lane.",
+      "bearing": null,
+      "zoom": null,
+      "pitch": null,
+      "address": "",
+      "completion": "TBD",
+      "completionDate": "TBD",
+      "cost": "DND",
+      "description": "the Clark County Zoning Commission approved the project on Dec. 16. A 64-room hotel and spa of 201,800 sq ft on 22.37 acres at 200 Bonnie Springs Road, with cottages and small multi-unit housing buildings, an events center and 432 parking spaces.",
+      "imageBase": "./assets/images/projects/",
+      "imagesRaw": "",
+      "hero_image_path": "",
+      "gallery_1_path": "",
+      "gallery_2_path": "",
+      "gallery_3_path": "",
+      "_fid": null
+     }
+    }
+   }
+  },
+  "review|2026-12-21/daily/NEW-1": {
+   "yes": {
+    "add": {
+     "type": "Feature",
+     "id": "new-6044a5710b",
+     "geometry": {
+      "type": "Point",
+      "coordinates": [
+       -115.446668,
+       36.060642
+      ]
+     },
+     "properties": {
+      "id": "new-6044a5710b",
+      "category": "Tourism",
+      "status": "Planned",
+      "name": "Red Rock Canyon Hotel & Spa",
+      "location": "200 Bonnie Springs Road in Red Rock, on 22.37 acres at the south-west corner of Bonnie Springs Road and Gunfighter Lane.",
+      "bearing": null,
+      "zoom": null,
+      "pitch": null,
+      "address": "",
+      "completion": "TBD",
+      "completionDate": "TBD",
+      "cost": "DND",
+      "description": "the Clark County Zoning Commission approved the project on Dec. 16. A 64-room hotel and spa of 201,800 sq ft on 22.37 acres at 200 Bonnie Springs Road, with cottages and small multi-unit housing buildings, an events center and 432 parking spaces.",
+      "imageBase": "./assets/images/projects/",
+      "imagesRaw": "",
+      "hero_image_path": "",
+      "gallery_1_path": "",
+      "gallery_2_path": "",
+      "gallery_3_path": "",
+      "_fid": null
+     }
+    }
+   }
+  },
+  "2026-12-21/daily|NEW-5": {
+   "yes": {
+    "wait": "Its place is not yet proven from a published source, so it cannot be put on the map yet."
+   }
+  },
+  "review|2026-12-21/daily/NEW-5": {
+   "yes": {
+    "wait": "Its place is not yet proven from a published source, so it cannot be put on the map yet."
+   }
+  },
+  "2026-12-21/daily|NEW-8": {
+   "yes": {
+    "wait": "Its place is not yet proven from a published source, so it cannot be put on the map yet."
+   }
+  },
+  "review|2026-12-21/daily/NEW-8": {
+   "yes": {
+    "wait": "Its place is not yet proven from a published source, so it cannot be put on the map yet."
+   }
+  },
+  "2026-12-21/daily|NEW-10": {
+   "yes": {
+    "add": {
+     "type": "Feature",
+     "id": "new-c88e5c3c5e",
+     "geometry": {
+      "type": "Point",
+      "coordinates": [
+       -115.178207,
+       36.102825
+      ]
+     },
+     "properties": {
+      "id": "new-c88e5c3c5e",
+      "category": "Tourism",
+      "status": "Planned",
+      "name": "T-Mobile Arena renovation",
+      "location": "T-Mobile Arena, 3780 S Las Vegas Blvd, the existing arena the renovation is for.",
+      "bearing": null,
+      "zoom": null,
+      "pitch": null,
+      "address": "",
+      "completion": "TBD",
+      "completionDate": "TBD",
+      "cost": "$500,000,000",
+      "description": "A proposed renovation of T-Mobile Arena of up to $500 million to raise hospitality space from about 19% to about 40% of the arena; proposed by the hockey team's owner, not yet agreed by the co-owners; a new arena of 18,000 to 20,000 seats is the stated alternative.",
+      "imageBase": "./assets/images/projects/",
+      "imagesRaw": "",
+      "hero_image_path": "",
+      "gallery_1_path": "",
+      "gallery_2_path": "",
+      "gallery_3_path": "",
+      "_fid": null
+     }
+    }
+   }
+  },
+  "review|2026-12-21/daily/NEW-10": {
+   "yes": {
+    "add": {
+     "type": "Feature",
+     "id": "new-c88e5c3c5e",
+     "geometry": {
+      "type": "Point",
+      "coordinates": [
+       -115.178207,
+       36.102825
+      ]
+     },
+     "properties": {
+      "id": "new-c88e5c3c5e",
+      "category": "Tourism",
+      "status": "Planned",
+      "name": "T-Mobile Arena renovation",
+      "location": "T-Mobile Arena, 3780 S Las Vegas Blvd, the existing arena the renovation is for.",
+      "bearing": null,
+      "zoom": null,
+      "pitch": null,
+      "address": "",
+      "completion": "TBD",
+      "completionDate": "TBD",
+      "cost": "$500,000,000",
+      "description": "A proposed renovation of T-Mobile Arena of up to $500 million to raise hospitality space from about 19% to about 40% of the arena; proposed by the hockey team's owner, not yet agreed by the co-owners; a new arena of 18,000 to 20,000 seats is the stated alternative.",
+      "imageBase": "./assets/images/projects/",
+      "imagesRaw": "",
+      "hero_image_path": "",
+      "gallery_1_path": "",
+      "gallery_2_path": "",
+      "gallery_3_path": "",
+      "_fid": null
+     }
+    }
+   }
+  },
+  "2026-12-21/daily|NEW-12": {
+   "yes": {
+    "add": {
+     "type": "Feature",
+     "id": "new-7dbe7644aa",
+     "geometry": {
+      "type": "Point",
+      "coordinates": [
+       -115.286054,
+       36.142285
+      ]
+     },
+     "properties": {
+      "id": "new-7dbe7644aa",
+      "category": "Non-Tourism",
+      "status": "Planned",
+      "name": "Four-story mixed-use development at Sahara Avenue and Crystal Water Way (26-0401-SDR1)",
+      "location": "28.07 acres at the south-east corner of Sahara Avenue and Crystal Water Way, parcel 163-08-501-003 (the county gives it the address 8725 W Sahara Ave).",
+      "bearing": null,
+      "zoom": null,
+      "pitch": null,
+      "address": "",
+      "completion": "TBD",
+      "completionDate": "TBD",
+      "cost": "DND",
+      "description": "Proposed four-story mixed-use development of 728 residential units and 34,630 square feet of commercial space on 28.07 acres at the southeast corner of Sahara Avenue and Crystal Water Way, City of Las Vegas Ward 2",
+      "imageBase": "./assets/images/projects/",
+      "imagesRaw": "",
+      "hero_image_path": "",
+      "gallery_1_path": "",
+      "gallery_2_path": "",
+      "gallery_3_path": "",
+      "_fid": null
+     }
+    }
+   }
+  },
+  "review|2026-12-21/daily/NEW-12": {
+   "yes": {
+    "add": {
+     "type": "Feature",
+     "id": "new-7dbe7644aa",
+     "geometry": {
+      "type": "Point",
+      "coordinates": [
+       -115.286054,
+       36.142285
+      ]
+     },
+     "properties": {
+      "id": "new-7dbe7644aa",
+      "category": "Non-Tourism",
+      "status": "Planned",
+      "name": "Four-story mixed-use development at Sahara Avenue and Crystal Water Way (26-0401-SDR1)",
+      "location": "28.07 acres at the south-east corner of Sahara Avenue and Crystal Water Way, parcel 163-08-501-003 (the county gives it the address 8725 W Sahara Ave).",
+      "bearing": null,
+      "zoom": null,
+      "pitch": null,
+      "address": "",
+      "completion": "TBD",
+      "completionDate": "TBD",
+      "cost": "DND",
+      "description": "Proposed four-story mixed-use development of 728 residential units and 34,630 square feet of commercial space on 28.07 acres at the southeast corner of Sahara Avenue and Crystal Water Way, City of Las Vegas Ward 2",
+      "imageBase": "./assets/images/projects/",
+      "imagesRaw": "",
+      "hero_image_path": "",
+      "gallery_1_path": "",
+      "gallery_2_path": "",
+      "gallery_3_path": "",
+      "_fid": null
+     }
+    }
+   }
+  },
+  "2026-12-21/daily|NEW-14": {
+   "yes": {
+    "add": {
+     "type": "Feature",
+     "id": "new-bad13ec57d",
+     "geometry": {
+      "type": "Point",
+      "coordinates": [
+       -115.299399,
+       36.316517
+      ]
+     },
+     "properties": {
+      "id": "new-bad13ec57d",
+      "category": "Non-Tourism",
+      "status": "Planned",
+      "name": "Shopping center at Skye Canyon Park Drive and Interstate 11 (26-0544)",
+      "location": "24.02 acres at the north-east corner of N Skye Canyon Park Drive and Interstate 11, parcel 125-07-610-001 (the county gives it the address 8881 N Skye Canyon Park Dr).",
+      "bearing": null,
+      "zoom": null,
+      "pitch": null,
+      "address": "",
+      "completion": "TBD",
+      "completionDate": "TBD",
+      "cost": "DND",
+      "description": "Proposed 176,358 square-foot shopping center on 24.02 acres at the northeast corner of N Skye Canyon Park Drive and Interstate 11, City of Las Vegas Ward 6",
+      "imageBase": "./assets/images/projects/",
+      "imagesRaw": "",
+      "hero_image_path": "",
+      "gallery_1_path": "",
+      "gallery_2_path": "",
+      "gallery_3_path": "",
+      "_fid": null
+     }
+    }
+   }
+  },
+  "review|2026-12-21/daily/NEW-14": {
+   "yes": {
+    "add": {
+     "type": "Feature",
+     "id": "new-bad13ec57d",
+     "geometry": {
+      "type": "Point",
+      "coordinates": [
+       -115.299399,
+       36.316517
+      ]
+     },
+     "properties": {
+      "id": "new-bad13ec57d",
+      "category": "Non-Tourism",
+      "status": "Planned",
+      "name": "Shopping center at Skye Canyon Park Drive and Interstate 11 (26-0544)",
+      "location": "24.02 acres at the north-east corner of N Skye Canyon Park Drive and Interstate 11, parcel 125-07-610-001 (the county gives it the address 8881 N Skye Canyon Park Dr).",
+      "bearing": null,
+      "zoom": null,
+      "pitch": null,
+      "address": "",
+      "completion": "TBD",
+      "completionDate": "TBD",
+      "cost": "DND",
+      "description": "Proposed 176,358 square-foot shopping center on 24.02 acres at the northeast corner of N Skye Canyon Park Drive and Interstate 11, City of Las Vegas Ward 6",
+      "imageBase": "./assets/images/projects/",
+      "imagesRaw": "",
+      "hero_image_path": "",
+      "gallery_1_path": "",
+      "gallery_2_path": "",
+      "gallery_3_path": "",
+      "_fid": null
+     }
+    }
+   }
+  },
+  "2026-12-21/daily|NEW-15": {
+   "yes": {
+    "add": {
+     "type": "Feature",
+     "id": "new-0da32a8d5f",
+     "geometry": {
+      "type": "Point",
+      "coordinates": [
+       -115.315536,
+       36.323758
+      ]
+     },
+     "properties": {
+      "id": "new-0da32a8d5f",
+      "category": "Non-Tourism",
+      "status": "Planned",
+      "name": "Iron Mountain Plaza",
+      "location": "17.67 acres at the north-west corner of Iron Mountain Road and Skye Village Road, parcels 126-01-801-009, 017, 018 and 019.",
+      "bearing": null,
+      "zoom": null,
+      "pitch": null,
+      "address": "",
+      "completion": "TBD",
+      "completionDate": "TBD",
+      "cost": "DND",
+      "description": "Proposed 116,115 square-foot shopping center on 17.67 acres at the northwest corner of Iron Mountain Road and Skye Village Road, City of Las Vegas Ward 6",
+      "imageBase": "./assets/images/projects/",
+      "imagesRaw": "",
+      "hero_image_path": "",
+      "gallery_1_path": "",
+      "gallery_2_path": "",
+      "gallery_3_path": "",
+      "_fid": null
+     }
+    }
+   }
+  },
+  "review|2026-12-21/daily/NEW-15": {
+   "yes": {
+    "add": {
+     "type": "Feature",
+     "id": "new-0da32a8d5f",
+     "geometry": {
+      "type": "Point",
+      "coordinates": [
+       -115.315536,
+       36.323758
+      ]
+     },
+     "properties": {
+      "id": "new-0da32a8d5f",
+      "category": "Non-Tourism",
+      "status": "Planned",
+      "name": "Iron Mountain Plaza",
+      "location": "17.67 acres at the north-west corner of Iron Mountain Road and Skye Village Road, parcels 126-01-801-009, 017, 018 and 019.",
+      "bearing": null,
+      "zoom": null,
+      "pitch": null,
+      "address": "",
+      "completion": "TBD",
+      "completionDate": "TBD",
+      "cost": "DND",
+      "description": "Proposed 116,115 square-foot shopping center on 17.67 acres at the northwest corner of Iron Mountain Road and Skye Village Road, City of Las Vegas Ward 6",
+      "imageBase": "./assets/images/projects/",
+      "imagesRaw": "",
+      "hero_image_path": "",
+      "gallery_1_path": "",
+      "gallery_2_path": "",
+      "gallery_3_path": "",
+      "_fid": null
+     }
+    }
+   }
+  },
+  "2026-12-21/daily|NEW-19": {
+   "yes": {
+    "add": {
+     "type": "Feature",
+     "id": "new-b0ae5810f7",
+     "geometry": {
+      "type": "Point",
+      "coordinates": [
+       -115.272434,
+       36.002334
+      ]
+     },
+     "properties": {
+      "id": "new-b0ae5810f7",
+      "category": "Non-Tourism",
+      "status": "Planned",
+      "name": "Mountain's Edge Recreation Center and Mountain's Edge Regional Park Phase II",
+      "location": "Mountains Edge Park, 8101 Mountains Edge Pkwy, parcel 176-28-301-003, in the county's park record. The county's news release names the project as part of the park (\"advancing the Mountain's Edge Recreation Center and Mountain's Edge Regional Park Phase II\") but gives no address and does not say where in the park the new building will stand.",
+      "bearing": null,
+      "zoom": null,
+      "pitch": null,
+      "address": "",
+      "completion": "TBD",
+      "completionDate": "TBD",
+      "cost": "DND",
+      "description": "A new county recreation center and the second phase of Mountain's Edge Regional Park in the southwest valley, built together under one contractor; the Clark County Commission approved a pre-construction services contract; groundbreaking expected December 2027 or January 2028, about 24 months of building, opening December 2029 or January 2030. The page gives no size or cost.",
+      "imageBase": "./assets/images/projects/",
+      "imagesRaw": "",
+      "hero_image_path": "",
+      "gallery_1_path": "",
+      "gallery_2_path": "",
+      "gallery_3_path": "",
+      "_fid": null
+     }
+    }
+   }
+  },
+  "review|2026-12-21/daily/NEW-19": {
+   "yes": {
+    "add": {
+     "type": "Feature",
+     "id": "new-b0ae5810f7",
+     "geometry": {
+      "type": "Point",
+      "coordinates": [
+       -115.272434,
+       36.002334
+      ]
+     },
+     "properties": {
+      "id": "new-b0ae5810f7",
+      "category": "Non-Tourism",
+      "status": "Planned",
+      "name": "Mountain's Edge Recreation Center and Mountain's Edge Regional Park Phase II",
+      "location": "Mountains Edge Park, 8101 Mountains Edge Pkwy, parcel 176-28-301-003, in the county's park record. The county's news release names the project as part of the park (\"advancing the Mountain's Edge Recreation Center and Mountain's Edge Regional Park Phase II\") but gives no address and does not say where in the park the new building will stand.",
+      "bearing": null,
+      "zoom": null,
+      "pitch": null,
+      "address": "",
+      "completion": "TBD",
+      "completionDate": "TBD",
+      "cost": "DND",
+      "description": "A new county recreation center and the second phase of Mountain's Edge Regional Park in the southwest valley, built together under one contractor; the Clark County Commission approved a pre-construction services contract; groundbreaking expected December 2027 or January 2028, about 24 months of building, opening December 2029 or January 2030. The page gives no size or cost.",
+      "imageBase": "./assets/images/projects/",
+      "imagesRaw": "",
+      "hero_image_path": "",
+      "gallery_1_path": "",
+      "gallery_2_path": "",
+      "gallery_3_path": "",
+      "_fid": null
+     }
+    }
+   }
+  },
+  "2026-12-21/daily|NEW-20": {
+   "yes": {
+    "add": {
+     "type": "Feature",
+     "id": "new-09ecbbae5e",
+     "geometry": {
+      "type": "Point",
+      "coordinates": [
+       -115.172358,
+       36.017389
+      ]
+     },
+     "properties": {
+      "id": "new-09ecbbae5e",
+      "category": "Tourism",
+      "status": "Planned",
+      "name": "Silverado casino-hotel (working title)",
+      "location": "A vacant 13.5-acre lot at the north-west corner of Las Vegas Boulevard and Richmar Avenue, about five miles south of the Strip.",
+      "bearing": null,
+      "zoom": null,
+      "pitch": null,
+      "address": "",
+      "completion": "TBD",
+      "completionDate": "TBD",
+      "cost": "DND",
+      "description": "A proposed 404,000 sq ft casino hotel on a vacant 13.5-acre lot at the northwest corner of Las Vegas Boulevard and Richmar Avenue, about five miles south of the Strip: 450 rooms in two phases (a six-story, 300-room hotel with a 57,000 sq ft casino and a five-story garage, then a second six-story tower of 150 rooms), 946 parking spaces; by Ochoa Development Corporation; set for the Clark County Zoning Commission on 2026-09-02. The page does not give the outcome or a cost.",
+      "imageBase": "./assets/images/projects/",
+      "imagesRaw": "",
+      "hero_image_path": "",
+      "gallery_1_path": "",
+      "gallery_2_path": "",
+      "gallery_3_path": "",
+      "_fid": null
+     }
+    }
+   }
+  },
+  "review|2026-12-21/daily/NEW-20": {
+   "yes": {
+    "add": {
+     "type": "Feature",
+     "id": "new-09ecbbae5e",
+     "geometry": {
+      "type": "Point",
+      "coordinates": [
+       -115.172358,
+       36.017389
+      ]
+     },
+     "properties": {
+      "id": "new-09ecbbae5e",
+      "category": "Tourism",
+      "status": "Planned",
+      "name": "Silverado casino-hotel (working title)",
+      "location": "A vacant 13.5-acre lot at the north-west corner of Las Vegas Boulevard and Richmar Avenue, about five miles south of the Strip.",
+      "bearing": null,
+      "zoom": null,
+      "pitch": null,
+      "address": "",
+      "completion": "TBD",
+      "completionDate": "TBD",
+      "cost": "DND",
+      "description": "A proposed 404,000 sq ft casino hotel on a vacant 13.5-acre lot at the northwest corner of Las Vegas Boulevard and Richmar Avenue, about five miles south of the Strip: 450 rooms in two phases (a six-story, 300-room hotel with a 57,000 sq ft casino and a five-story garage, then a second six-story tower of 150 rooms), 946 parking spaces; by Ochoa Development Corporation; set for the Clark County Zoning Commission on 2026-09-02. The page does not give the outcome or a cost.",
+      "imageBase": "./assets/images/projects/",
+      "imagesRaw": "",
+      "hero_image_path": "",
+      "gallery_1_path": "",
+      "gallery_2_path": "",
+      "gallery_3_path": "",
+      "_fid": null
+     }
+    }
+   }
+  },
+  "2026-12-21/daily|NEW-21": {
+   "yes": {
+    "wait": "Its place is not yet proven from a published source, so it cannot be put on the map yet."
+   }
+  },
+  "review|2026-12-21/daily/NEW-21": {
+   "yes": {
+    "wait": "Its place is not yet proven from a published source, so it cannot be put on the map yet."
+   }
+  },
+  "2026-12-21/daily|NEW-2": {
+   "yes": {
+    "add": {
+     "type": "Feature",
+     "id": "new-887b3beb95",
+     "geometry": {
+      "type": "Point",
+      "coordinates": [
+       -115.131163,
+       36.179897
+      ]
+     },
+     "properties": {
+      "id": "new-887b3beb95",
+      "category": "Non-Tourism",
+      "status": "Planned",
+      "name": "Lennar community at Cashman Center",
+      "location": "The Cashman Center complex, 850 N Las Vegas Blvd, in the county's facility record. The report says the homebuilder's community of about 70 acres \"includes the Cashman property\", so the whole community is larger than this one site.",
+      "bearing": null,
+      "zoom": null,
+      "pitch": null,
+      "address": "",
+      "completion": "TBD",
+      "completionDate": "TBD",
+      "cost": "$36,150,000",
+      "description": "A homebuilder's community of about 70 acres that includes the Cashman Center site; the City of Las Vegas sold the complex for $36.15 million to an investment firm that gave the homebuilder an option on most of it; ceremonial groundbreaking was held in October.",
+      "imageBase": "./assets/images/projects/",
+      "imagesRaw": "",
+      "hero_image_path": "",
+      "gallery_1_path": "",
+      "gallery_2_path": "",
+      "gallery_3_path": "",
+      "_fid": null
+     }
+    }
+   }
+  },
+  "review|2026-12-21/daily/NEW-2": {
+   "yes": {
+    "add": {
+     "type": "Feature",
+     "id": "new-887b3beb95",
+     "geometry": {
+      "type": "Point",
+      "coordinates": [
+       -115.131163,
+       36.179897
+      ]
+     },
+     "properties": {
+      "id": "new-887b3beb95",
+      "category": "Non-Tourism",
+      "status": "Planned",
+      "name": "Lennar community at Cashman Center",
+      "location": "The Cashman Center complex, 850 N Las Vegas Blvd, in the county's facility record. The report says the homebuilder's community of about 70 acres \"includes the Cashman property\", so the whole community is larger than this one site.",
+      "bearing": null,
+      "zoom": null,
+      "pitch": null,
+      "address": "",
+      "completion": "TBD",
+      "completionDate": "TBD",
+      "cost": "$36,150,000",
+      "description": "A homebuilder's community of about 70 acres that includes the Cashman Center site; the City of Las Vegas sold the complex for $36.15 million to an investment firm that gave the homebuilder an option on most of it; ceremonial groundbreaking was held in October.",
+      "imageBase": "./assets/images/projects/",
+      "imagesRaw": "",
+      "hero_image_path": "",
+      "gallery_1_path": "",
+      "gallery_2_path": "",
+      "gallery_3_path": "",
+      "_fid": null
+     }
+    }
+   }
+  },
+  "2026-12-21/daily|NEW-3": {
+   "yes": {
+    "wait": "Its place is not yet proven from a published source, so it cannot be put on the map yet."
+   }
+  },
+  "review|2026-12-21/daily/NEW-3": {
+   "yes": {
+    "wait": "Its place is not yet proven from a published source, so it cannot be put on the map yet."
+   }
+  },
+  "2026-12-21/daily|NEW-7": {
+   "yes": {
+    "add": {
+     "type": "Feature",
+     "id": "new-ecef9c4b16",
+     "geometry": {
+      "type": "Point",
+      "coordinates": [
+       -115.143011,
+       36.140903
+      ]
+     },
+     "properties": {
+      "id": "new-ecef9c4b16",
+      "category": "Non-Tourism",
+      "status": "Planned",
+      "name": "New Orleans Square (Historic Commercial Center District redevelopment)",
+      "location": "New Orleans Square, 900 Liberace Way (county parcel 162-10-510-029).",
+      "bearing": null,
+      "zoom": null,
+      "pitch": null,
+      "address": "",
+      "completion": "TBD",
+      "completionDate": "TBD",
+      "cost": "DND",
+      "description": "County-owned New Orleans Square at 900 Liberace Way, 1.15 acres bought in 2024 for $6.3 million. The Clark County Redevelopment Agency voted on 2026-12-16 to vacate all 10 tenants as part of a wider plan to redevelop the district; the county has not yet decided whether to restore the building (about $25 million) or demolish it (about $4 million). Stage: proposed, no plan approved.",
+      "imageBase": "./assets/images/projects/",
+      "imagesRaw": "",
+      "hero_image_path": "",
+      "gallery_1_path": "",
+      "gallery_2_path": "",
+      "gallery_3_path": "",
+      "_fid": null
+     }
+    }
+   }
+  },
+  "review|2026-12-21/daily/NEW-7": {
+   "yes": {
+    "add": {
+     "type": "Feature",
+     "id": "new-ecef9c4b16",
+     "geometry": {
+      "type": "Point",
+      "coordinates": [
+       -115.143011,
+       36.140903
+      ]
+     },
+     "properties": {
+      "id": "new-ecef9c4b16",
+      "category": "Non-Tourism",
+      "status": "Planned",
+      "name": "New Orleans Square (Historic Commercial Center District redevelopment)",
+      "location": "New Orleans Square, 900 Liberace Way (county parcel 162-10-510-029).",
+      "bearing": null,
+      "zoom": null,
+      "pitch": null,
+      "address": "",
+      "completion": "TBD",
+      "completionDate": "TBD",
+      "cost": "DND",
+      "description": "County-owned New Orleans Square at 900 Liberace Way, 1.15 acres bought in 2024 for $6.3 million. The Clark County Redevelopment Agency voted on 2026-12-16 to vacate all 10 tenants as part of a wider plan to redevelop the district; the county has not yet decided whether to restore the building (about $25 million) or demolish it (about $4 million). Stage: proposed, no plan approved.",
+      "imageBase": "./assets/images/projects/",
+      "imagesRaw": "",
+      "hero_image_path": "",
+      "gallery_1_path": "",
+      "gallery_2_path": "",
+      "gallery_3_path": "",
+      "_fid": null
+     }
+    }
+   }
+  },
+  "2026-12-21/daily|NEW-9": {
+   "yes": {
+    "wait": "Its place is not yet proven from a published source, so it cannot be put on the map yet."
+   }
+  },
+  "review|2026-12-21/daily/NEW-9": {
+   "yes": {
+    "wait": "Its place is not yet proven from a published source, so it cannot be put on the map yet."
+   }
+  },
+  "2026-12-21/daily|NEW-11": {
+   "yes": {
+    "wait": "Its place is not yet proven from a published source, so it cannot be put on the map yet."
+   }
+  },
+  "review|2026-12-21/daily/NEW-11": {
+   "yes": {
+    "wait": "Its place is not yet proven from a published source, so it cannot be put on the map yet."
+   }
+  },
+  "2026-12-21/daily|NEW-13": {
+   "yes": {
+    "add": {
+     "type": "Feature",
+     "id": "new-2be686eaa5",
+     "geometry": {
+      "type": "Point",
+      "coordinates": [
+       -115.112839,
+       36.148723
+      ]
+     },
+     "properties": {
+      "id": "new-2be686eaa5",
+      "category": "Non-Tourism",
+      "status": "Planned",
+      "name": "Clark County School District primary school at 2625 East St. Louis Avenue (26-0518)",
+      "location": "8.18 acres at 2625 East St. Louis Avenue, parcel 162-01-301-001.",
+      "bearing": null,
+      "zoom": null,
+      "pitch": null,
+      "address": "",
+      "completion": "TBD",
+      "completionDate": "TBD",
+      "cost": "DND",
+      "description": "Proposed three-story, 195,900 square-foot primary school on 8.18 acres at 2625 East St. Louis Avenue, City of Las Vegas Ward 3",
+      "imageBase": "./assets/images/projects/",
+      "imagesRaw": "",
+      "hero_image_path": "",
+      "gallery_1_path": "",
+      "gallery_2_path": "",
+      "gallery_3_path": "",
+      "_fid": null
+     }
+    }
+   }
+  },
+  "review|2026-12-21/daily/NEW-13": {
+   "yes": {
+    "add": {
+     "type": "Feature",
+     "id": "new-2be686eaa5",
+     "geometry": {
+      "type": "Point",
+      "coordinates": [
+       -115.112839,
+       36.148723
+      ]
+     },
+     "properties": {
+      "id": "new-2be686eaa5",
+      "category": "Non-Tourism",
+      "status": "Planned",
+      "name": "Clark County School District primary school at 2625 East St. Louis Avenue (26-0518)",
+      "location": "8.18 acres at 2625 East St. Louis Avenue, parcel 162-01-301-001.",
+      "bearing": null,
+      "zoom": null,
+      "pitch": null,
+      "address": "",
+      "completion": "TBD",
+      "completionDate": "TBD",
+      "cost": "DND",
+      "description": "Proposed three-story, 195,900 square-foot primary school on 8.18 acres at 2625 East St. Louis Avenue, City of Las Vegas Ward 3",
+      "imageBase": "./assets/images/projects/",
+      "imagesRaw": "",
+      "hero_image_path": "",
+      "gallery_1_path": "",
+      "gallery_2_path": "",
+      "gallery_3_path": "",
+      "_fid": null
+     }
+    }
+   }
+  },
+  "2026-12-21/daily|NEW-16": {
+   "yes": {
+    "wait": "Its place is not yet proven from a published source, so it cannot be put on the map yet."
+   }
+  },
+  "review|2026-12-21/daily/NEW-16": {
+   "yes": {
+    "wait": "Its place is not yet proven from a published source, so it cannot be put on the map yet."
+   }
+  },
+  "2026-12-21/daily|NEW-17": {
+   "yes": {
+    "add": {
+     "type": "Feature",
+     "id": "new-a80c0f1d6a",
+     "geometry": {
+      "type": "Point",
+      "coordinates": [
+       -115.166226,
+       36.127075
+      ]
+     },
+     "properties": {
+      "id": "new-a80c0f1d6a",
+      "category": "Non-Tourism",
+      "status": "Planned",
+      "name": "Cliff House at Wynn Las Vegas",
+      "location": "At Wynn Golf Club, Wynn Las Vegas, 3131 S Las Vegas Blvd (the resort's address in the county's record). The release names the golf club, not a spot on it.",
+      "bearing": null,
+      "zoom": null,
+      "pitch": null,
+      "address": "",
+      "completion": "TBD",
+      "completionDate": "TBD",
+      "cost": "DND",
+      "description": "A new two-level clubhouse for Wynn Golf Club at Wynn Las Vegas, with a pro shop, locker rooms, a player's lounge, a restaurant and a rooftop tee; opened 2026-10-02. The release gives no size or cost.",
+      "imageBase": "./assets/images/projects/",
+      "imagesRaw": "",
+      "hero_image_path": "",
+      "gallery_1_path": "",
+      "gallery_2_path": "",
+      "gallery_3_path": "",
+      "_fid": null
+     }
+    }
+   }
+  },
+  "review|2026-12-21/daily/NEW-17": {
+   "yes": {
+    "add": {
+     "type": "Feature",
+     "id": "new-a80c0f1d6a",
+     "geometry": {
+      "type": "Point",
+      "coordinates": [
+       -115.166226,
+       36.127075
+      ]
+     },
+     "properties": {
+      "id": "new-a80c0f1d6a",
+      "category": "Non-Tourism",
+      "status": "Planned",
+      "name": "Cliff House at Wynn Las Vegas",
+      "location": "At Wynn Golf Club, Wynn Las Vegas, 3131 S Las Vegas Blvd (the resort's address in the county's record). The release names the golf club, not a spot on it.",
+      "bearing": null,
+      "zoom": null,
+      "pitch": null,
+      "address": "",
+      "completion": "TBD",
+      "completionDate": "TBD",
+      "cost": "DND",
+      "description": "A new two-level clubhouse for Wynn Golf Club at Wynn Las Vegas, with a pro shop, locker rooms, a player's lounge, a restaurant and a rooftop tee; opened 2026-10-02. The release gives no size or cost.",
+      "imageBase": "./assets/images/projects/",
+      "imagesRaw": "",
+      "hero_image_path": "",
+      "gallery_1_path": "",
+      "gallery_2_path": "",
+      "gallery_3_path": "",
+      "_fid": null
+     }
+    }
+   }
+  },
+  "2026-12-21/daily|NEW-18": {
+   "yes": {
+    "add": {
+     "type": "Feature",
+     "id": "new-393131363a",
+     "geometry": {
+      "type": "Point",
+      "coordinates": [
+       -115.165242,
+       36.129408
+      ]
+     },
+     "properties": {
+      "id": "new-393131363a",
+      "category": "Tourism",
+      "status": "Planned",
+      "name": "XS Nightclub renovation",
+      "location": "In the Encore Esplanade at Encore, Wynn Las Vegas, 3131 S Las Vegas Blvd (the address in the county's record for Encore).",
+      "bearing": null,
+      "zoom": null,
+      "pitch": null,
+      "address": "",
+      "completion": "TBD",
+      "completionDate": "TBD",
+      "cost": "DND",
+      "description": "A full redesign of the XS nightclub in the Encore Esplanade at Wynn Las Vegas, more than 40,000 sq ft; reopened 2026-11-05. The release gives no cost.",
+      "imageBase": "./assets/images/projects/",
+      "imagesRaw": "",
+      "hero_image_path": "",
+      "gallery_1_path": "",
+      "gallery_2_path": "",
+      "gallery_3_path": "",
+      "_fid": null
+     }
+    }
+   }
+  },
+  "review|2026-12-21/daily/NEW-18": {
+   "yes": {
+    "add": {
+     "type": "Feature",
+     "id": "new-393131363a",
+     "geometry": {
+      "type": "Point",
+      "coordinates": [
+       -115.165242,
+       36.129408
+      ]
+     },
+     "properties": {
+      "id": "new-393131363a",
+      "category": "Tourism",
+      "status": "Planned",
+      "name": "XS Nightclub renovation",
+      "location": "In the Encore Esplanade at Encore, Wynn Las Vegas, 3131 S Las Vegas Blvd (the address in the county's record for Encore).",
+      "bearing": null,
+      "zoom": null,
+      "pitch": null,
+      "address": "",
+      "completion": "TBD",
+      "completionDate": "TBD",
+      "cost": "DND",
+      "description": "A full redesign of the XS nightclub in the Encore Esplanade at Wynn Las Vegas, more than 40,000 sq ft; reopened 2026-11-05. The release gives no cost.",
+      "imageBase": "./assets/images/projects/",
+      "imagesRaw": "",
+      "hero_image_path": "",
+      "gallery_1_path": "",
+      "gallery_2_path": "",
+      "gallery_3_path": "",
+      "_fid": null
+     }
+    }
+   }
+  },
+  "2026-12-21/daily|NEW-22": {
+   "yes": {
+    "wait": "Its place is not yet proven from a published source, so it cannot be put on the map yet."
+   }
+  },
+  "review|2026-12-21/daily/NEW-22": {
+   "yes": {
+    "wait": "Its place is not yet proven from a published source, so it cannot be put on the map yet."
+   }
+  },
+  "2026-12-21/daily|NEW-4": {
+   "yes": {
+    "wait": "Its place is not yet proven from a published source, so it cannot be put on the map yet."
+   }
+  },
+  "review|2026-12-21/daily/NEW-4": {
+   "yes": {
+    "wait": "Its place is not yet proven from a published source, so it cannot be put on the map yet."
+   }
+  }
+ }
+}

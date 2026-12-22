@@ -45,6 +45,14 @@
  * index says "answers_by_message", answers work as here but are kept in this browser only (localStorage, one key per
  * page set, named from the index's "made"), and "Send my answers" hands them over as plain text: share, copy or an
  * email link with no address in it. No Preview, Apply, ruling or "Answering as" there.
+ *
+ * THE ANSWERS SERVICE (backend/CONTRACT.md; window.VDM_ANSWERS_URL, set by the online copy's tool, never in this file):
+ * on the online copy the answers then live in the service, not in the browser. "Enter the access code" asks once
+ * (POST /check), the code is kept in this browser until Lock and travels only in the Authorization header; GET
+ * /answers on opening and on coming back (both people see each other's answers and one total); each Approve, Decline,
+ * typed value and Undo is one POST /answers, shown only once the service said ok. No "Send my answers" there;
+ * answers kept in this browser before are offered once in the foot. ./data/pending.json's "wait" sentence shows
+ * under an Approve. Not set: exactly as before.
  */
 (function () {
   'use strict';
@@ -55,6 +63,10 @@
   var LAYER = Q.get('layer') === '1' && window.parent && window.parent !== window;
   var TEST = typeof window.VDM_APPROVE_TEST === 'string' ? window.VDM_APPROVE_TEST : '';
   var PUBLIC = window.VDM_PUBLIC === true;
+  /* THE ANSWERS SERVICE (backend/CONTRACT.md): its address is set by the online copy's own tool before this script;
+     nothing in this file names one. Not set = the answers stay in this browser, as before. */
+  var SVC = (function () { var u = window.VDM_ANSWERS_URL; return PUBLIC && typeof u === 'string' && /^https?:\/\/[^\s"'<>]+$/i.test(u.trim()) ? u.trim().replace(/\/+$/, '') : ''; })();
+  var CODE_K = 'vdm-answers-code';
   var EXAMPLE = Q.get('data') === 'example';
   /* with ?data=example: &index=nothing-waiting|failed-sweep reads that made-up index, &run=applied the made-up applied weekly run */
   var EX_INDEX = /^[a-z-]+$/.test(Q.get('index') || '') ? 'index-' + Q.get('index') + '.json' : 'index.json';
@@ -74,11 +86,30 @@
   /* THE TABS' OWN WORDS where the data gives none (the owner, 2026-12-21 and 2026-12-22): the short word for a phone,
      and the words for the one total's split */
   var KINDS = [
-    { k: 'site', label: 'On your site today', short: 'Your site', in: 'on your site',
-      lead: 'Your own projects as the site shows them. Where something waits for your answer, it sits on its project.' },
-    { k: 'new', label: 'New, for your approval', short: 'New', in: 'new', lead: LINE_REVIEW },
-    { k: 'daily', label: 'Daily sweep', short: 'Daily', in: 'from the daily sweep', lead: '' }
+    { k: 'wait', label: 'Waiting for approval', short: 'Approvals', in: 'waiting for approval', lead: '' },
+    { k: 'daily', label: 'Daily sweep', short: 'Daily', in: 'from the daily sweep', lead: '', view: true }
   ];
+  /* THE THREE HEADERS (the owner, 2026-12-22: "Just say waiting for approval as one section and daily sweep as the other",
+     and the site controls "should just be another header instead of its own button"). Everything that takes an answer is
+     under the first, whatever it is about; the second shows what each morning found, the same cards, so it adds nothing to
+     the count; the third is not a list: it opens the controls panel on the map (ui/controls.js). */
+  var CONTROLS = { k: 'controls', label: 'Site controls', short: 'Controls' };
+  var SHOWN_AS = { 'A change is waiting for your answer': ['Changes to projects', 'What the sweeps found new about projects on the map.'],
+    'Added by us, on the map now': ['On the map now: keep or take off', 'Added since your original list. Approve keeps a project on the map.'],
+    'We recommend adding': ['New projects we recommend', ''],
+    'For your yes or no': ['New projects to decide on', 'We were not sure these belong. Each says why.'],
+    'Taken off as finished': ['Taken off as finished', 'Approve leaves it off the map.'] };
+  function shape(c) {   // the data's categories as the two lists above
+    if (c.some(function (x) { return x && x.key === 'wait'; })) return c;
+    var by = {}; c.forEach(function (x) { if (x && x.key) by[x.key] = x; });
+    var site = by.site || {}, nw = by['new'] || {}, dy = by.daily || {}, ask = 'A change is waiting for your answer', yn = 'For your yes or no', off = 'Taken off as finished';
+    var sg = arr(site.groups), mg = arr(nw.more && nw.more.groups), has = function (g) { return sg.indexOf(g) >= 0; };
+    var more = mg.filter(function (g) { return g !== yn; }).concat(sg.filter(function (g) { return g !== ask && g !== off; }));
+    var out = [{ key: 'wait', title: 'Waiting for approval', about: '', line: '',
+      groups: [].concat(arr(nw.groups), arr(dy.groups), has(ask) ? [ask] : [], mg.indexOf(yn) >= 0 ? [yn] : [], has(off) ? [off] : []), more: more.length ? { title: 'Everything else we looked at', about: '', groups: more } : null }];
+    if (by.daily) out.push(dy);
+    return out;
+  }
   var KIND_BY = {}; KINDS.forEach(function (k) { KIND_BY[k.k] = k; });
   /* the tabs as the data lists them (section 9: read whatever categories there are, in their order); before the data
      is read, and for a server with no categories, the two first tabs (a third tab only comes from the data) */
@@ -86,11 +117,9 @@
     var c = cats();
     if (c) return c.filter(function (x) { return x && typeof x.key === 'string'; }).map(function (x) {
       var K = KIND_BY[x.key] || {};
-      return { k: x.key, label: str(x.title) || K.label || cap(x.key), short: K.short || str(x.title) || cap(x.key), in: K.in || str(x.title).toLowerCase(), lead: K.lead || '' };
+      return { k: x.key, label: str(x.title) || K.label || cap(x.key), short: K.short || str(x.title) || cap(x.key), in: K.in || str(x.title).toLowerCase(), lead: K.lead || '', view: !!K.view };
     });
-    var pre = S && S.built ? null : (function () { try { return JSON.parse(sessionStorage.getItem('vdm-approve-tabs') || 'null'); } catch (e) { return null; } })();
-    if (pre && arr(pre).length) return pre.map(function (k) { return KIND_BY[k] || { k: k, label: cap(k), short: cap(k), in: k, lead: '' }; });
-    return S && S.built ? KINDS.slice(0, 2) : KINDS;
+    return S && S.built ? KINDS.slice(0, 1) : KINDS;
   }
   function kindOf(k) { return kindList().filter(function (x) { return x.k === k; })[0] || null; }
   function hasReview() { return !!(S.idx && S.idx.runs.some(function (e) { return e.sweep === 'review'; })); }
@@ -103,12 +132,12 @@
   function placeOf(run, group, item) {
     var sw = run && run.sweep;
     if (sw === 'review') {
-      if (group === 'Taken off as finished') return { category: 'site', more: false, foot: true };
-      if (group === 'Added by us, on the map now' || group === 'For your yes or no') return { category: 'new', more: false, foot: false };
-      return { category: 'new', more: true, foot: false };
+      if (group === 'Taken off as finished') return { category: 'wait', more: false, foot: false };
+      if (group === 'Added by us, on the map now' || group === 'For your yes or no') return { category: 'wait', more: false, foot: false };
+      return { category: 'wait', more: true, foot: false };
     }
-    if (sw === 'daily') return { category: 'new', more: false, foot: false };     // read only when there is no review set
-    return { category: 'site', more: false, foot: false };                        // the weekly runs, and the partner's own set when it comes
+    if (sw === 'daily') return { category: 'wait', more: false, foot: false };     // read only when there is no review set
+    return { category: 'wait', more: false, foot: false };                        // the weekly runs, and the partner's own set when it comes
   }
   /* a project's change notes, when the partner's own set brings them: today no field carries them. WHEN THE FIELD
      IS KNOWN, return its list here as [{ label, before, after }]. */
@@ -116,10 +145,13 @@
   /* THE CATEGORIES FROM THE DATA (contract section 7): the review run's "categories", else its index entry's; when
      neither carries them the page falls back on placeOf above (the bridge) */
   function reviewEntry() { return S.idx ? S.idx.runs.filter(function (e) { return e.sweep === 'review'; })[0] || null : null; }
+  var SH = { from: null, to: null };
   function cats() {
     var rv = reviewEntry(); if (!rv) return null;
     var run = S.runs[rv.key], c = run && arr(run.categories).length ? run.categories : arr(rv.categories).length ? rv.categories : null;
-    return c && run ? c : null;
+    if (!c || !run) return null;
+    if (SH.from !== c) { SH.from = c; SH.to = shape(c); }
+    return SH.to;
   }
   /* the project's own type for the card: "category" (Transportation, Tourism ...); while a copy of the data still
      carries the screen's split in it ("site" or "new"), the fact labelled Category or Group is used instead */
@@ -272,14 +304,15 @@
     src: '', idx: null, token: '', canWrite: false, canApply: false,
     runs: {}, runErr: {}, cur: {}, open: {}, opening: {}, runOpen: {},
     kind: (function () {
-      var q = Q.get('kind'); if (q === 'changes' || q === 'bulletin') q = 'site';
+      var q = Q.get('kind'); if (/^(changes|bulletin|site|new)$/.test(q || '')) q = 'wait';
       if (/^[a-z]{1,20}$/.test(q || '')) return q;                      // checked against the data's tabs once read
-      try { var s = sessionStorage.getItem('vdm-approve-kind'); if (/^[a-z]{1,20}$/.test(s || '')) return s; } catch (e) { /* this visit only */ }
-      return 'new';
+      try { var s = sessionStorage.getItem('vdm-approve-kind'); if (/^(wait|daily)$/.test(s || '')) return s; } catch (e) { /* this visit only */ }
+      return 'wait';
     })(),
     busy: {}, err: {}, edit: {}, note: {}, rul: {}, exp: {}, fold: {}, ev: {}, desc: {}, lim: {},
     inView: null, pv: null, built: false, state: '', more: {},
     local: false, store: null, setKey: '', older: [], olderAsk: false, sheet: '', clearAsk: false, copied: 0,
+    svc: false, code: '', gate: { msg: '', busy: false, down: false }, fail: {}, offer: { list: [], busy: false, saved: 0, why: '' },
     by: (function () { try { return sessionStorage.getItem('vdm-approve-by') === 'partner' ? 'partner' : 'owner'; } catch (e) { return 'owner'; } })()
   };
   var WHO = { owner: 'the owner', partner: 'the partner' };
@@ -299,7 +332,8 @@
   function note1(key, it) {
     if (!it || it.item == null) return;
     var u = uidOf(key, it.item), L = S.local ? LOCAL[u] : null;
-    LIVE[u] = { decision: L ? localDec(L) : it.decision || {}, applied: !!it.applied };
+    // an answer taken back on the service (answer "") is open again, whatever this copy was made with
+    LIVE[u] = { decision: L ? (L.answer ? localDec(L) : { answer: '', value: '', note: '', by: '', when: '' }) : it.decision || {}, applied: !!it.applied };
   }
 
   /* ---- THE ONLINE COPY'S ANSWERS, KEPT IN THIS BROWSER (brief approve-3, part 1) ----
@@ -325,7 +359,7 @@
     } catch (e) { S.store = null; }
   }
   function storeSave() {
-    if (!S.store) return;
+    if (!S.store || S.svc) return;                     // with the service, LOCAL is the service's record, never stored here
     try { if (Object.keys(LOCAL).length) S.store.setItem(S.setKey, JSON.stringify(LOCAL)); else S.store.removeItem(S.setKey); }
     catch (e) { S.store = null; bars(); }
   }
@@ -338,7 +372,7 @@
      set and still take that answer (not applied) counts here as if given here, with its own time; it is moved into
      this set's store. Only what is gone, no longer takes that answer or is applied stays behind "an earlier version". */
   function carryOver() {
-    if (!S.local || !S.store || !S.older.length) return 0;
+    if (!S.local || S.svc || !S.store || !S.older.length) return 0;
     var moved = 0, keep = [];
     S.older.forEach(function (k) {
       var o = null; try { o = JSON.parse(S.store.getItem(k)); } catch (e) { /* not readable: left alone */ }
@@ -358,6 +392,185 @@
     return moved;
   }
   function olderClear() { S.older.forEach(function (k) { try { S.store.removeItem(k); } catch (e) { /* gone */ } }); S.older = []; S.olderAsk = false; }
+
+  /* ---- THE ANSWERS: EVERY READ AND WRITE OF AN ANSWER ON THE ONLINE COPY GOES THROUGH THESE THREE ----
+     ansLoad() reads them all, ansSave() keeps one, ansUndo() takes one back. Two backings: this browser's store (no
+     service set: LOCAL, written to localStorage) and the answers service (window.VDM_ANSWERS_URL: GET and POST
+     <base>/answers, backend/CONTRACT.md; LOCAL is then the service's record, newest per key and item, never stored
+     here). The code travels only in the Authorization header; it is kept in this browser until Lock. */
+  function stamp(d) { var p = function (x) { return (x < 10 ? '0' : '') + x; }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()); }
+  function localWhen(s) { var d = new Date(String(s || '')); return isNaN(d.getTime()) ? '' : stamp(d); }
+  function svcCall(method, path, body, code) {
+    var ctl = typeof AbortController === 'function' ? new AbortController() : null, tm = ctl ? setTimeout(function () { ctl.abort(); }, 15000) : 0;
+    var h = { 'Authorization': 'Bearer ' + (code || S.code) }; if (body) h['Content-Type'] = 'application/json';
+    var o = { method: method, headers: h, cache: 'no-store', credentials: 'omit', mode: 'cors', referrerPolicy: 'no-referrer' };
+    if (body) o.body = JSON.stringify(body); if (ctl) o.signal = ctl.signal;
+    return fetch(SVC + path, o).then(function (r) {
+      return r.text().then(function (t) { var j = null; try { j = JSON.parse(t); } catch (e) { /* not JSON */ } return { ok: r.ok && !!j && j.ok === true, status: r.status, j: j }; });
+    }, function () { return { ok: false, status: 0, j: null }; }).then(function (x) { clearTimeout(tm); return x; });
+  }
+  /* one plain sentence for each refusal */
+  var SVC_DOWN = 'The service cannot answer just now. Please try again in a few minutes.';
+  function svcWhy(r, at) {
+    if (r.status === 401) return at === 'gate' ? 'That code is not right. Try again.' : 'The access code is no longer right. Press Lock and enter it again.';
+    if (r.status === 429) return 'Too many wrong tries. Please wait 15 minutes, then try again.';
+    if (r.status === 400) return str(r.j && r.j.why) || 'The service did not take this answer.';
+    return SVC_DOWN;
+  }
+  function ansLoad() {
+    if (!S.svc) return Promise.resolve({ ok: true });
+    return svcCall('GET', '/answers').then(function (r) {
+      if (!r.ok || !arr(r.j.answers)) return { ok: false, status: r.status, why: svcWhy(r, 'load') };
+      var n = {};
+      r.j.answers.forEach(function (a) {
+        if (!a || typeof a.key !== 'string' || a.item == null) return;
+        var u = uidOf(a.key, String(a.item)), at = str(a.when);
+        if (n[u] && n[u].at > at) return;                // the newest for a key and item counts
+        n[u] = { answer: /^(yes|no|edit)$/.test(a.answer) ? a.answer : '', value: str(a.value), note: str(a.note), when: localWhen(at), at: at, key: a.key, item: String(a.item) };
+      });
+      LOCAL = n;
+      Object.keys(S.runs).forEach(function (k) { ingest(k, S.runs[k]); });
+      return { ok: true };
+    });
+  }
+  /* this browser's backing, at once (no wait: the page works exactly as before the service) */
+  function ansKeep(key, item, answer, value, note) {
+    var uid = uidOf(key, item), it = findItem(key, item), pk = printKey(key, item);
+    if (answer) LOCAL[uid] = { answer: answer, value: value, note: note, when: stamp(new Date()), key: pk.key, item: pk.item, title: str(it && it.title), field: str(it && it.field),
+      label: str(((it && it.answer_labels) || {})[answer]) || answerText(it || {}, answer).label };
+    else delete LOCAL[uid];
+    storeSave();
+    return { ok: true };
+  }
+  function ansSave(key, item, answer, value, note) {
+    if (!S.svc) return Promise.resolve(ansKeep(key, item, answer, value, note));
+    var uid = uidOf(key, item), pk = printKey(key, item);
+    var body = { key: pk.key, item: pk.item, answer: answer, value: answer === 'edit' ? value : '', note: answer ? note : '' };
+    return svcCall('POST', '/answers', body).then(function (r) {
+      if (!r.ok) return { ok: false, status: r.status, why: svcWhy(r, 'save') };
+      var a = r.j.answer && typeof r.j.answer === 'object' ? r.j.answer : body, at = str(a.when) || new Date().toISOString();
+      LOCAL[uid] = { answer: /^(yes|no|edit)$/.test(a.answer) ? a.answer : '', value: str(a.value), note: str(a.note), when: localWhen(at), at: at, key: pk.key, item: pk.item };
+      return { ok: true };
+    });
+  }
+  function ansUndo(key, item) { return ansSave(key, item, '', '', ''); }
+
+  /* THE CODE: asked once, checked with POST /check, kept in this browser (localStorage) until Lock */
+  function codeGet() { try { return window.localStorage.getItem(CODE_K) || ''; } catch (e) { return ''; } }
+  function codeKeep(c) { try { window.localStorage.setItem(CODE_K, c); } catch (e) { /* kept for this visit only */ } }
+  function codeForget() { try { window.localStorage.removeItem(CODE_K); } catch (e) { /* nothing kept */ } }
+  /* after the data is read: the code kept, else the box; then the answers */
+  function svcOpen() {
+    S.code = S.code || codeGet();
+    if (!S.code) { S.gate = { msg: '', busy: false, down: false }; build('gate'); return Promise.resolve(); }
+    return ansLoad().then(function (r) {
+      if (r.ok) { offerFind(); build(''); return; }
+      if (r.status === 401) { codeForget(); S.code = ''; S.gate = { msg: 'The access code has changed. Enter the new one.', busy: false, down: false }; }
+      else S.gate = { msg: r.why, busy: false, down: true };
+      build('gate');
+    });
+  }
+  function gateTry(code) {
+    if (S.gate.busy) return;
+    code = String(code || '').trim();
+    if (!code) { S.gate.msg = 'Type the code first.'; gateDraw(true); return; }
+    S.gate = { msg: '', busy: true, down: false }; gateDraw();
+    svcCall('POST', '/check', null, code).then(function (r) {
+      if (!r.ok) { S.gate = { msg: svcWhy(r, 'gate'), busy: false, down: false }; gateDraw(true); return; }
+      S.code = code; codeKeep(code);
+      return ansLoad().then(function (a) {
+        if (!a.ok) { S.gate = { msg: a.why, busy: false, down: false }; gateDraw(true); return; }
+        offerFind(); S.gate.busy = false; build('');
+      });
+    });
+  }
+  function lock() {
+    codeForget(); S.code = ''; LOCAL = {}; S.fail = {}; S.err = {}; S.busy = {};
+    Object.keys(S.runs).forEach(function (k) { ingest(k, S.runs[k]); });
+    S.gate = { msg: '', busy: false, down: false };
+    build('gate');
+  }
+  function gateDraw(focus) {
+    var G = S.gate, h = '<section class="gate" aria-labelledby="gate-h"><h2 id="gate-h">Enter the access code</h2>';
+    if (G.down) h += '<p class="gate-m is-err" role="alert">' + T(G.msg) + '</p><button type="button" class="btn ok" data-act="gate-again">Try again</button>';
+    else h += '<p class="gate-l">' + T('It opens your list. This browser keeps it until you press Lock.') + '</p>' +
+      '<form class="gate-f" id="gate-f" novalidate><label class="sr" for="gate-c">Access code</label>' +
+      '<input id="gate-c" name="code" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go"' + (G.busy ? ' disabled' : '') + (G.msg ? ' aria-describedby="gate-m" aria-invalid="true"' : '') + '>' +
+      '<button type="submit" class="btn ok"' + (G.busy ? ' disabled' : '') + '>' + (G.busy ? 'Checking...' : 'Open') + '</button></form>' +
+      '<p class="gate-m' + (G.msg ? ' is-err' : '') + '" id="gate-m" role="alert">' + (G.msg ? T(G.msg) : '') + '</p>';
+    $('list').innerHTML = h + '</section>';
+    var f = focus !== false && $('gate-c'); if (f && !f.disabled && (focus || !('ontouchstart' in window))) { try { f.focus({ preventScroll: true }); } catch (x) { f.focus(); } }
+  }
+  /* the small Lock in the header, with the service on and the code given */
+  function lockDraw() {
+    var hr = document.querySelector('.hr'); if (!hr) return;
+    var b = $('lock'), on = S.svc && !!S.code && S.state === '';
+    if (!on) { if (b) b.parentNode.removeChild(b); return; }
+    if (b) return;
+    b = document.createElement('button'); b.type = 'button'; b.className = 'lock'; b.id = 'lock'; b.setAttribute('data-act', 'lock');
+    b.innerHTML = '<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="7" width="9" height="6.5" rx="1.5"/><path d="M5.5 7V5.2a2.5 2.5 0 0 1 5 0V7"/></svg><span>Lock</span>';
+    b.setAttribute('aria-label', 'Lock: this browser forgets the access code');
+    hr.insertBefore(b, hr.firstChild);
+    hdrFit();
+  }
+
+  /* EARLIER ANSWERS ON THIS BROWSER (kept before the service, or by a page set before this one): offered once, in one
+     line with one button; never dropped and never sent without that press. Only those whose line is still here, still
+     takes that answer and has no answer on the service are offered; one the service already holds word for word is
+     simply tidied away; the rest stay where they are. */
+  var DEV = [];
+  function devCollect() {
+    DEV = [];
+    if (!S.store) return;
+    [S.setKey].concat(S.older).forEach(function (sk) {
+      var o = null; try { o = JSON.parse(S.store.getItem(sk) || 'null'); } catch (e) { /* not ours to read */ }
+      if (o && typeof o === 'object') Object.keys(o).forEach(function (u) { var L = o[u]; if (L && /^(yes|no|edit)$/.test(L.answer)) DEV.push({ sk: sk, u: u, L: L }); });
+    });
+  }
+  function devRemove(sk, u) {
+    try { var o = JSON.parse(S.store.getItem(sk) || 'null'); if (!o) return; delete o[u]; if (Object.keys(o).length) S.store.setItem(sk, JSON.stringify(o)); else S.store.removeItem(sk); } catch (e) { /* left as it was */ }
+  }
+  function offerFind() {
+    var list = [];
+    DEV.forEach(function (d) {
+      var L = d.L, key = L.key || d.u.split('|')[0], item = L.item || d.u.split('|').slice(1).join('|');
+      var it = findItem(key, item), S1 = LOCAL[uidOf(key, item)];
+      if (!it || it.applied || arr(it.answers).indexOf(L.answer) < 0) return;
+      if (S1 && S1.answer) { if (S1.answer === L.answer && (S1.value || '') === (L.value || '')) devRemove(d.sk, d.u); return; }
+      list.push({ sk: d.sk, u: d.u, key: key, item: item, L: L });
+    });
+    S.offer = { list: list, busy: false, saved: 0, why: '' };
+  }
+  function offerSave() {
+    var O = S.offer; if (O.busy || !O.list.length) return;
+    O.busy = true; O.why = ''; footDraw();
+    var left = [], saved = 0;
+    O.list.reduce(function (p, d) {
+      return p.then(function () {
+        return ansSave(d.key, d.item, d.L.answer, d.L.answer === 'edit' ? str(d.L.value) : '', str(d.L.note).slice(0, MAXL)).then(function (r) {
+          if (r.ok) { saved++; devRemove(d.sk, d.u); } else { left.push(d); O.why = r.why; }
+        });
+      });
+    }, Promise.resolve()).then(function () {
+      S.offer = { list: left, busy: false, saved: saved, why: left.length ? O.why : '' };
+      Object.keys(S.runs).forEach(function (k) { ingest(k, S.runs[k]); });
+      listKeep(function () { listDraw(); }); afterChange();
+      var f = $('foot').querySelector('[data-act="offer-save"]'); if (f) { try { f.focus({ preventScroll: true }); } catch (x) { f.focus(); } }
+    });
+  }
+  /* THE WAIT SENTENCE (pending.json, backend/CONTRACT.md): why a yes cannot show on the map yet, by its Approve */
+  var PENDING = null;
+  function loadPending() {
+    if (S.src !== 'static') return Promise.resolve();
+    return getJSON('./data/pending.json').then(function (a) {
+      var j = a.ok && a.j; PENDING = j && j.changes && typeof j.changes === 'object' && (!str(j.made) || !str(S.idx.made) || str(j.made) === str(S.idx.made)) ? j.changes : null;
+    }, function () { PENDING = null; });
+  }
+  function waitOf(key, item) {
+    if (!PENDING) return '';
+    var pk = printKey(key, item), c = PENDING[pk.key + '|' + pk.item] || PENDING[key + '|' + item];
+    return c && c.yes && typeof c.yes.wait === 'string' ? str(c.yes.wait) : '';
+  }
   function ingest(key, run) {
     arr(run.items).forEach(function (it) {
       note1(key, it);
@@ -401,7 +614,12 @@
     // the online copy: answers kept in this browser and sent as a message (never with a server, never without the flag)
     var was = S.local;
     S.local = PUBLIC && r.src === 'static' && r.d.answers_by_message === true && r.d.can_write !== true;
-    if (S.local && (!was || S.setKey !== STORE_P + (str(r.d.made) || (str(r.d.date) || '') + '/' + str(r.d.list && r.d.list.as_of)))) storeOpen(r.d);
+    S.svc = S.local && !!SVC;
+    if (S.local && (!was || S.setKey !== STORE_P + (str(r.d.made) || (str(r.d.date) || '') + '/' + str(r.d.list && r.d.list.as_of)))) {
+      storeOpen(r.d);
+      // with the service, what this browser kept is only offered (devCollect); the record is the service's
+      if (S.svc) { devCollect(); LOCAL = {}; }
+    }
   }
   /* the sets read at once: the review set, the newest run of each sweep, and if that one did not finish, the one
      before it too. With a review set, the daily candidates are read there (the same items), not again. */
@@ -426,11 +644,12 @@
     function add(key, e, it, g, pl, pj, prop) { var u = uidOf(key, it.item); if (seen[u]) return; seen[u] = true; out.push({ key: key, e: e, it: it, g: g, pl: pl, pj: pj, uid: u, prop: !!prop }); }
     if (cats()) {
       var rv = reviewEntry(), run = S.runs[rv.key];
-      var inTab = {}, C = catOf(kind);
+      var inTab = {}, inMore = {}, C = catOf(kind);
+      if (C && C.more) arr(C.more.groups).forEach(function (g) { inMore[g] = true; });
       if (C) arr(C.groups).concat(C.more ? arr(C.more.groups) : []).forEach(function (g) { inTab[g] = true; });
       run.items.forEach(function (raw) {
         if (!inTab[raw.group]) return;                                       // the split comes from "categories", matched by heading
-        var it = cur(rv.key, raw), pl = { category: kind, more: !!raw.more };
+        var it = cur(rv.key, raw), pl = { category: kind, more: !!inMore[raw.group] };
         add(rv.key, rv, it, groupFor(rv.key, it), pl, raw.item);
         arr(raw.proposals).forEach(function (p) { var lp = liveProp(p); add(p.key, entryOr(p.key), lp, groupFor(p.key, lp), pl, raw.item, true); });
       });
@@ -465,14 +684,14 @@
   /* THE ONE TOTAL (contract section 9): what waits for an approval, each thing once, by tab; the closed lines' ones are
      not in it. Worked out from the one record by the same rule as every other count, so it moves with each answer; at
      load it is the index's waiting_total and waiting_by (checked against the real data and the online export). */
-  function waitSplit() { return kindList().map(function (k) { return { k: k.k, w: k.in, n: waitingIn(k.k, false) }; }); }
+  function countedKinds() { return kindList().filter(function (k) { return !k.view; }); }   // the daily sweep shows the same cards again
+  function waitSplit() { return countedKinds().map(function (k) { return { k: k.k, w: k.in, n: waitingIn(k.k, false) }; }); }
   function oneTotal() { return cats() ? waitSplit().reduce(function (s, x) { return s + x.n; }, 0) : totalWaiting(); }
   /* THE ONE COUNT PANEL (the owner, 2026-12-22: "a cool way to present the number of waiting for my approval"): the big
      number is everything still waiting, and ONE bar in a part per tab, each sized by its share, with its own number and
      name; a part is a button that opens its tab. Each part fills with green as its answers are given. The parts always
      add up to the big number (the one rule; at load the index's waiting_total and waiting_by). Drawn once, then moved in
      place, so the fill slides and the big number counts down (a plain change under reduced motion). */
-  var PART = { site: ['On your site', 'Your site'], 'new': ['New', 'New'], daily: ['Daily sweep', 'Daily'] };
   function tabNums(k) {
     var d = 0, o = 0;
     tabItems(k).forEach(function (x) { if (x.pl.more) return; if (isOpen(x.e, x.it, x.g)) o++; else if (answered(x.it) && !x.it.applied && takes(x.e, x.it, x.g)) d++; });
@@ -482,33 +701,22 @@
   function totalDraw() {
     var el = $('count'), sr = $('total'); if (!el) return;
     if (!S.idx || S.state || !cats()) { el.hidden = true; if (sr) sr.hidden = true; return; }
-    var parts = kindList().map(function (k) { var n = tabNums(k.k), P = PART[k.k] || [k.short, k.short]; return { k: k.k, name: P[0], short: P[1], d: n.d, o: n.o }; });
-    var total = parts.reduce(function (s, p) { return s + p.o; }, 0), who = writable() ? 'your approval' : 'an approval';
-    var sig = parts.map(function (p) { return p.k; }).join(',');
-    if (el.getAttribute('data-sig') !== sig) {
-      el.setAttribute('data-sig', sig);
+    var d = 0, total = 0, who = writable() ? 'your approval' : 'an approval';
+    countedKinds().forEach(function (k) { var n = tabNums(k.k); d += n.d; total += n.o; });
+    var all = d + total;
+    if (!el.firstChild) {
       el.innerHTML = '<div class="cnt-n"><b class="cnt-b num" id="cnt-b" aria-hidden="true"></b><span class="cnt-l" id="cnt-l"></span></div>' +
-        '<div class="cnt-bar" role="group" aria-label="Open a tab">' + parts.map(function (p) {
-          return '<button type="button" class="cb" data-kind="' + esc(p.k) + '"><span class="cb-tr"><span class="cb-f"></span></span>' +
-            '<span class="cb-t"><b class="num"></b><span class="l">' + esc(p.name) + '</span><span class="s">' + esc(p.short) + '</span></span></button>';
-        }).join('') + '</div><div class="cnt-ann" id="cnt-ann" hidden></div>';
+        '<div class="cnt-bar"><span class="cb-tr"><span class="cb-f"></span></span></div>' +
+        '<div class="cnt-ft"><span class="cnt-d" id="cnt-d"></span><div class="cnt-ann" id="cnt-ann" hidden></div></div>';
     }
     annDraw();
-    parts.forEach(function (p) {
-      var b = el.querySelector('.cb[data-kind="' + cssq(p.k) + '"]'); if (!b) return;
-      var all = p.d + p.o;
-      b.style.flexGrow = String(Math.max(1, all));
-      b.setAttribute('aria-pressed', String(S.kind === p.k));
-      b.setAttribute('aria-label', p.name + ': ' + p.o + ' waiting' + (p.d ? ', ' + p.d + ' answered' : ''));
-      b.querySelector('.cb-f').style.width = (all ? Math.round(p.d / all * 1000) / 10 : 100) + '%';
-      b.querySelector('.cb-t b').textContent = p.o;
-      b.classList.toggle('is-0', !p.o);
-    });
+    el.querySelector('.cb-f').style.width = (all ? Math.round(d / all * 1000) / 10 : 100) + '%';
+    $('cnt-d').innerHTML = all ? T(d + ' of ' + all + ' answered') : '';
     $('cnt-l').textContent = total ? 'waiting for ' + who : 'Nothing is waiting for ' + who;
     countTo(total);
     el.classList.toggle('is-0', !total);
     el.hidden = false;
-    if (sr) { sr.hidden = false; sr.textContent = total + ' waiting for ' + who + ': ' + parts.map(function (p) { return p.o + ' ' + p.name.toLowerCase(); }).join(', ') + '.'; }
+    if (sr) { sr.hidden = false; sr.textContent = total + ' waiting for ' + who + ', ' + d + ' answered.'; }
   }
   /* the big number: counts to its new value in about a third of a second */
   function countTo(n) {
@@ -555,8 +763,8 @@
     loadIndex().then(function (r) {
       setIndex(r);
       S.cur = {}; firstKeys().forEach(function (k) { S.cur[k] = true; });
-      return Promise.all(Object.keys(S.cur).map(function (k) { return loadRun(k).catch(function (e) { S.runErr[k] = (e && e.why) || 'This set could not be read.'; }); }));
-    }).then(function () { carryOver(); build(''); }, function (e) { build('down', e && e.why); });
+      return Promise.all(Object.keys(S.cur).map(function (k) { return loadRun(k).catch(function (e) { S.runErr[k] = (e && e.why) || 'This set could not be read.'; }); }).concat([loadPending()]));
+    }).then(function () { if (S.svc) return svcOpen(); carryOver(); build(''); }, function (e) { build('down', e && e.why); });
   }
 
   function build(state, why) {
@@ -566,9 +774,10 @@
     var main = $('main');
     main.hidden = false;
     if (state === 'down' || !S.idx) { S.state = 'down'; downDraw(why); }
+    else if (state === 'gate') { S.state = 'gate'; kindsDraw(); gateDraw(); }
     else if (!S.idx.runs.length) { S.state = 'empty'; emptyDraw(); }
     else { S.state = ''; kindFix(); kindsDraw(); topDraw(); listDraw(); }
-    whoDraw(); totalDraw();
+    whoDraw(); totalDraw(); lockDraw();
     main.setAttribute('aria-busy', 'false');
     HTML.classList.remove('is-load');
     HTML.setAttribute('data-ready', '1');
@@ -581,7 +790,7 @@
   /* the tab asked for must be one the data lists; the list of tabs is kept for the next visit's first moment */
   function kindFix() {
     var L = kindList();
-    if (!L.some(function (k) { return k.k === S.kind; })) S.kind = L.some(function (k) { return k.k === 'new'; }) ? 'new' : L[0] ? L[0].k : 'new';
+    if (!L.some(function (k) { return k.k === S.kind; })) S.kind = L[0] ? L[0].k : 'wait';
     try { sessionStorage.setItem('vdm-approve-tabs', JSON.stringify(L.map(function (k) { return k.k; }))); } catch (e) { /* this visit only */ }
   }
   function bars() {
@@ -623,20 +832,22 @@
       // and with the same height as when drawn (no empty band and no jump on a phone)
       var pre = kindList();
       nav.hidden = false; $('hdr').classList.remove('no-kinds'); HTML.classList.remove('no-kinds');
-      $('kinds-in').style.setProperty('--nk', pre.length);
-      $('kinds-in').innerHTML = pre.map(function (k) { return '<button type="button" class="kb" data-kind="' + esc(k.k) + '" aria-pressed="' + (S.kind === k.k) + '" disabled><span class="kb-r"><span class="l">' + esc(k.label) + '</span><span class="s">' + esc(k.short) + '</span></span></button>'; }).join('');
+      $('kinds-in').style.setProperty('--nk', pre.length + 1);
+      $('kinds-in').innerHTML = pre.map(function (k) { return '<button type="button" class="kb" data-kind="' + esc(k.k) + '" aria-pressed="' + (S.kind === k.k) + '" disabled><span class="kb-r"><span class="l">' + esc(k.label) + '</span><span class="s">' + esc(k.short) + '</span></span></button>'; }).join('') + ctlHTML();
       hdrFit(); return;
     }
     nav.hidden = !on; $('hdr').classList.toggle('no-kinds', !on); HTML.classList.toggle('no-kinds', !on);
     if (!on) return;
     var L = kindList();
-    $('kinds-in').style.setProperty('--nk', L.length);
+    $('kinds-in').style.setProperty('--nk', L.length + 1);
     $('kinds-in').innerHTML = L.map(function (k) {
       // no number here (the owner, 2026-12-22): the numbers are in the one count panel under the header
       return '<button type="button" class="kb" data-kind="' + esc(k.k) + '" aria-pressed="' + (S.kind === k.k) + '"><span class="kb-r"><span class="l">' + esc(k.label) + '</span><span class="s">' + esc(k.short) + '</span></span></button>';
-    }).join('');
+    }).join('') + ctlHTML();
     hdrFit();
   }
+  function ctlHTML() { return '<button type="button" class="kb" data-controls><span class="kb-r"><span class="l">' + CONTROLS.label + '</span><span class="s">' + CONTROLS.short + '</span></span></button>'; }
+  function goControls() { if (LAYER) tell({ vdmApprove: 'controls' }); else location.href = '../site/?dev=1#controls'; }
   /* who is answering: one small switch, remembered for this visit only */
   function whoDraw() {
     var el = $('who'); if (!el) return;
@@ -670,12 +881,12 @@
       $('top-l').hidden = !str(C.about) && !str(C.line);
       return;
     }
-    var K = kindOf(S.kind) || KINDS[1], rev = S.kind === 'new' ? S.idx.runs.filter(function (e) { return e.sweep === 'review'; })[0] : null;
+    var K = kindOf(S.kind) || KINDS[1], rev = S.kind === 'wait' ? S.idx.runs.filter(function (e) { return e.sweep === 'review'; })[0] : null;
     var L = S.idx && S.idx.list;
     var eb = rev && rev.as_of ? 'As of ' + dmy(rev.as_of) : L && L.count ? 'Your list: ' + L.count + ' projects' + (L.as_of ? ', as of ' + dmy(L.as_of) : '') : 'Dev mode';
     $('top-e').innerHTML = T(eb); $('top-e').hidden = false;
     $('top-h').innerHTML = T(title || K.label);
-    var l = lead === undefined ? (rev && str(rev.line) ? str(rev.line) : S.kind === 'new' && !rev ? 'Projects the sweeps found that are not on the list. An answer here is your opinion and is kept; it does not put a project on the map.' : K.lead) : lead;
+    var l = lead === undefined ? (rev && str(rev.line) ? str(rev.line) : S.kind === 'wait' && !rev ? 'Projects the sweeps found that are not on the list. An answer here is your opinion and is kept; it does not put a project on the map.' : K.lead) : lead;
     $('top-l').innerHTML = T(l || ''); $('top-l').hidden = !l;
   }
 
@@ -686,19 +897,12 @@
     var k = S.kind, h = '';
     var cur = S.idx.runs.filter(function (e) { return S.cur[e.key]; });
     var mine = function (e) { var run = S.runs[e.key]; if (!run) return placeOf(e, '', null).category === k; return groupsOf(run).some(function (g) { return placeOf(e, g.group, null).category === k; }) || placeOf(e, '', null).category === k; };
-    if (k === 'site') {
-      var hasSet = S.idx.runs.some(isSiteSet);
-      if (!hasSet) h += '<p class="soon">' + ICON.info + '<span>' + T('The full list of your projects is being added here. For now this shows what waits on them.') + '</span></p>';
-      cur.filter(function (e) { return e.sweep !== 'review' && mine(e); }).forEach(function (e) { h += runHTML(e); });
-      cur.filter(function (e) { return e.sweep === 'review'; }).forEach(function (e) { var b = groupsHTML(e, S.runs[e.key], 'foot'); if (b) h += sectionHTML(e, b); });
-      var older = S.idx.runs.filter(function (e) { return !S.cur[e.key] && e.sweep === 'weekly'; });
-      if (older.length) h += olderBlock(older);
-    } else {
+    {
       cur.filter(function (e) { return mine(e); }).forEach(function (e) { h += runHTML(e); });
       var olderD = hasReview() ? [] : S.idx.runs.filter(function (e) { return !S.cur[e.key] && e.sweep === 'daily'; });
       if (olderD.length) h += olderBlock(olderD);
     }
-    if (!h || h.indexOf('class="soon"') === 0 && h.indexOf('<section') < 0) h += msgHTML('Nothing here yet', k === 'site' ? 'Nothing waits on your projects right now.' : 'Nothing new waits for your approval right now.', '', 'is-sm');
+    if (!h || h.indexOf('class="soon"') === 0 && h.indexOf('<section') < 0) h += msgHTML('Nothing here yet', 'Nothing waits for your approval right now.', '', 'is-sm');
     $('list').innerHTML = h;
     loadPics($('list')); clampCheck($('list'));
   }
@@ -715,21 +919,22 @@
     if (!C) return msgHTML('Nothing here yet', '', '', 'is-sm') + sweepsHTML();
     var G = {}; groupsOf(run).forEach(function (g) { G[g.group] = g; });
     var items = function (name) { return run.items.filter(function (it) { return it.group === name; }); };
-    h += arr(C.groups).map(function (name) { return groupHTML(rv, G[name] || { group: name, about: '', folded: false, read_only: false }, items(name)); }).join('');
+    var full = function (name) { return S.kind !== 'wait' || items(name).length; };   // no empty headings among the approvals
+    h += arr(C.groups).filter(full).map(function (name) { return groupHTML(rv, G[name] || { group: name, about: '', folded: false, read_only: false }, items(name)); }).join('');
     var M = C.more;
     if (M && arr(M.groups).length) {
       var fk = rv.key + '|more|' + S.kind, on = S.fold[fk] === false;
       h += '<details class="morex" data-fold="' + esc(fk) + '"' + (on ? ' open' : '') + '><summary>' + ICON.chev + '<span data-moreline="' + esc(S.kind) + '">' + moreLine(S.kind) + '</span></summary>' +
         '<div class="morex-in">' + (str(M.about) ? '<p class="gl">' + T(M.about) + '</p>' : '') +
-        (on ? arr(M.groups).map(function (name) { return groupHTML(rv, G[name] || { group: name, about: '', folded: false, read_only: false }, items(name)); }).join('') : '') + '</div></details>';
+        (on ? arr(M.groups).filter(full).map(function (name) { return groupHTML(rv, G[name] || { group: name, about: '', folded: false, read_only: false }, items(name)); }).join('') : '') + '</div></details>';
     }
     return sectionHTML(rv, h) + sweepsHTML();
   }
   /* the closed line's words: the data's count, and what is still open there by the page's one rule */
   function moreLine(kind) {
     var C = catOf(kind), M = C && C.more; if (!M) return '';
-    var n = +M.count || 0, w = waitingIn(kind, true);
-    return T((str(M.title) || 'More we looked at and are not recommending') + ': ' + n + (w && w !== n ? ', ' + w + ' ' + OPEN_W() : ''));
+    var rn = S.runs[reviewEntry().key], n = M.count !== undefined ? +M.count || 0 : rn.items.filter(function (it) { return M.groups.indexOf(it.group) >= 0; }).length, w = waitingIn(kind, true);
+    return T((str(M.title) || 'More we looked at and are not recommending') + ': ' + n + (kind !== 'wait' && w && w !== n ? ', ' + w + ' ' + OPEN_W() : ''));
   }
   /* the sweeps behind the two tabs: one quiet closed line at the foot, every run reachable, built only when opened */
   var ALL_GROUPS = false;
@@ -903,11 +1108,12 @@
   }
   function groupHTML(e, g, items) {
     items = items.map(function (it) { return cur(e.key, it); });
+    if (S.kind === 'wait' && e.sweep === 'review' && SHOWN_AS[g.group]) { var sa = SHOWN_AS[g.group]; g = Object.assign({}, g, { key: g.group, about: sa[1] }); g.show = sa[0]; }
     if (!g.project && !g.read_only && items.length && items.every(function (it) { return spentItem(e, it); })) return spentHTML(e, g, items);
     var fk = e.key + '|' + (g.project ? 'p|' : '') + g.group;
     var things = groupThings(e, g, items), gn = GW.push(things) - 1, gw = gwText(things);
     // the group's title and ONE short sentence (the owner, 2026-12-22); its count only where it is folded
-    var head = '<h3>' + T(g.group || 'Other') + '</h3>' + (g.folded ? '<span class="cnt">' + items.length + '</span>' : '') + '<span class="gw" data-gw="' + gn + '" hidden></span>';
+    var head = '<h3>' + T(g.show || g.group || 'Other') + '</h3>' + (g.folded ? '<span class="cnt">' + items.length + '</span>' : '') + '<span class="gw" data-gw="' + gn + '" hidden></span>';
     var line = g.about ? '<p class="gl">' + T(g.about) + '</p>' : '';
     // the undecided first, so the eye goes to what is left; the answered ones follow, smaller
     var order = items.filter(function (it) { return !answered(it); }).concat(items.filter(answered));
@@ -924,7 +1130,7 @@
 
   function spentHTML(e, g, items) {
     var fk = e.key + '|spent|' + g.group, on = S.fold[fk] === false;
-    var head = '<h3>' + T(g.group || 'Other') + '</h3><span class="cnt">0</span>';
+    var head = '<h3>' + T(g.show || g.group || 'Other') + '</h3><span class="cnt">0</span>';
     return '<section class="grp"><div class="gh">' + head + '</div>' + (g.about ? '<p class="gl">' + T(g.about) + '</p>' : '') + '<p class="none">Nothing here right now.</p>' +
       '<details class="spent" data-fold="' + esc(fk) + '"' + (on ? ' open' : '') + '><summary>' + ICON.chev + '<span>' + T('The ' + plural(items.length, 'project') + ' that were here: nothing on ' + (items.length === 1 ? 'it' : 'them') + ' takes an answer now') + '</span></summary>' +
       (on ? '<div class="cards">' + items.map(function (it) { return itemHTML(e, it, g); }).join('') + '</div>' : '') + '</details></section>';
@@ -970,7 +1176,7 @@
     }
     var h = ['<header class="it-h">' + head + '</header>'];
     var ours = str(it.ours), prop = str(it.proposed), R = readings(it), dd = diff(ours, prop);
-    var now = '<div class="cmp-b"><p class="lbl">Now on your site</p>' + (ours ? '<p>' + (prop ? dd[0] : T(ours)) + '</p>' : '<p class="is-empty">Nothing yet</p>') + '</div>';
+    var now = '<div class="cmp-b"><p class="lbl">On the map now</p>' + (ours ? '<p>' + (prop ? dd[0] : T(ours)) + '</p>' : '<p class="is-empty">Nothing yet</p>') + '</div>';
     if (prop) h.push('<div class="cmp"><div class="cmp-g">' + now + '<div class="cmp-a">' + ICON.arrow + '</div><div class="cmp-b is-new"><p class="lbl">Proposed</p><p>' + dd[1] + '</p></div></div></div>');
     else h.push('<div class="cmp"><div class="cmp-g">' + now + '<div class="cmp-a">' + ICON.arrow + '</div><div class="cmp-b is-read"><p class="lbl">' + (R.length > 1 ? 'What the two readings say' : 'What the reading says') + '</p>' +
       (R.length ? R.map(function (r) { return '<p>' + T(r) + '</p>'; }).join('') : '<p class="is-empty">' + T(factText(it, /^proposed/i) || 'No single value') + '</p>') + '</div></div></div>');
@@ -1229,6 +1435,8 @@
       if (ed && !needVal) h.push('<p class="need">' + ICON.info + '<span>' + T('Approve takes the value you type above.') + '</span></p>');
       if (ed) h.push('<button type="button" class="btn ok ans-b" data-act="edit-save"' + (!busy && ed.v.trim() && can ? '' : ' disabled') + '>' + (busy === 'edit' ? 'Saving...' : 'Approve') + '</button>');
       else if (hasYes) h.push('<button type="button" class="btn ok ans-b" data-act="answer" data-a="yes"' + (can && !busy ? '' : ' disabled') + '>' + (busy === 'yes' ? 'Saving...' : 'Approve') + '</button>');
+      var wt = hasYes ? waitOf(e.key, it.item) : '';
+      if (wt) h.push('<p class="wait-y">' + T(wt) + '</p>');
       var dy = hasYes ? answerText(it, 'yes').does : hasEd ? answerText(it, 'edit').does : '';
       if (dy && (hasYes || hasEd)) h.push('<p class="does-y">' + T(dy) + '</p>');
       if (!hasYes && !hasEd && hasNo) h.push('<button type="button" class="btn ans-b" data-act="answer" data-a="no"' + (can && !busy ? '' : ' disabled') + '>' + T(busy === 'no' ? 'Saving...' : answerText(it, 'no').label) + '</button>');
@@ -1245,7 +1453,7 @@
       if (dn && dn.does) h.push('<p class="does-q"><b>' + T(dn.label) + ':</b> ' + T(dn.does) + '</p>');
       if (onYesHere(e, it, nest)) h.push('<p class="onyes">' + T(it.on_yes) + '</p>');
     }
-    if (S.err[uid]) h.push('<p class="err" role="alert"><b>Not saved</b>' + T(S.err[uid]) + '</p>');
+    if (S.err[uid]) h.push(S.svc && S.fail[uid] ? '<p class="err" role="alert"><b>Not saved. Try again.</b>' + T(S.err[uid]) + '</p>' : '<p class="err" role="alert"><b>Not saved</b>' + T(S.err[uid]) + '</p>');
     return h.join('');
   }
   /* the answer as it reads once given: "Approved", "Approved with your value", "You said no" (with the data's words) */
@@ -1253,19 +1461,19 @@
     var a = d.answer;
     if (a === 'yes') return '<p class="dec-a">' + ICON.done + '<span>Approved</span></p>';
     if (a === 'edit') return '<p class="dec-a">' + ICON.done + '<span>' + T('Approved with your value') + '</span></p>' + (d.value ? '<p class="dec-v">' + T('\u201c' + d.value + '\u201d') + '</p>' : '');
-    if (a === 'no') { var l = answerText(it, 'no').label; return '<p class="dec-a">' + ICON.x + '<span>' + T('You said no') + '</span></p>' + (l && !/^no$/i.test(l) ? '<p class="dec-v is-q">' + T(l) + '</p>' : ''); }
+    if (a === 'no') { var l = answerText(it, 'no').label; return '<p class="dec-a">' + ICON.x + '<span>' + T(S.svc ? 'Declined' : 'You said no') + '</span></p>' + (l && !/^no$/i.test(l) ? '<p class="dec-v is-q">' + T(l) + '</p>' : ''); }
     return '<p class="dec-a"><span>' + T(answerText(it, a).label) + '</span></p>';
   }
   function decShort(it, d) {
     var a = d.answer;
-    return a === 'yes' ? 'Approved' : a === 'edit' ? 'Approved with your value' + (d.value ? ': \u201c' + d.value + '\u201d' : '') : a === 'no' ? 'You said no' : answerText(it, a).label;
+    return a === 'yes' ? 'Approved' : a === 'edit' ? 'Approved with your value' + (d.value ? ': \u201c' + d.value + '\u201d' : '') : a === 'no' ? (S.svc ? 'Declined' : 'You said no') : answerText(it, a).label;
   }
-  /* who and when: on the online copy "Answered on this device" and the time, never a person */
+  /* who and when: on the online copy "Answered" (with the service "Saved") and the time, never a person */
   function byLine(d) {
-    if (S.local || PUBLIC) return d.local ? 'Answered' + (d.when ? ', ' + when(d.when) : '') : 'Answered before this copy was made' + (d.when ? ', ' + when(d.when) : '');
+    if (S.local || PUBLIC) return d.local ? (S.svc ? 'Saved' : 'Answered') + (d.when ? ', ' + when(d.when) : '') : 'Answered before this copy was made' + (d.when ? ', ' + when(d.when) : '');
     return cap([d.by ? 'answered by ' + (WHO[d.by] || d.by) : '', d.when ? when(d.when) : ''].filter(Boolean).join(', ')) || 'Answer recorded';
   }
-  /* on the online copy only an answer given on this device can be taken back there */
+  /* on the online copy only an answer given in this browser (or saved on the service) can be taken back there */
   function undoable(d) { return !S.local || !!d.local; }
   /* why a line takes no plain yes, in a few words */
   function needWhy(it, g) {
@@ -1290,7 +1498,8 @@
     if (n && n.open) {
       var hint = str(it.note_hint);
       return '<div class="fld"><label for="' + id + '-nt">' + (want ? 'Your reason' : 'A note, sent with your answer') + '</label><textarea id="' + id + '-nt" class="is-note" data-in="note" maxlength="500" rows="2"' +
-        (hint ? ' placeholder="' + esc(cap(hint)) + '"' : '') + (busy || can === false ? ' disabled' : '') + '>' + esc(n.v) + '</textarea></div>';
+        (hint ? ' placeholder="' + esc(cap(hint)) + '"' : '') + (busy || can === false ? ' disabled' : '') + '>' + esc(n.v) + '</textarea>' +
+        '<p class="fld-max" role="status"' + (n.v.length >= MAXL ? '' : ' hidden') + '>' + T('A note holds 500 letters at most.') + '</p></div>';
     }
     return '<button type="button" class="lk" data-act="note"' + (busy || (!inEdit && can === false) ? ' disabled' : '') + '>Add a note</button>';
   }
@@ -1356,17 +1565,32 @@
     else if (value.length > MAXL) why = 'The value is too long: ' + MAXL + ' letters at most, and it has ' + value.length + '.';
     else if (note.length > MAXL) why = 'The note is too long: ' + MAXL + ' letters at most, and it has ' + note.length + '.';
     if (why) { S.err[uid] = why; cardDraw(uid, from, '[data-act="edit-save"], [data-act="answer"]'); return; }
+    if (S.busy[uid]) return;
     delete S.err[uid];
-    if (answer) {
-      var pk = printKey(key, item), d = new Date(), pad = function (x) { return (x < 10 ? '0' : '') + x; };
-      LOCAL[uid] = { answer: answer, value: value, note: note, when: d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()),
-        key: pk.key, item: pk.item, title: str(it.title), field: str(it.field), label: str((it.answer_labels || {})[answer]) || answerText(it, answer).label };
-    } else delete LOCAL[uid];
-    storeSave();
-    LIVE[uid] = { decision: LOCAL[uid] ? localDec(LOCAL[uid]) : { answer: '', value: '', note: '', by: '', when: '' }, applied: false };
-    delete S.edit[uid]; delete S.note[uid];
-    cardDraw(uid, from, answer ? '[data-act="undo"], [data-act="expand"]' : '[data-act="answer"], [data-act="edit-save"]');
-    afterChange();
+    // with the service: "Saving..." on the button until the service has said ok; never an answer shown before that
+    if (S.svc) { S.busy[uid] = answer || 'undo'; from = cardDraw(uid, from) || from; footDraw(); }
+    var done = function (r) {
+      delete S.busy[uid];
+      if (r.ok) {
+        delete S.fail[uid];
+        LIVE[uid] = { decision: LOCAL[uid] && LOCAL[uid].answer ? localDec(LOCAL[uid]) : { answer: '', value: '', note: '', by: '', when: '' }, applied: false };
+        delete S.edit[uid]; delete S.note[uid];
+      } else {
+        // not saved: the card goes back as it was, the typed value and the note stay, and it says so
+        S.err[uid] = r.why || SVC_DOWN; S.fail[uid] = { key: key, item: item, answer: answer, value: value };
+      }
+      cardDraw(uid, from, r.ok ? (answer ? '[data-act="undo"], [data-act="expand"]' : '[data-act="answer"], [data-act="edit-save"]') : '[data-act="edit-save"], [data-act="answer"], [data-act="undo"]');
+      afterChange();
+    };
+    if (!S.svc) done(ansKeep(key, item, answer, value, note));   // this browser: at once, as before
+    else (answer ? ansSave(key, item, answer, value, note) : ansUndo(key, item)).then(done);
+  }
+  /* every answer that did not save, sent again (the foot's Try again) */
+  function retryFailed() {
+    Object.keys(S.fail).forEach(function (uid) {
+      var f = S.fail[uid], card = document.querySelector('.it[data-uid="' + cssq(uid) + '"]');
+      decideHere(f.key, f.item, f.answer, f.value, card);
+    });
   }
   /* the key and id to send back for one stored decision, exactly as in the data: a daily find as the review set holds
      it ("review" and "2026-12-21/daily/NEW-6") when that set holds it, a proposal with its own key and item */
@@ -1461,7 +1685,7 @@
       count[w]++;
     });
     var np = Object.keys(pj).length, hasProps = list.some(function (x) { return x.prop; });
-    var last = { w: OPEN_W() + (S.kind === 'site' && hasProps && und && np > 1 ? ', in ' + np + ' projects' : ''), n: und };
+    var last = { w: OPEN_W() + (S.kind === 'wait' && hasProps && und && np > 1 ? ', in ' + np + ' projects' : ''), n: und };
     var done = words.reduce(function (n, w) { return n + count[w]; }, 0), all = done + und;
     var prog = writable() && all ? [{ w: 'of ' + all + ' answered', n: done }] : [];
     return prog.concat(words.map(function (w) { return { w: w, n: count[w] }; })).concat([last]);
@@ -1471,7 +1695,7 @@
   function pageNums() {
     var done = 0, open = 0;
     if (!cats()) return { done: 0, open: totalWaiting() };
-    kindList().forEach(function (k) {
+    countedKinds().forEach(function (k) {
       tabItems(k.k).forEach(function (x) { if (x.pl.more) return; if (isOpen(x.e, x.it, x.g)) open++; else if (answered(x.it) && !x.it.applied && takes(x.e, x.it, x.g)) done++; });
     });
     return { done: done, open: open };
@@ -1512,21 +1736,23 @@
     // Preview or Apply. The weekly run's own head, under "The sweeps behind this", offers its Preview on either tab.
     // Only the older layout without tabs from the data (the bridge) still speaks about the run in view.
     var runInView = e && e.sweep !== 'review' && !cats();
-    if (S.local) a = sendFoot();
+    if (S.svc) a = svcFoot();
+    else if (S.local) a = sendFoot();
     else if (!S.canWrite) a = '<p class="ft-l">' + T(LINE_READONLY) + '</p>';
-    else if (cats()) { if (S.kind === 'site') a = pvActs(openWeekly()[0], 'foot'); }
+    else if (cats()) { if (S.kind === 'wait') a = pvActs(openWeekly()[0], 'foot'); }
     else if (runInView) {
       var nm = sweepName(e) + ', ' + dm(e.date);
       if (isFailed(e)) a = '<p class="ft-l">' + T(nm + ': it did not finish, so there is nothing to decide.') + '</p>';
       else if (e.sweep === 'daily') a = '<p class="ft-l">' + T(nm + ': an answer here records your opinion. It adds nothing to your list.') + '</p>';
       else if (e.applied) a = '<p class="ft-l">' + T(nm + ': its approved changes were applied' + (e.applied_when ? ' ' + when(e.applied_when) : '') + '.') + '</p>';
-      else if (S.kind === 'site') a = pvActs(e, 'foot');
+      else if (S.kind === 'wait') a = pvActs(e, 'foot');
     }
     // ONE NUMBER (the owner, 2026-12-22): the foot speaks about the whole page, "1 of 171 answered"
     // THE FOOT (the owner, 2026-12-22): only what can be done; no tally (the numbers are in the count panel)
     if (!S.local) a = S.canWrite ? a : '';
     if (!a) { foot.hidden = true; HTML.style.setProperty('--foot', '0px'); totalDraw(); return; }
     foot.innerHTML = '<div class="ft-a">' + a + '</div>';
+    foot.classList.toggle('is-slim', S.svc);
     foot.hidden = false;
     HTML.style.setProperty('--foot', foot.offsetHeight + 'px');
     totalDraw();                                       // the top line and the foot always say the same number
@@ -1539,6 +1765,21 @@
     var n = Object.keys(LOCAL).length;
     return '<p class="ft-l">' + T(n ? plural(n, 'answer') + ' not sent yet' : 'Nothing answered yet') + '</p>' +
       '<button type="button" class="btn ok" data-act="send">Send my answers</button>';
+  }
+  /* with the service the foot shows only what needs doing now: answers that did not save, and the offer of the
+     earlier ones kept in this browser; nothing else (no foot at all when there is nothing to do) */
+  function svcFoot() {
+    var a = '', nf = Object.keys(S.fail).filter(function (u) { return !S.busy[u]; }).length, busy = Object.keys(S.fail).some(function (u) { return S.busy[u]; });
+    if (nf || busy) a += '<p class="ft-l is-err">' + T(busy && !nf ? 'Saving again...' : plural(nf, 'answer') + ' not saved.') + '</p>' +
+      '<button type="button" class="btn sm" data-act="retry-failed"' + (busy ? ' disabled' : '') + '>Try again</button>';
+    var O = S.offer, n = O.list.length;
+    if (n || O.busy) {
+      var l = O.busy ? 'Saving your earlier answers...' : O.why ? (O.saved ? plural(O.saved, 'answer') + ' saved. ' : '') + plural(n, 'answer') + ' not saved: ' + O.why
+        : plural(n, 'answer') + ' you gave earlier ' + (n === 1 ? 'is' : 'are') + ' not saved yet.';
+      a += '<p class="ft-l' + (O.why ? ' is-err' : '') + '">' + T(l) + '</p>' +
+        '<button type="button" class="btn ok sm" data-act="offer-save"' + (O.busy ? ' disabled' : '') + '>' + (O.busy ? 'Saving...' : O.why ? 'Try again' : n === 1 ? 'Save your earlier answer' : 'Save your ' + n + ' earlier answers') + '</button>';
+    }
+    return a;
   }
   /* every stored answer in the page's order: the tabs as the data lists them, the review set's order inside (a project's
      proposals after it), then the sweeps' own runs, then anything stored that this set no longer shows */
@@ -1616,7 +1857,7 @@
     var sc = $('sheet-in').scrollTop; sendDraw(); $('sheet-in').scrollTop = sc;
     var f = focusSel && $('sheet-in').querySelector(focusSel); if (f) { try { f.focus({ preventScroll: true }); } catch (x) { f.focus(); } }
   }
-  /* every answer on this device cleared: every card and count drawn again */
+  /* every answer kept in this browser cleared: every card and count drawn again */
   function clearAll() {
     LOCAL = {}; storeSave(); S.clearAsk = false;
     Object.keys(S.runs).forEach(function (k) { ingest(k, S.runs[k]); });
@@ -1741,11 +1982,14 @@
   }
   var refreshing = false;
   function refresh() {
-    if (!S.built || refreshing) return;
+    if (!S.built || refreshing || S.state === 'gate') return;
     if (!S.idx || S.state === 'down') { S.built = false; start(); return; }
-    var sig = JSON.stringify([S.idx, S.runs]);
+    var sig = JSON.stringify([S.idx, S.runs, S.svc ? LOCAL : 0]), locked = false;
     refreshing = true;
     quietIndex().then(function () {
+      // with the service: the answers again, so what the other person answered shows (newest wins)
+      return S.svc && S.code ? ansLoad().then(function (r) { if (!r.ok && r.status === 401) locked = true; }) : null;
+    }).then(function () {
       var keys = firstKeys(), want = {};
       keys.forEach(function (k) { want[k] = true; });
       Object.keys(S.open).forEach(function (k) { if (entry(k)) want[k] = true; });
@@ -1753,7 +1997,8 @@
       return Promise.all(Object.keys(want).map(function (k) { return loadRun(k).catch(function () { /* keep */ }); }));
     }).then(function () {
       refreshing = false;
-      if (JSON.stringify([S.idx, S.runs]) === sig) { postCount(); return; }
+      if (locked) { lock(); return; }
+      if (JSON.stringify([S.idx, S.runs, S.svc ? LOCAL : 0]) === sig) { postCount(); return; }
       var a = document.activeElement;
       if (a && a.tagName === 'TEXTAREA') { kindsDraw(); footDraw(); postCount(); return; }   // never pull a field from under his thumb
       bars();
@@ -1768,7 +2013,8 @@
   document.addEventListener('click', function (ev) {
     var wb = ev.target.closest('#who [data-by]');
     if (wb) { setBy(wb.getAttribute('data-by')); return; }
-    var kb = ev.target.closest('.kb[data-kind], .cb[data-kind]');
+    if (ev.target.closest('.kb[data-controls]')) { goControls(); return; }
+    var kb = ev.target.closest('.kb[data-kind]');
     if (kb) { setKind(kb.getAttribute('data-kind')); return; }
     var b = ev.target.closest('[data-act]'); if (!b || b.disabled) return;
     var act = b.getAttribute('data-act'), card = b.closest('.it'), key = card ? card.getAttribute('data-key') : b.getAttribute('data-key'), item = card ? card.getAttribute('data-item') : '';
@@ -1802,7 +2048,11 @@
       case 'preview': preview(key); break;
       case 'apply': apply(); break;
       case 'sheet-close': sheetClose(); break;
-      case 'send': if (S.local) sheetOpen('send'); break;
+      case 'send': if (S.local && !S.svc) sheetOpen('send'); break;
+      case 'lock': if (S.svc) lock(); break;
+      case 'gate-again': if (S.svc) { S.gate = { msg: '', busy: true, down: false }; gateDraw(false); svcOpen(); } break;
+      case 'retry-failed': if (S.svc) retryFailed(); break;
+      case 'offer-save': if (S.svc) offerSave(); break;
       case 'share': sendShare(); break;
       case 'copy': sendCopy(); break;
       case 'news': goNews(b.getAttribute('data-group')); break;
@@ -1817,6 +2067,11 @@
       case 'retry': S.built = false; $('main').hidden = true; start(); break;
     }
   });
+  document.addEventListener('submit', function (ev) {
+    var f = ev.target; if (!f || f.id !== 'gate-f') return;
+    ev.preventDefault();
+    var c = f.querySelector('#gate-c'); gateTry(c ? c.value : '');
+  });
   document.addEventListener('input', function (ev) {
     var t = ev.target, card = t.closest && t.closest('.it'); if (!card) return;
     var w = t.getAttribute('data-in'), uid = card.getAttribute('data-uid');
@@ -1830,7 +2085,11 @@
       });
     } else if (w === 'note' && S.note[uid]) {
       S.note[uid].v = t.value;
-      twins.forEach(function (c) { var ta = c.querySelector('textarea[data-in="note"]'); if (ta) ta.value = t.value; });
+      // the note stops at 500 letters (the textarea's maxlength) and says so, in every copy of the line
+      [card].concat(twins).forEach(function (c) {
+        var ta = c.querySelector('textarea[data-in="note"]'); if (ta && ta !== t) ta.value = t.value;
+        var mx = c.querySelector('.fld-max'); if (mx) mx.hidden = t.value.length < MAXL;
+      });
     }
   });
   document.addEventListener('toggle', function (ev) {
@@ -1901,7 +2160,7 @@
 
   /* -------------------------------------------------------------- the layer over the map */
   function tell(msg) { if (!LAYER) return; try { window.parent.postMessage(msg, location.origin); } catch (e) { /* the map page is gone */ } }
-  function postCount() { if (S.idx) tell({ vdmApprove: 'count', waiting: oneTotal() }); }
+  function postCount() { if (S.idx && S.state !== 'gate') tell({ vdmApprove: 'count', waiting: oneTotal() }); }
   document.addEventListener('click', function (ev) {
     if (!LAYER || ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
     var a = ev.target.closest('a[data-back]'); if (!a) return;
