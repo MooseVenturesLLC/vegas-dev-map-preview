@@ -311,7 +311,7 @@
       function rect(el, pad) { if (!el) return; var r = el.getBoundingClientRect(); if (r.width > 0 && r.height > 0) out.push([r.left - pad, r.top - pad, r.right + pad, r.bottom + pad]); }
       if (root && getComputedStyle(root).visibility !== 'hidden' && root.style.display !== 'none') {
         rect(root.querySelector('.sc-panel'), 8);   /* site controls */
-        rect(root.querySelector('.vdm-side'), 8); rect(root.querySelector('.vdm-ctrl'), 8); rect(root.querySelector('.vdm-mbrand'), 8);
+        rect(root.querySelector('.vdm-side'), 8); rect(root.querySelector('.vdm-ctrl'), 8); rect(root.querySelector('.vdm-north.is-on'), 8); rect(root.querySelector('.vdm-mbrand'), 8);
         var key = root.querySelector('.vdm-key'); if (key) rect(key, 6);
         var card = root.querySelector('.vdm-card.is-on'); if (card) rect(card, 4);
         var pick = root.querySelector('.vdm-pick:not([hidden])'); if (pick) { rect(pick, 8); pickNow = true; }   // the chooser of a pile of dots, while it is open

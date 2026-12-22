@@ -55,7 +55,7 @@
 
   var S = {
     ctx: null, data: null, list: [], byId: {}, sel: null, hover: null, hoverSrc: null, active: null,
-    open: {}, show: 'both' /* the status switch: construction, planned or both */, stOpen: {}, q: '', sheet: 'peek', listSheet: 'peek', totalOff: false, anchors: {},
+    open: {}, show: 'both' /* the status switch: construction, planned or both */, stOpen: {}, q: '', sheet: 'peek', listSheet: 'peek', anchors: {},
     camReady: false, frameN: 0, marks: {}, clusters: [], obst: [], obstN: -1, cr: null, built: false, listScroll: 0, ver: 0
   };
   ORDER.forEach(function (c) { S.stOpen[c] = { planned: true, construction: true }; });
@@ -107,7 +107,7 @@
   function inShow(p) { return S.show === 'both' || p.status === S.show; }
 
   /* ---------- the DOM ---------- */
-  var root, box, side, listV, detailV, catsEl, qIn, qX, totalEl, marksEl, card, needle, grip, pickEl, keyEl;
+  var root, box, side, listV, detailV, catsEl, qIn, qX, totalEl, marksEl, card, needle, northEl, grip, pickEl, keyEl;
   function build() {
     root = document.createElement('div'); root.id = 'vdm-ui';
     var jumpBtns = function (cls, skipHome) { return JUMPS.filter(function (j) { return !(skipHome && j.id === 'home'); }).map(function (j) { return '<button type="button" class="' + cls + '" data-jump="' + j.id + '">' + esc(j.label) + '</button>'; }).join(''); };
@@ -119,7 +119,7 @@
           '<section class="vdm-total" aria-label="Total project costs">' +
             '<span class="vdm-total-v"></span><span class="vdm-total-l">In Project Costs in the Development Pipeline</span>' +
             '<span class="vdm-total-n">Note: Not all projects have disclosed costs</span>' +
-            '<button type="button" class="vdm-total-x" aria-label="Dismiss total">' + ic('x') + '</button></section>' +
+            '<button type="button" class="vdm-total-x" aria-expanded="true" aria-label="Make the total smaller">' + ic('down') + '</button></section>' +
           '<div class="vdm-search" role="search">' + ic('search') + '<label class="vdm-sr" for="vdm-q">Search projects</label>' +
             '<input id="vdm-q" type="search" placeholder="Search projects..." autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search">' +
             '<button type="button" class="vdm-search-x" aria-label="Clear project search" hidden>' + ic('x') + '</button></div>' +
@@ -138,8 +138,11 @@
       '<div class="vdm-ctrl"><div class="vdm-zoom">' +
         '<button type="button" class="vdm-zb" data-zoom="1" aria-label="Zoom in">' + ic('plus') + '</button>' +
         '<button type="button" class="vdm-zb" data-zoom="-1" aria-label="Zoom out">' + ic('minus') + '</button>' +
-        '<button type="button" class="vdm-zb is-compass" data-north aria-label="Point north"><svg class="vdm-needle" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 16 12H8z" fill="#fff"/><path d="M12 20.5 8 12h8z" fill="rgba(255,255,255,.38)"/></svg></button>' +
-      '</div><nav class="vdm-jumps" aria-label="Places">' + jumpBtns('vdm-jb') + '</nav></div>' +
+      '</div>' +
+      /* the compass: its own round spot beside the zoom buttons, there only while the map is turned (owner, 2026-12-22) */
+      '<div class="vdm-north"><button type="button" class="vdm-nb" data-north aria-label="Turn the map back to north"><svg class="vdm-needle" viewBox="0 0 40 40" aria-hidden="true"><text x="20" y="12.5" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">N</text><path d="M20 14.5 24.5 24h-9z" fill="#f0574f"/><path d="M20 34 15.5 24h9z" fill="rgba(255,255,255,.6)"/></svg></button>' +
+        '<span class="vdm-ntip" aria-hidden="true">Turn the map back to north</span></div>' +
+      '<nav class="vdm-jumps" aria-label="Places">' + jumpBtns('vdm-jb') + '</nav></div>' +
       '<div class="vdm-mbrand"><img src="' + ASSETS + 'appliedAnalysis-logo.png" alt="Applied Analysis" width="83" height="26"><span>Southern Nevada<br>Community Developments</span></div>' +
       (PLAIN ? '<div class="vdm-pick" role="dialog" hidden></div>' : '') +
       (DOTS === 'key' ? '<div class="vdm-key" role="note" aria-label="What the marks on the map mean">' +
@@ -149,7 +152,7 @@
     document.body.appendChild(root);
     box = $('.vdm-sheetbox', root); side = $('.vdm-side', root); listV = $('.vdm-list', root); detailV = $('.vdm-detail', root); catsEl = $('.vdm-cats', root);
     qIn = $('#vdm-q', root); qX = $('.vdm-search-x', root); totalEl = $('.vdm-total', root); marksEl = $('.vdm-marks', root);
-    card = $('.vdm-card', root); needle = $('.vdm-needle', root); grip = $('.vdm-grip', root);
+    card = $('.vdm-card', root); needle = $('.vdm-needle', root); northEl = $('.vdm-north', root); grip = $('.vdm-grip', root);
     pickEl = $('.vdm-pick', root); keyEl = $('.vdm-key', root);
     wire();
   }
@@ -384,6 +387,29 @@
     var z = phone() ? 15.7 : 16.1; S.flyAt = { at: at, zoom: z };
     move({ center: at, zoom: z, pitch: 60, bearing: close ? m.getBearing() : PROJECT_BEARING, padding: padding(true) });
   }
+  /* the + and - buttons and the compass hold one spot still on the screen: the open project where it stands, else the
+     middle of the part of the map nothing covers. (They used the middle of the whole window, part of it behind the menu:
+     an open project slid away at each press; partner's note 6.) */
+  function heldSpot(m) {
+    var W = innerWidth, H = innerHeight, P = padding(!!S.sel), q, at;
+    if (S.sel) { at = placeOf(S.sel); q = m.project(at); if (q.x > P.left && q.x < W - P.right && q.y > 0 && q.y < H - P.bottom) return { at: at, x: q.x, y: q.y }; }
+    q = { x: (W + P.left - P.right) / 2, y: (H + P.top - P.bottom) / 2 }; at = m.unproject([q.x, q.y]);
+    return at ? { at: at, x: q.x, y: q.y } : null;
+  }
+  function easeHeld(m, o, h) {
+    var W = innerWidth, H = innerHeight;
+    if (h) { o.center = h.at; o.padding = { left: Math.max(0, 2 * h.x - W), right: Math.max(0, W - 2 * h.x), top: Math.max(0, 2 * h.y - H), bottom: Math.max(0, H - 2 * h.y) }; }
+    m.easeTo(o);
+  }
+  function toNorth(m) { S.zoomTo = null; easeHeld(m, { bearing: 0, duration: SHOT ? 0 : 400 }, heldSpot(m)); }
+  /* one press is one whole zoom step, and quick presses add up: each counts from where the last one was going, not from
+     where the map happened to be on its way there */
+  function zoomStep(m, by) {
+    var now = performance.now(), t = S.zoomTo, on = t && now - t.when < 400 && m.isMoving();
+    var from = on ? t.z : m.getZoom(), h = on ? t.held : heldSpot(m), z = Math.max(m.getMinZoom(), Math.min(m.getMaxZoom(), from + by));
+    S.zoomTo = { z: z, held: h, when: now };
+    easeHeld(m, { zoom: z, duration: SHOT ? 0 : 300 }, h);
+  }
   /* a project opened before its model is built (from a ?sel= link, or the first click far away) is aimed at the place the
      list gives; the model then reports where it really stands (setAnchor), which can be tens of metres away on a large
      site. The camera follows to that place, so a project sits in the same spot however it was opened. Not when the
@@ -550,7 +576,8 @@
       if (t.classList.contains('vdm-item')) { if (e.detail > 0 && catSettling()) return; return select(t.dataset.id); }
       if (t.dataset.show) { var inList = catsEl.contains(t); setShow(t.dataset.show); if (inList) qIn.focus(); return; }
       if (t.dataset.jump) return jump(t.dataset.jump);
-      if (t.classList.contains('vdm-total-x')) { S.totalOff = true; totalEl.hidden = true; edgeSoon(); if (phone()) setSheet(S.sheet); return; }
+      /* the total shrinks to one line and opens again; it can never be closed for good (partner's note 7) */
+      if (t.classList.contains('vdm-total-x')) { var mn = totalEl.classList.toggle('is-min'); t.setAttribute('aria-expanded', String(!mn)); t.setAttribute('aria-label', mn ? 'Show the whole total' : 'Make the total smaller'); edgeSoon(); if (phone()) setSheet(S.sheet); return; }
       if (t.classList.contains('vdm-search-x')) { setQuery(''); qIn.focus(); return; }
       if (t.hasAttribute('data-close')) return select(null);
       if (t.dataset.go) return select(t.dataset.go);
@@ -577,8 +604,8 @@
     });
     $('.vdm-ctrl', root).addEventListener('click', function (e) {
       var t = e.target.closest('button'); if (!t || !S.ctx) return; var m = S.ctx.map;
-      if (t.dataset.zoom) m.easeTo({ zoom: m.getZoom() + (+t.dataset.zoom), duration: SHOT ? 0 : 250 });
-      else if (t.hasAttribute('data-north')) m.easeTo({ bearing: 0, duration: SHOT ? 0 : 400 });
+      if (t.dataset.zoom) zoomStep(m, +t.dataset.zoom);
+      else if (t.hasAttribute('data-north')) toNorth(m);
       else if (t.dataset.jump) jump(t.dataset.jump);
     });
     marksEl.addEventListener('pointerover', function (e) { var m = e.target.closest('.vdm-m'); if (m && e.pointerType !== 'touch') { if (PLAIN) hoverPile(m, e); else setHover(m.dataset.id, 'map'); } });
@@ -1057,7 +1084,7 @@
   var V4 = null, VP = null;
   function obstacles() {
     var o = [], add = function (el) { if (!el) return; var r = el.getBoundingClientRect(); if (r.width && r.height) o.push({ x0: r.left - 6, y0: r.top - 6, x1: r.right + 6, y1: r.bottom + 6 }); };
-    add(side); add($('.sc-panel', root)) /* site controls */; add($('.vdm-zoom', root)); if (!phone()) add($('.vdm-jumps', root)); else add($('.vdm-mbrand', root));
+    add(side); add($('.sc-panel', root)) /* site controls */; add($('.vdm-zoom', root)); if (S.turned) add(northEl); if (!phone()) add($('.vdm-jumps', root)); else add($('.vdm-mbrand', root));
     if (keyEl) add(keyEl);
     var attr = document.querySelector('.maplibregl-ctrl-bottom-right'); add(attr);
     return o;
@@ -1560,6 +1587,8 @@
     frame: function (ctx) {
       S.camReady = true; S.frameN++;
       var b = ctx.view.bearing; if (needle && S.bearing !== b) { S.bearing = b; needle.style.transform = 'rotate(' + (-b) + 'deg)'; }
+      var off = Math.abs(((b % 360) + 540) % 360 - 180), tn = off >= 1 && !introOn();   // under one degree reads as north
+      if (northEl && tn !== !!S.turned) { S.turned = tn; northEl.classList.toggle('is-on', tn); S.obstN = -1; }
       layout(ctx);
     }
   });

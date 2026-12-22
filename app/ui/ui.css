@@ -83,13 +83,21 @@ html.vdm-shot *, html.vdm-shot *::before, html.vdm-shot *::after { transition: n
 /* the total: the live site's green box, lighter in weight */
 .vdm-total { position: relative; margin: 0 0 16px; padding: 12px 40px 12px 16px; border-radius: var(--r-l);
   background: color-mix(in srgb, var(--aa-green-dk) 62%, var(--aa-bg)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--aa-green) 70%, transparent); }
-.vdm-total[hidden] { display: none; }
 .vdm-total-v { display: block; font: 600 40px/1.05 var(--f-title); letter-spacing: 0.005em; font-variant-numeric: tabular-nums; color: #fff; }
 .vdm-total-l { display: block; margin-top: 4px; font-size: 14px; line-height: 1.4; color: rgba(255,255,255,.92); text-wrap: balance; }
 .vdm-total-n { display: block; margin-top: 4px; font-size: 12px; line-height: 1.4; font-style: italic; color: rgba(255,255,255,.72); text-wrap: balance; }
 .vdm-total-x { position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; display: grid; place-items: center; border: 0; border-radius: var(--r-m); background: transparent; color: rgba(255,255,255,.72); transition: background-color var(--t-fast) ease, color var(--t-fast) ease, transform var(--t-press) var(--ease); }
 .vdm-total-x::before { content: ""; position: absolute; inset: -6px; }
 .vdm-total-x:active { transform: scale(0.95); }
+.vdm-total-x svg { transform: rotate(180deg); transition: transform var(--t-mid) var(--ease); }
+/* made small: one line with the figure, and the whole line opens it again */
+.vdm-total.is-min { padding-top: 6px; padding-bottom: 6px; }
+.vdm-total.is-min .vdm-total-v { font-size: 22px; line-height: 28px; }
+.vdm-total.is-min .vdm-total-l, .vdm-total.is-min .vdm-total-n { display: none; }
+html .vdm-total.is-min .vdm-total-x { inset: 0; width: 100%; height: 100%; border-radius: inherit; justify-items: end; padding: 0 14px 0 0; transform: none; }
+.vdm-total.is-min .vdm-total-x::before { inset: 0; }
+.vdm-total.is-min .vdm-total-x svg { transform: none; }
+@media (hover: hover) { html .vdm-total.is-min .vdm-total-x:hover { background: rgba(255, 255, 255, 0.08); } }
 
 /* search */
 .vdm-search { position: relative; display: flex; align-items: center; height: 40px; margin: 0 0 8px; border-radius: var(--r-m); background: var(--aa-bg-2); box-shadow: inset 0 0 0 1px var(--aa-edge); transition: box-shadow var(--t-fast) ease; }
@@ -242,7 +250,14 @@ html.vdm-shot *, html.vdm-shot *::before, html.vdm-shot *::after { transition: n
 .vdm-zb + .vdm-zb::before { content: ""; position: absolute; left: 8px; right: 8px; top: 0; height: 1px; background: var(--aa-line); }
 .vdm-zb:active { background: var(--aa-bg-3); }
 .vdm-zb:active > svg { transform: scale(0.95); }
-.vdm-needle { width: 20px; height: 20px; }
+/* the compass (partner's note 6): beside the zoom buttons, so nothing under it moves when it comes and goes */
+.vdm-north { position: absolute; top: 0; right: 52px; width: 48px; height: 48px; opacity: 0; visibility: hidden; transition: opacity var(--t-mid) ease, visibility var(--t-mid); }
+.vdm-north.is-on { opacity: 1; visibility: visible; }
+.vdm-nb { width: 48px; height: 48px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--aa-bg); color: #fff; box-shadow: inset 0 0 0 1px var(--aa-edge), 0 2px 8px rgba(0,0,0,.3); }
+.vdm-needle { width: 44px; height: 44px; font-family: Roboto, Arial, sans-serif; }
+.vdm-ntip { position: absolute; right: calc(100% + 8px); top: 50%; translate: 0 -50%; padding: 9px 12px; border-radius: 10px; background: rgba(30, 27, 32, 0.92); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18); color: #fff; font-size: 14px; font-weight: 500; line-height: 1; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity var(--t-fast) ease; }
+.vdm-nb:focus-visible + .vdm-ntip { opacity: 1; }
+@media (hover: hover) { .vdm-nb:hover + .vdm-ntip { opacity: 1; } }
 .vdm-jumps { display: flex; flex-direction: column; align-items: stretch; gap: 4px; min-width: 112px; }
 .vdm-jb { height: 32px; padding: 0 12px; border: 0; border-radius: var(--r-m); background: var(--aa-bg); box-shadow: inset 0 0 0 1px var(--aa-edge), 0 2px 8px rgba(0,0,0,.3); font: 500 14px/1 var(--f-body); color: #fff; text-align: center; white-space: nowrap; transition: background-color var(--t-fast) ease, box-shadow var(--t-fast) ease, transform var(--t-press) var(--ease); }
 .vdm-jb:active { transform: scale(0.97); background: var(--aa-bg-3); }
@@ -324,6 +339,7 @@ html.vdm-shot *, html.vdm-shot *::before, html.vdm-shot *::after { transition: n
   .vdm-total-l { margin: 0; font-size: 14px; line-height: 1.3; }
   .vdm-total-n { grid-column: 1 / -1; margin-top: 4px; }
   .vdm-total-x { top: 6px; right: 6px; width: 32px; height: 32px; }
+  .vdm-total.is-min { padding-top: 8px; padding-bottom: 8px; }
   .vdm-search { height: 44px; margin-bottom: 16px; }
   .vdm-search input { font-size: 16px; }   /* 16 px so iOS does not zoom */
   .vdm-search-x { width: 40px; height: 40px; right: 2px; }
@@ -342,6 +358,7 @@ html.vdm-shot *, html.vdm-shot *::before, html.vdm-shot *::after { transition: n
   .vdm-thumb { width: 72px; height: 44px; }
   .vdm-ctrl { top: calc(12px + var(--safe-t)); right: 12px; }
   .vdm-zb { width: 44px; height: 44px; }
+  .vdm-north { position: relative; right: auto; }   /* the title bar is beside the zoom buttons here: the compass goes under them */
   .vdm-jumps { display: none; }
   .vdm-card { display: none; }
   .vdm-mbrand { position: fixed; z-index: var(--z-ctrl); left: 12px; top: calc(12px + var(--safe-t)); display: flex; align-items: center; gap: 12px; max-width: calc(100% - 80px); min-height: 44px; padding: 8px 12px; border-radius: var(--r-l); background: rgba(11,15,20,.92); box-shadow: inset 0 0 0 1px var(--aa-edge), 0 2px 8px rgba(0,0,0,.3); }
@@ -379,6 +396,7 @@ html.vdm-glass .vdm-side > * { position: relative; z-index: 1; }
 /* the map buttons: the zoom group is real glass (small); the place buttons are a translucent fill with the same rim */
 html.vdm-glass .vdm-zoom { border-radius: 16px; background: var(--g-tint); -webkit-backdrop-filter: var(--g-blur); backdrop-filter: var(--g-blur); box-shadow: var(--g-rim), 0 8px 24px rgba(0, 0, 0, 0.35); }
 html.vdm-glass .vdm-zb { width: 40px; height: 40px; }
+html.vdm-glass .vdm-nb { background: var(--g-tint); -webkit-backdrop-filter: var(--g-blur); backdrop-filter: var(--g-blur); box-shadow: var(--g-rim), 0 8px 24px rgba(0, 0, 0, 0.35); }
 html.vdm-glass .vdm-zb + .vdm-zb::before { background: rgba(255, 255, 255, 0.14); }
 html.vdm-glass .vdm-jumps { gap: 6px; }
 html.vdm-glass .vdm-jb { height: 34px; padding: 0 16px; border-radius: 999px; background: rgba(11, 15, 20, 0.82); box-shadow: var(--g-rim), 0 6px 18px rgba(0, 0, 0, 0.3); }
@@ -386,10 +404,10 @@ html.vdm-glass .vdm-jb:active { background: rgba(60, 90, 25, 0.9); }
 
 /* where the glass cannot be drawn, or the visitor asks for less transparency: solid */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  html.vdm-glass .vdm-side::before, html.vdm-glass .vdm-zoom { background: var(--aa-bg); }
+  html.vdm-glass .vdm-side::before, html.vdm-glass .vdm-zoom, html.vdm-glass .vdm-nb { background: var(--aa-bg); }
 }
 @media (prefers-reduced-transparency: reduce) {
-  html.vdm-glass .vdm-side::before, html.vdm-glass .vdm-zoom { background: var(--aa-bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  html.vdm-glass .vdm-side::before, html.vdm-glass .vdm-zoom, html.vdm-glass .vdm-nb { background: var(--aa-bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
   html.vdm-glass .vdm-jb, html.vdm-glass .vdm-mbrand { background: var(--aa-bg); }
 }
 
@@ -488,7 +506,7 @@ html.vdm-probe .vdm-side input::placeholder { color: transparent; }
 }
 /* the + and - buttons are hidden only where fingers do the zooming: a narrow window on a computer with a mouse keeps them */
 @media (max-width: 767px) and (pointer: coarse) {
-  .vdm-zoom .vdm-zb:not(.is-compass) { display: none; }
+  .vdm-zoom { display: none; }
 }
 
 /* ======================================================= two versions of the project list (&list=lines, &list=cards; 2026-12-19)
@@ -573,14 +591,12 @@ html.vdm-list-lines .vdm-items > li:has(> .is-hot, > .is-sel)::before, html.vdm-
   font: 500 14px/20px var(--f-body); color: #fff; text-decoration: none; white-space: nowrap; transition: background-color var(--t-fast) ease, transform var(--t-press) var(--ease); }
 .vdm-dash svg.i { color: var(--g-dim, var(--aa-tx-2)); transition: transform var(--t-fast) var(--ease); }
 .vdm-dash:active { transform: scale(0.97); }
-.vdm-total[hidden] + .vdm-dash { margin-top: 0; }
 @media (hover: hover) and (pointer: fine) {
   .vdm-dash:hover { background: var(--g-ctl, var(--aa-bg-2)); }
   .vdm-dash:hover svg.i { transform: translateX(2px); color: #fff; }
 }
 @media (max-width: 767px) {
   .vdm-dash { min-height: 44px; margin: -12px 0 4px -8px; }
-  .vdm-total[hidden] + .vdm-dash { margin-top: -4px; }
 }
 @media (prefers-reduced-motion: reduce) { .vdm-dash:hover svg.i { transform: none; } }
 /* Project Dashboard as its own long button under Reset View (owner, 2026-12-21: "It should be its own
