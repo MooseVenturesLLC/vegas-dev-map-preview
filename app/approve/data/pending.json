@@ -1,5 +1,5 @@
 {
- "made": "2026-12-22 11:29",
+ "made": "2026-12-22 11:34",
  "changes": {
   "2026-12-21/weekly|W-007": {
    "yes": {
@@ -465,26 +465,6 @@
     "field": "description"
    }
   },
-  "2026-12-21/weekly|W-002": {
-   "yes": {
-    "set": {
-     "id": "1483",
-     "fields": {
-      "cost": "$4,000,000,000"
-     }
-    }
-   },
-   "edit": {
-    "id": "1483",
-    "field": "cost"
-   }
-  },
-  "2026-12-21/weekly|W-052": {
-   "edit": {
-    "id": "1483",
-    "field": "description"
-   }
-  },
   "2026-12-21/weekly|W-071": {
    "yes": {
     "set": {
@@ -833,6 +813,12 @@
    },
    "edit": {
     "id": "1475",
+    "field": "description"
+   }
+  },
+  "2026-12-21/weekly|W-052": {
+   "edit": {
+    "id": "1483",
     "field": "description"
    }
   },

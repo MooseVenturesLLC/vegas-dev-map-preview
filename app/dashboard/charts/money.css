@@ -7,7 +7,7 @@
   line-height: 20px;
   font-variant-numeric: tabular-nums;
 }
-.vc-money .vc-take { margin: 0 0 24px; font-size: 16px; line-height: 24px; color: var(--tx-2, rgba(255,255,255,.82)); max-width: 72ch; text-wrap: pretty; }
+.vc-money .vc-take { margin: 0 0 20px; font-size: 16px; line-height: 24px; color: var(--tx-2, rgba(255,255,255,.82)); max-width: 72ch; text-wrap: pretty; }
 .vc-money .vc-take:last-child { margin-bottom: 0; }
 .vc-money .vc-note { margin: 16px 0 0; font-size: 12px; line-height: 16px; color: var(--tx-3, rgba(255,255,255,.62)); }
 .vc-money .vc-money-mny { color: var(--money, #8fcf63); white-space: nowrap; }
@@ -16,9 +16,6 @@
 .vc-money .k-transportation { --cat: var(--c-transportation, #5de2ef); --cat-ink: #06222a; }
 
 /* 1. the headline: a large figure and a few words */
-.vc-money .vc-money-hl { display: flex; align-items: center; gap: 4px 20px; max-width: none; margin-bottom: 24px; }
-.vc-money-big { flex: none; font-family: var(--f-title, "Oswald Variable", "Oswald", "Arial Narrow", sans-serif); font-weight: 600; font-size: 72px; line-height: 72px; letter-spacing: -.01em; color: var(--tx, #fff); }
-.vc-money-hw { min-width: 0; max-width: 30ch; font-size: 20px; line-height: 28px; color: var(--tx-2, rgba(255,255,255,.82)); text-wrap: balance; }
 
 /* the one bar of the whole total */
 .vc-money-bar { position: relative; --segh: 48px; }
@@ -71,7 +68,7 @@
 
 /* 2. the ranked list */
 .vc-money-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px 24px; padding: 0 0 8px; border-bottom: 1px solid var(--line, rgba(255,255,255,.08)); }
-.vc-money-ht { font-size: 12px; line-height: 16px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; color: var(--tx-3, rgba(255,255,255,.62)); text-wrap: balance; }
+.vc-money-ht { font-size: 12px; line-height: 16px; font-weight: 500; color: var(--tx-3, rgba(255,255,255,.62)); text-wrap: balance; }
 .vc-money-lgs { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; line-height: 16px; color: var(--tx-3, rgba(255,255,255,.62)); }
 .vc-money-lg { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .vc-money-lg i { width: 12px; height: 4px; border-radius: 2px; background: var(--cat); }
@@ -103,7 +100,7 @@
 
 /* the projects with no disclosed cost: muted, names only */
 .vc-money-nc { margin-top: 32px; }
-.vc-money-nch { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0; padding: 0 0 8px; border-bottom: 1px solid var(--line, rgba(255,255,255,.08)); font-size: 12px; line-height: 16px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; color: var(--tx-3, rgba(255,255,255,.62)); }
+.vc-money-nch { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0; padding: 0 0 8px; border-bottom: 1px solid var(--line, rgba(255,255,255,.08)); font-size: 12px; line-height: 16px; font-weight: 500; color: var(--tx-3, rgba(255,255,255,.62)); }
 .vc-money-nch span { font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--mute, rgba(255,255,255,.45)); }
 .vc-money-ncl { list-style: none; margin: 0; padding: 8px 0 0; columns: 3 220px; column-gap: 32px; }
 .vc-money-ncl li { break-inside: avoid; padding: 4px 0; font-size: 14px; line-height: 20px; text-wrap: pretty; }
@@ -154,22 +151,14 @@
 }
 @container (min-width: 1100px) {
   .vc-money-list.is-cols { column-gap: 64px; }
-  .vc-money-big { font-size: 88px; line-height: 88px; }
-  .vc-money-hw { font-size: 24px; line-height: 32px; }
 }
 
 /* narrow */
 @container (max-width: 520px) {
-  .vc-money .vc-money-hl { gap: 4px 16px; }
-  .vc-money-big { font-size: 56px; line-height: 60px; }
-  .vc-money-hw { font-size: 16px; line-height: 24px; }
   .vc-money-bar { --segh: 40px; }
   .vc-money-seg { padding: 0 6px; font-size: 14px; }
   .vc-money-five { margin-bottom: 32px; }
   .vc-money-row { grid-template-columns: 20px minmax(0, 1fr) auto; column-gap: 8px; }
-}
-@container (max-width: 380px) {
-  .vc-money .vc-money-hl { flex-direction: column; align-items: flex-start; }
 }
 @media (prefers-reduced-motion: reduce) {
   .vc-money-seg, .vc-money-fv, .vc-money-row, .vc-money-more { transition: none; }

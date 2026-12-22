@@ -1299,7 +1299,7 @@
     var el = document.createElement('div'); el.className = 'vdm-dashlayer is-loading'; el.hidden = true;
     el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Project Dashboard');
     el.innerHTML = '<p class="vdm-dashlayer-wait">Opening the dashboard</p>';
-    var fr = document.createElement('iframe'); fr.title = 'Project Dashboard'; fr.src = DASH + 'index.html?layer=1&v=1222112925';
+    var fr = document.createElement('iframe'); fr.title = 'Project Dashboard'; fr.src = DASH + 'index.html?layer=1&v=1222113453';
     el.appendChild(fr); document.body.appendChild(el); DSH.el = el; DSH.fr = fr;
   }
   function dashOpen(fromHistory, noPause) {
@@ -1470,7 +1470,7 @@
     var el = document.createElement('div'); el.className = 'vdm-approvelayer is-loading'; el.hidden = true;
     el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Dev mode');
     el.innerHTML = '<p class="vdm-approvelayer-wait">Opening dev mode</p>';
-    var fr = document.createElement('iframe'); fr.title = 'Dev mode'; fr.src = APPR + 'index.html?layer=1&v=1222112925';
+    var fr = document.createElement('iframe'); fr.title = 'Dev mode'; fr.src = APPR + 'index.html?layer=1&v=1222113453';
     el.appendChild(fr); document.body.appendChild(el); APR.el = el; APR.fr = fr;
   }
   function apprOpen(fromHistory, noPause) {

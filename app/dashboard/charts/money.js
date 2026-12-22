@@ -51,7 +51,7 @@
       cum: n >= SHOWN + 3 ? { n: SHOWN, p: pct(sum(costed.slice(0, SHOWN)), total), x: pctN(sum(costed.slice(0, SHOWN)), total) } : null };
   }
 
-  /* the headline: a large figure and a few words */
+  /* the headline: one sentence, in the dashboard's one voice (the partner's note 13: no figure larger than the other cards') */
   function headline(c, d) {
     var f = d.fmt, T = '<span class="vc-money-mny">' + f.esc(f.money1(c.total)) + '</span>';
     var of = d.cat ? ' disclosed for ' + f.esc(d.catLabel(d.cat)) : ' disclosed';
@@ -68,7 +68,7 @@
       big = f.esc(c.topP);
       words = 'of the ' + T + of + ' sits in ' + word(TOP, f) + ' of the ' + f.esc(f.int(c.n)) + ' projects that disclose a cost';
     }
-    return '<p class="vc-take vc-money-hl"><b class="vc-money-big">' + big + '</b><span class="vc-money-hw">' + words + '</span></p>';
+    return '<p class="vc-take">' + big + ' ' + words + '.</p>';
   }
 
   /* the one bar of the whole total; each segment carries text variants, longest first, and shows the first that fits */

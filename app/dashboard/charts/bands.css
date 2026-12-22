@@ -47,7 +47,6 @@
 .vc-bands-fill.is-money { background: rgba(255,255,255,.9); }
 
 /* the band holding the most money: its figures a step larger */
-.vc-bands-row.is-top .vc-bands-fig b { font-size: 32px; line-height: 36px; }
 .vc-bands-row.is-empty .vc-bands-fig b { color: var(--mute, rgba(255,255,255,.45)); }
 
 /* no disclosed cost: an absence, muted, no bars */
@@ -66,7 +65,6 @@
   .vc-bands-c { grid-template-areas: "m m" "fig fig" "bar bar"; row-gap: 4px; }
   .vc-bands-fig { flex-wrap: wrap; column-gap: 8px; row-gap: 0; white-space: normal; }
   .vc-bands-fig b { font-size: 20px; line-height: 24px; }
-  .vc-bands-row.is-top .vc-bands-fig b { font-size: 24px; line-height: 28px; }
   .vc-bands-fig i { font-size: 12px; }
   .vc-bands-none .vc-bands-c:last-child .vc-bands-fig b { font-size: 14px; }
 }

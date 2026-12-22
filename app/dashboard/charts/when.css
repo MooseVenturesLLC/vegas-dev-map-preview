@@ -78,7 +78,6 @@
 @media (hover: hover) and (pointer: fine) { .vc-when-see:hover { background: rgba(255,255,255,.08); } }
 
 /* a narrow card (set by the script from the card's own width, not the window's) */
-.vc-when.is-narrow .vc-take { font-size: 14px; line-height: 20px; }
 .vc-when.is-narrow .vc-when-key .vc-when-how { margin-left: 0; flex-basis: 100%; }
 .vc-when.is-narrow .vc-when-top { grid-template-columns: minmax(0, 1fr); }
 .vc-when.is-wide .vc-when-top { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 24px; }

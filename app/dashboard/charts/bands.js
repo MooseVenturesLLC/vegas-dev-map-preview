@@ -78,7 +78,6 @@
   function draw(el, d) {
     var f = d.fmt, c = compute(d.projects || []);
     el.classList.add('vc-bands');
-    var maxSum = 0; c.rows.forEach(function (r) { if (r.sum > maxSum) maxSum = r.sum; });
 
     var h = '<p class="vc-take">' + sentence(c, d) + '</p>';   // numbers and the bands' own labels only
     if (c.costed) {
@@ -87,12 +86,12 @@
         '<span role="columnheader">Share of the ' + f.esc(f.int(c.costed)) + ' projects with a cost</span>' +
         '<span role="columnheader">Share of the ' + f.esc(f.money1(c.total)) + ' disclosed</span></div>';
       c.rows.forEach(function (r, i) {
-        var ps = pctNum(r.n, c.costed), ms = pctNum(r.sum, c.total), big = r.sum === maxSum && r.sum > 0;
+        var ps = pctNum(r.n, c.costed), ms = pctNum(r.sum, c.total);
         var lg = r.projects[0];
         var aria = r.band.label + ': ' + f.plural(r.n, 'project') + ', ' + pctText(r.n, c.costed) + ' of the projects that disclose a cost; ' +
           f.money1(r.sum) + ', ' + pctText(r.sum, c.total) + ' of the disclosed cost';
         var on = d.flt && d.flt.cost === r.band.key;
-        h += '<div class="vc-bands-row' + (big ? ' is-top' : '') + (r.n ? '' : ' is-empty') + (on ? ' is-f' : '') + '" role="row" tabindex="0" data-mk data-i="' + i + '" aria-label="' + f.esc(aria + (d.filter && r.n ? '. List them in the table' : '')) + '">' +
+        h += '<div class="vc-bands-row' + (r.n ? '' : ' is-empty') + (on ? ' is-f' : '') + '" role="row" tabindex="0" data-mk data-i="' + i + '" aria-label="' + f.esc(aria + (d.filter && r.n ? '. List them in the table' : '')) + '">' +
           '<span class="vc-bands-k" role="rowheader"><span class="vc-bands-name">' + f.esc(r.band.label) + '</span>' +
           (lg ? '<span class="vc-bands-lg">Largest: <a href="' + f.esc(d.link(lg.id)) + '" data-id="' + f.esc(lg.id) + '">' + (f.name ? f.name(lg.name) : f.esc(lg.name)) + '</a></span>' : '<span class="vc-bands-lg">No project in this band</span>') +
           '</span>' +
