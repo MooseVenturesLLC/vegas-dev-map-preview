@@ -87,7 +87,8 @@
      and the words for the one total's split */
   var KINDS = [
     { k: 'wait', label: 'Waiting for approval', short: 'Approvals', in: 'waiting for approval', lead: '' },
-    { k: 'daily', label: 'Daily sweep', short: 'Daily', in: 'from the daily sweep', lead: '', view: true }
+    { k: 'daily', label: 'Daily sweep', short: 'Daily', in: 'from the daily sweep', lead: '', view: true },
+    { k: 'log', label: 'Change log', short: 'Changes', in: 'changed', lead: '', view: true }
   ];
   /* THE THREE HEADERS (the owner, 2026-12-22: "Just say waiting for approval as one section and daily sweep as the other",
      and the site controls "should just be another header instead of its own button"). Everything that takes an answer is
@@ -97,17 +98,26 @@
   var SHOWN_AS = { 'A change is waiting for your answer': ['Changes to projects', 'What the sweeps found new about projects on the map.'],
     'Added by us, on the map now': ['On the map now: keep or take off', 'Added since your original list. Approve keeps a project on the map.'],
     'We recommend adding': ['New projects we recommend', ''],
-    'For your yes or no': ['New projects to decide on', 'We were not sure these belong. Each says why.'],
+    'For your yes or no': ['Need your call', 'We were not sure these fit your map. Each one says why.'],
+    'Left out by your standard': ['Not your usual kind of project', 'Left out so far. Approve any you want on the map.'],
+    'Still waiting for a second source': ['Waiting for a second source', 'Leads the daily search keeps watching. Nothing to answer.'],
+    'We are still checking': ['Being checked', 'A sweep saw something new about these. Each comes to you once we have confirmed it.'],
+    'No change': ['No change so far', 'Projects on the map exactly as your list had them.'],
     'Taken off as finished': ['Taken off as finished', 'Approve leaves it off the map.'] };
   function shape(c) {   // the data's categories as the two lists above
     if (c.some(function (x) { return x && x.key === 'wait'; })) return c;
     var by = {}; c.forEach(function (x) { if (x && x.key) by[x.key] = x; });
     var site = by.site || {}, nw = by['new'] || {}, dy = by.daily || {}, ask = 'A change is waiting for your answer', yn = 'For your yes or no', off = 'Taken off as finished';
     var sg = arr(site.groups), mg = arr(nw.more && nw.more.groups), has = function (g) { return sg.indexOf(g) >= 0; };
-    var more = mg.filter(function (g) { return g !== yn; }).concat(sg.filter(function (g) { return g !== ask && g !== off; }));
+    // MAYBES (the owner, 2026-12-22: "its own section with a new header above it ... so he knows it's a different category
+    // from the top ones ... they should both be open"): not counted in the number at the top, open under a header of their own
+    var aside = arr(dy.more && dy.more.groups), lo = 'Left out by your standard', sec = 'Still waiting for a second source', ch = 'Changed on our copy';
+    var may = 'These may not fit your map, or still need a second source. Approve any you want added.';
     var out = [{ key: 'wait', title: 'Waiting for approval', about: '', line: '',
-      groups: [].concat(arr(nw.groups), arr(dy.groups), has(ask) ? [ask] : [], mg.indexOf(yn) >= 0 ? [yn] : [], has(off) ? [off] : []), more: more.length ? { title: 'Everything else we looked at', about: '', groups: more } : null }];
-    if (by.daily) out.push(dy);
+      groups: [].concat(arr(nw.groups), arr(dy.groups), has(ask) ? [ask] : [], has(off) ? [off] : []),
+      maybes: { title: 'Maybes', about: may, groups: [yn].concat(aside, [lo]).filter(function (g) { return mg.indexOf(g) >= 0 || aside.indexOf(g) >= 0; }) } }];
+    if (by.daily) out.push({ key: 'daily', title: dy.title, about: dy.about, line: dy.line, groups: arr(dy.groups), maybes: aside.length ? { title: 'Maybes', about: may, groups: aside } : null });
+    out.push({ key: 'log', title: 'Change log', about: '', line: '', groups: [ch].concat(sg.indexOf('We are still checking') >= 0 ? ['We are still checking'] : [], mg.indexOf(sec) >= 0 ? [sec] : [], has('No change') ? ['No change'] : []) });
     return out;
   }
   var KIND_BY = {}; KINDS.forEach(function (k) { KIND_BY[k.k] = k; });
@@ -306,7 +316,7 @@
     kind: (function () {
       var q = Q.get('kind'); if (/^(changes|bulletin|site|new)$/.test(q || '')) q = 'wait';
       if (/^[a-z]{1,20}$/.test(q || '')) return q;                      // checked against the data's tabs once read
-      try { var s = sessionStorage.getItem('vdm-approve-kind'); if (/^(wait|daily)$/.test(s || '')) return s; } catch (e) { /* this visit only */ }
+      try { var s = sessionStorage.getItem('vdm-approve-kind'); if (/^(wait|daily|log)$/.test(s || '')) return s; } catch (e) { /* this visit only */ }
       return 'wait';
     })(),
     busy: {}, err: {}, edit: {}, note: {}, rul: {}, exp: {}, fold: {}, ev: {}, desc: {}, lim: {},
@@ -645,8 +655,8 @@
     if (cats()) {
       var rv = reviewEntry(), run = S.runs[rv.key];
       var inTab = {}, inMore = {}, C = catOf(kind);
-      if (C && C.more) arr(C.more.groups).forEach(function (g) { inMore[g] = true; });
-      if (C) arr(C.groups).concat(C.more ? arr(C.more.groups) : []).forEach(function (g) { inTab[g] = true; });
+      if (C && C.maybes) arr(C.maybes.groups).forEach(function (g) { inMore[g] = true; });
+      if (C) arr(C.groups).concat(C.maybes ? arr(C.maybes.groups) : []).forEach(function (g) { inTab[g] = true; });
       run.items.forEach(function (raw) {
         if (!inTab[raw.group]) return;                                       // the split comes from "categories", matched by heading
         var it = cur(rv.key, raw), pl = { category: kind, more: !!inMore[raw.group] };
@@ -711,7 +721,7 @@
     }
     annDraw();
     el.querySelector('.cb-f').style.width = (all ? Math.round(d / all * 1000) / 10 : 100) + '%';
-    $('cnt-d').innerHTML = all ? T(d + ' of ' + all + ' answered') : '';
+    $('cnt-d').innerHTML = d ? T(d + ' of ' + all + ' answered') : '';
     $('cnt-l').textContent = total ? 'waiting for ' + who : 'Nothing is waiting for ' + who;
     countTo(total);
     el.classList.toggle('is-0', !total);
@@ -919,22 +929,37 @@
     if (!C) return msgHTML('Nothing here yet', '', '', 'is-sm') + sweepsHTML();
     var G = {}; groupsOf(run).forEach(function (g) { G[g.group] = g; });
     var items = function (name) { return run.items.filter(function (it) { return it.group === name; }); };
+    if (S.kind === 'log') return sectionHTML(rv, logHTML(run) + arr(C.groups).slice(1).filter(function (n) { return items(n).length; }).map(function (n) { return groupHTML(rv, Object.assign({ about: '', read_only: false }, G[n], { group: n, folded: true }), items(n)); }).join('')) + sweepsHTML();
     var full = function (name) { return S.kind !== 'wait' || items(name).length; };   // no empty headings among the approvals
-    h += arr(C.groups).filter(full).map(function (name) { return groupHTML(rv, G[name] || { group: name, about: '', folded: false, read_only: false }, items(name)); }).join('');
-    var M = C.more;
-    if (M && arr(M.groups).length) {
-      var fk = rv.key + '|more|' + S.kind, on = S.fold[fk] === false;
-      h += '<details class="morex" data-fold="' + esc(fk) + '"' + (on ? ' open' : '') + '><summary>' + ICON.chev + '<span data-moreline="' + esc(S.kind) + '">' + moreLine(S.kind) + '</span></summary>' +
-        '<div class="morex-in">' + (str(M.about) ? '<p class="gl">' + T(M.about) + '</p>' : '') +
-        (on ? arr(M.groups).filter(full).map(function (name) { return groupHTML(rv, G[name] || { group: name, about: '', folded: false, read_only: false }, items(name)); }).join('') : '') + '</div></details>';
-    }
-    return sectionHTML(rv, h) + sweepsHTML();
+    var one = function (name) { return groupHTML(rv, Object.assign({ group: name, about: '', read_only: false }, G[name], { folded: false }), items(name)); };
+    h += arr(C.groups).filter(full).map(one).join('');
+    var M = C.maybes, mg = M ? arr(M.groups).filter(function (n) { return items(n).length; }) : [];
+    if (mg.length) h += '<section class="maybes" aria-labelledby="maybes-h"><header class="mb-h"><h2 id="maybes-h">' + T(M.title) + '</h2><p>' + T(M.about) + '</p></header>' + mg.map(one).join('') + '</section>';
+    return sectionHTML(rv, h);
   }
-  /* the closed line's words: the data's count, and what is still open there by the page's one rule */
-  function moreLine(kind) {
-    var C = catOf(kind), M = C && C.more; if (!M) return '';
-    var rn = S.runs[reviewEntry().key], n = M.count !== undefined ? +M.count || 0 : rn.items.filter(function (it) { return M.groups.indexOf(it.group) >= 0; }).length, w = waitingIn(kind, true);
-    return T((str(M.title) || 'More we looked at and are not recommending') + ': ' + n + (kind !== 'wait' && w && w !== n ? ', ' + w + ' ' + OPEN_W() : ''));
+  /* THE CHANGE LOG: what was answered here, then what we updated from the partner's original data, newest first: the
+     project, what changed, before and after, the source and the date, one row each. */
+  function srcLink(x) {
+    var u = safeURL(x && x.url), n = str(x && x.site) || u; if (!n) return '';
+    return (u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener">' + esc(n) + '<span class="sr"> (opens in a new tab)</span></a>' : esc(n)) + (x.published ? ', ' + esc(dmy(x.published)) : '');
+  }
+  function logHTML(run) {
+    var rows = [], said = [];
+    run.items.forEach(function (it) { notesOf(it).forEach(function (c) { rows.push({ it: it, c: c }); }); });
+    rows.sort(function (a, b) { return str(b.c.when).localeCompare(str(a.c.when)); });
+    var seen = {};
+    tabItems('wait').forEach(function (x) { var u = uidOf(x.key || x.e.key, x.it.item); if (answered(x.it) && !seen[u]) { seen[u] = true; said.push(x.it); } });
+    said.sort(function (a, b) { return str(b.decision.when).localeCompare(str(a.decision.when)); });
+    var tb = function (head, body) { return '<div class="log" role="table"><div class="log-r log-h" role="row">' + head.map(function (t) { return '<span role="columnheader">' + t + '</span>'; }).join('') + '</div>' + body + '</div>'; };
+    var cell = function (l, t, cls) { return '<div role="cell" class="' + (cls || '') + '"><span class="lbl">' + l + '</span>' + t + '</div>'; };
+    var name = function (it) { return it.project_id ? '<a class="log-n" href="' + esc(mapLink(it.project_id)) + '"' + mapTarget() + '>' + T(it.title) + '</a>' : '<span class="log-n">' + T(it.title) + '</span>'; };
+    var h = '<section class="grp"><div class="gh"><h3>Answered here</h3></div>' + (said.length ? tb(['Project', 'Answer', 'Source', 'Date'], said.map(function (it) {
+      return '<div class="log-r is-4" role="row">' + cell('Project', name(it)) + cell('Answer', T((it.field ? cap(it.field) + ': ' : '') + decShort(it, it.decision))) + cell('Source', srcLink(arr(it.sources)[0]) || 'Not given') + cell('Date', it.decision.when ? T(dmy(it.decision.when)) : 'Today') + '</div>';
+    }).join('')).replace('log-r log-h', 'log-r log-h is-4') : '<p class="none">' + T('Nothing answered yet. Each approval shows here as soon as it is given.') + '</p>') + '</section>';
+    h += '<section class="grp"><div class="gh"><h3>Updated from your original data</h3></div><p class="gl">' + T('What we changed on your own projects, newest first.') + '</p>' + (rows.length ? tb(['Project', 'What changed', 'Before', 'Now', 'Source', 'Date'], rows.map(function (r) {
+      var c = r.c; return '<div class="log-r" role="row">' + cell('Project', name(r.it)) + cell('What changed', T(cap(c.field || 'A change'))) + cell('Before', T(str(c.before) || 'Empty'), 'is-was') + cell('Now', T(str(c.after) || 'Empty'), 'is-now') + cell('Source', srcLink(c.source) || 'Not given') + cell('Date', T(dmy(c.when))) + '</div>';
+    }).join('')) : '<p class="none">Nothing changed yet.</p>') + '</section>';
+    return h;
   }
   /* the sweeps behind the two tabs: one quiet closed line at the foot, every run reachable, built only when opened */
   var ALL_GROUPS = false;
@@ -1081,7 +1106,6 @@
       var r = GW[+el.getAttribute('data-gw')]; if (!r) return;
       el.hidden = true;
     });
-    Array.prototype.forEach.call(document.querySelectorAll('[data-moreline]'), function (el) { el.innerHTML = moreLine(el.getAttribute('data-moreline')); });
   }
   /* the group's own "on_yes", printed once at its top when every item that takes an answer says the same */
   function sharedOnYes(items) {
@@ -1108,7 +1132,8 @@
   }
   function groupHTML(e, g, items) {
     items = items.map(function (it) { return cur(e.key, it); });
-    if (S.kind === 'wait' && e.sweep === 'review' && SHOWN_AS[g.group]) { var sa = SHOWN_AS[g.group]; g = Object.assign({}, g, { key: g.group, about: sa[1] }); g.show = sa[0]; }
+    if (e.sweep === 'review' && / set aside$/.test(g.group)) { g = Object.assign({}, g, { show: 'From the daily sweep, ' + g.group.replace(/^Found on /, '').replace(/, set aside$/, ''), about: 'Not your usual kind of project, or not confirmed by a second reading.' }); }
+    if (e.sweep === 'review' && SHOWN_AS[g.group]) { var sa = SHOWN_AS[g.group]; g = Object.assign({}, g, { key: g.group, about: sa[1] }); g.show = sa[0]; }
     if (!g.project && !g.read_only && items.length && items.every(function (it) { return spentItem(e, it); })) return spentHTML(e, g, items);
     var fk = e.key + '|' + (g.project ? 'p|' : '') + g.group;
     var things = groupThings(e, g, items), gn = GW.push(things) - 1, gw = gwText(things);
@@ -1162,7 +1187,7 @@
   }
   function lineHTML(e, it, id, uid, g, nest) {
     var dec = answered(it), field = cap(str(it.field) || 'A change'), grpw = it.group ? it.group : '';
-    var head = nest ? '<p class="it-k"><span>' + esc(grpw) + '</span>' + (it.applied ? '<span class="tag done">' + ICON.done + 'Applied</span>' : '') + '</p><h4 class="it-t ln-f" id="' + id + '-t">' + T(field) + '</h4>'
+    var head = nest ? '<p class="it-k"><span>' + esc(grpw) + '</span>' + (cameOn(e, it) ? '<span class="came">' + esc(cameOn(e, it)) + '</span>' : '') + (it.applied ? '<span class="tag done">' + ICON.done + 'Applied</span>' : '') + '</p><h4 class="it-t ln-f" id="' + id + '-t">' + T(field) + '</h4>'
       : '<p class="it-k"><span>' + esc(field + (grpw ? ', ' + grpw.charAt(0).toLowerCase() + grpw.slice(1) : '')) + '</span>' + (it.applied ? '<span class="tag done">' + ICON.done + 'Applied</span>' : '') + '</p><h4 class="it-t" id="' + id + '-t">' + T(it.title || 'No name given') + '</h4>';
     if (dec && !S.exp[uid]) {
       var d = it.decision || {}, t = answerText(it, d.answer);
@@ -1216,9 +1241,19 @@
   }
   /* the small line above the name: the project's own type on the review set, else what kind of line it is */
   function headType(e, it) { return e.sweep === 'review' ? typeOf(it) : (KIND_WORD[it.kind] || cap(it.kind)) + (e.sweep === 'weekly' && it.group ? ', ' + it.group.charAt(0).toLowerCase() + it.group.slice(1) : ''); }
+  /* when it came to us, where the data says it */
+  function cameOn(e, it) {
+    var m = /^(\d{4}-\d{2}-\d{2})\/(daily|weekly)/.exec(str(it.from_run) || e.key); if (m) return 'Found ' + dmy(m[1]);
+    m = /added it on (\d{4}-\d{2}-\d{2})/.exec(str(it.why)); return m ? 'Added ' + dmy(m[1]) : '';
+  }
+  /* the sources on the card's face, each a link with its date; all of them are under "More about this" too */
+  function srcFace(it) {
+    var L = arr(it.sources).filter(Boolean); if (!L.length) return '';
+    return '<p class="srcs"><span class="lbl">' + (L.length > 1 ? 'Sources' : 'Source') + '</span>' + L.slice(0, 3).map(function (x) { return '<span class="src-1">' + srcLink(x) + '</span>'; }).join('') + (L.length > 3 ? '<span class="src-1">' + T('and ' + (L.length - 3) + ' more') + '</span>' : '') + '</p>';
+  }
   function kindLine(e, it) {
-    var w = headType(e, it);
-    var bits = (w ? '<span>' + esc(w) + '</span>' : '') + (it.applied ? '<span class="tag done">' + ICON.done + 'Applied</span>' : '');
+    var w = headType(e, it), d = cameOn(e, it);
+    var bits = (w ? '<span>' + esc(w) + '</span>' : '') + (d ? '<span class="came">' + esc(d) + '</span>' : '') + (it.applied ? '<span class="tag done">' + ICON.done + 'Applied</span>' : '');
     return bits ? '<p class="it-k">' + bits + '</p>' : '';
   }
   function doneMainHTML(e, it, id) {
@@ -1309,6 +1344,7 @@
     // your own project's description behind "More" sits on one row with the way to the map
     if (moreBtn) links.unshift(moreBtn);
     if (links.length) h.push('<div class="golinks">' + links.join('') + '</div>');
+    h.push(srcFace(it));
     var ev = evidenceHTML(it, FX.rest, uid);
     if (ev) h.push(ev);
     if (answered(it)) h.push('<button type="button" class="lk" data-act="expand" aria-expanded="true">' + ICON.chev + 'Hide the details</button>');
@@ -1340,12 +1376,11 @@
     if (rest.length) h.push('<dl class="more-f">' + rest.map(function (r) { return '<div><dt class="lbl">' + T(r[0]) + '</dt><dd>' + T(r[1]) + '</dd></div>'; }).join('') + '</dl>');
     // the one closed line, in a few computed words
     var recs = src.filter(function (s) { return s.strength === 'record'; }).length, sum = [];
-    if (src.length) sum.push(plural(src.length, 'source') + (recs ? ', ' + plural(recs, 'public record') : '') + '.');
-    else if (words) sum.push(f && it.words_found !== 'not checked' ? f.t + '.' : 'Their own words.');
+    if (words && !src.length) sum.push(f && it.words_found !== 'not checked' ? f.t + '.' : 'Their own words.');
     if (cl) sum.push('Closest on your list: ' + cl.name + '.');
     if (!sum.length) sum.push(verdict ? 'Our reading: ' + verdict + '.' : cap(rest.map(function (r) { return r[0]; }).slice(0, 3).join(', ').toLowerCase()) + '.');
     var on = !!S.ev[uid];
-    return '<details class="ev" data-ev="' + esc(uid) + '"' + (on ? ' open' : '') + '><summary><span class="ev-h">Where this comes from</span><span class="ev-s">' + T(sum.join(' ')) + '</span>' +
+    return '<details class="ev" data-ev="' + esc(uid) + '"' + (on ? ' open' : '') + '><summary><span class="ev-h">More about this</span><span class="ev-s">' + T(sum.join(' ')) + '</span>' +
       '<span class="ev-o">' + ICON.chev + '</span></summary><div class="ev-in">' + h.join('') + '</div></details>';
   }
   /* ours beside proposed, what changed marked (struck out and underlined, never colour alone) */

@@ -699,3 +699,54 @@ details.grp[open] > summary svg.i { transform: rotate(90deg); }
 }
 
 .kb[data-controls] { position: relative; }
+
+/* ============================================ the number, quiet (the owner, 2026-12-22: "I still hate the 66 ... at the
+   top ... so sloppy"): one slim line, the same size as a heading, its progress beside it */
+.count { display: flex; align-items: center; gap: 8px 24px; min-height: 56px; padding: 8px 12px 8px 24px; }
+.cnt-n { display: flex; align-items: baseline; gap: 8px; flex: none; }
+.cnt-b { font: 600 24px/28px var(--f-title); letter-spacing: 0; text-shadow: none; }
+.cnt-l { margin: 0; font-size: 15px; line-height: 20px; }
+.cnt-bar { flex: 1 1 120px; align-self: center; padding: 0; }
+.cb-tr { height: 6px; }
+.cnt-ft { flex: none; gap: 16px; }
+.cnt-d:empty { display: none; }
+/* Maybes: a different kind of thing from the approvals above, open, under its own header */
+.maybes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; margin-top: 24px; padding-top: 32px; border-top: 1px solid rgba(255, 255, 255, 0.22); }
+.mb-h h2 { font: 600 32px/38px var(--f-title); letter-spacing: 0.005em; }
+.mb-h p { margin-top: 4px; max-width: 70ch; font-size: 16px; line-height: 24px; color: var(--tx-2); }
+/* the sources and the date, on the card's face */
+.came { text-transform: none; letter-spacing: 0; font-size: 13px; color: var(--tx-2); }
+.it-k > span + .came::before { content: ""; display: inline-block; width: 4px; height: 4px; margin: 0 10px 3px 0; border-radius: 50%; background: var(--tx-3); }
+.srcs { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; font-size: 14px; line-height: 20px; color: var(--tx-2); }
+.src-1 a { color: #fff; font-weight: 500; text-underline-offset: 3px; text-decoration-color: rgba(255, 255, 255, 0.45); overflow-wrap: anywhere; }
+/* the change log: one row a change */
+.log { border-radius: var(--r-l); background: rgba(13, 18, 25, 0.86); box-shadow: inset 0 0 0 1px var(--edge); overflow: hidden; }
+.log-r { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1.4fr) minmax(0, 1.6fr) 104px; gap: 20px; align-items: baseline; padding: 14px 24px; font-size: 14px; line-height: 20px; color: var(--tx-2); }
+.log-r.is-4 { grid-template-columns: minmax(0, 2.2fr) minmax(0, 2fr) minmax(0, 1.6fr) 104px; }
+.log-r + .log-r { border-top: 1px solid rgba(255, 255, 255, 0.09); }
+.log-h { padding-top: 12px; padding-bottom: 12px; font-size: 13px; font-weight: 500; color: var(--tx-3); }
+.log-r .lbl { display: none; }
+.log-n { color: #fff; font-weight: 500; font-size: 15px; text-decoration: none; }
+a.log-n:hover { text-decoration: underline; text-underline-offset: 3px; }
+.log .is-now { color: #fff; }
+.log-r a:not(.log-n) { color: #fff; text-underline-offset: 3px; text-decoration-color: rgba(255, 255, 255, 0.45); overflow-wrap: anywhere; }
+@media (max-width: 900px) {
+  .count { flex-wrap: wrap; padding: 12px 16px; }
+  .cnt-bar { flex-basis: 100%; order: 3; }
+  .cnt-ft { flex-wrap: wrap; padding: 0; }
+  .cnt-ann .ann { min-height: 44px; }
+  .mb-h h2 { font-size: 28px; line-height: 34px; }
+  .log-h { display: none; }
+  .log-r, .log-r.is-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; padding: 16px; }
+  .log-r > div:first-child { grid-column: 1 / -1; }
+  .log-r .lbl { display: block; }
+  .log-r > div:first-child .lbl { display: none; }
+}
+@media (max-width: 600px) {
+  .lock { width: 44px; padding: 0; justify-content: center; }
+  .lock span { display: none; }
+  .hbw, .hr, .kinds { min-width: 0; }
+  .kinds-in { grid-template-columns: repeat(var(--nk, 4), minmax(0, 1fr)); }
+  .kb { padding: 0 4px; font-size: 13px; }
+  .cnt-ft { flex: 1 1 100%; min-width: 0; order: 2; gap: 8px 16px; }
+}
