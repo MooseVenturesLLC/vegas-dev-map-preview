@@ -10,7 +10,7 @@
   'use strict';
   var SITE = 'https://vegasdevmap.com/';
   var here = (document.currentScript && document.currentScript.src) || location.href;
-  var DEFAULT_URL = new URL('../data/projects.json?v=1222115623', here).href;
+  var DEFAULT_URL = new URL('../data/projects.json?v=1222120739', here).href;
 
   var CATEGORIES = {
     nonTourism: { key: 'nonTourism', label: 'Non-Tourism', color: '#1c40b4', order: 1 },
@@ -102,6 +102,15 @@
     var ch = pending && pending.changes || {}, ids = {}, hide = {}, sets = {}, adds = [], okd = {};
     features.forEach(function (f) { ids[str((f.properties || {}).id) || str(f.id)] = true; });
     function put(id, field, v) { if (FIELDS[field] === 1 && str(v)) (sets[id] = sets[id] || {})[field] = str(v); }
+    /* a project moved to the parking lot is kept beside its own answer, as park.<item> (backend/CONTRACT.md): the newest of
+       the two counts, and a parked project is not on the map, exactly as one left out. note.<item> says nothing here. */
+    var when = {}, at = function (a) { return str(a && a.when); };
+    answers.forEach(function (a) { if (a.answer) when[a.key + '|' + a.item] = a; });
+    answers = answers.map(function (a) {
+      var item = str(a.item), other = when[a.key + '|' + (/^park\./.test(item) ? item.slice(5) : 'park.' + item)];
+      if (/^park\./.test(item)) return a.answer !== 'yes' || (other && at(other) > at(a)) ? null : { key: a.key, item: item.slice(5), answer: 'no' };
+      return other && at(other) >= at(a) ? null : a;
+    }).filter(Boolean);
     answers.forEach(function (a) {
       var m = /^map-(\d+)$/.exec(a.item || ''); if (m && a.answer === 'yes') okd[m[1]] = true;
       var c = ch[a.key + '|' + a.item]; if (!c) return;
