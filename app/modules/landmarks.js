@@ -16,7 +16,11 @@
   var HERE = (document.currentScript && document.currentScript.src || '').replace(/modules\/landmarks\.js.*$/, '');
   var IDS = [];
   try { var x = new XMLHttpRequest(); x.open('GET', HERE + 'models/landmarks.json', false); x.send();
-    if (x.status === 200) { var j = JSON.parse(x.responseText); if (Array.isArray(j)) IDS = j.filter(function (s) { return typeof s === 'string' && /^L-[a-z0-9-]+$/.test(s); }); } }
+    if (x.status === 200) { var j = JSON.parse(x.responseText); if (Array.isArray(j)) IDS = j.filter(function (s) {
+      if (typeof s === 'string') return /^L-[a-z0-9-]+$/.test(s);
+      /* an entry may also be { "id": "L-...", "lng": ..., "lat": ... }: its own place (not the rough point downtown) decides when
+         its file is read and when it shows (weekly zip code build, week 3: landmarks away from downtown) */
+      return !!s && typeof s === 'object' && typeof s.id === 'string' && /^L-[a-z0-9-]+$/.test(s.id) && isFinite(+s.lng) && isFinite(+s.lat) && s.lng !== null && s.lat !== null; }); } }
   catch (e) { IDS = []; }
   function fileOf(id) { return 'l-' + id.slice(2) + '.js'; }
 
@@ -30,7 +34,9 @@
       var self = this; this.ctx = ctx; this.queue = []; this.loading = 0; this.pending = 0;
       if (!window.DevKit || !window.VDMModels) { if (IDS.length) console.error('landmarks: the kit is not loaded'); this.items = []; return; }
       var w0 = ctx.geo.toWorld(ROUGH.lng, ROUGH.lat);
-      this.items = IDS.map(function (id) { return { id: id, state: 0, wx: w0.x, wz: w0.z, rough: true, r: null, node: null }; });
+      this.items = IDS.map(function (e) {
+        if (typeof e === 'string') return { id: e, state: 0, wx: w0.x, wz: w0.z, rough: true, r: null, node: null };
+        var we = ctx.geo.toWorld(+e.lng, +e.lat); return { id: e.id, own: true, state: 0, wx: we.x, wz: we.z, rough: false, r: null, node: null }; });
       if (ctx.shot && this.items.length) this.release = ctx.hold();
     },
     load: function (it) {
@@ -93,13 +99,14 @@
       var TINY = window.VX && VX.TIER === 'light' && !ctx.shot && ctx.query.get('cuts') !== '0', pxK = TINY ? (window.VX.H || 900) / 2 / Math.tan((ctx.camera.fov || 40) * Math.PI / 360) : 0;
       for (var i = 0; i < n; i++) { var it = this.items[i]; if (it.state === 9) continue;
         var de = Math.hypot(it.wx - V.eye.x, it.wz - V.eye.z), d3 = Math.hypot(de, ey), near = d3 < reach;
-        if (near) anyNear = true;
+        if (near && !it.own) anyNear = true;   // only plain (downtown) entries read the others; an entry with its own place loads by itself
+        if (near && it.own && it.state === 0) { it.state = 1; this.load(it); }
         if (near && it.state === 4) { it.state = 5; this.queue.push(it); }
         if (it.state === 1 || it.state === 2 || it.state === 5 || (near && it.state === 0)) waiting = true;
         if (it.node) { if (TINY) { var sz = Math.max(it.h || 0, it.r.bounds && it.r.bounds.r || 0, 20), px = sz * pxK / Math.max(1, Math.hypot(de, V.eye.y)); it.tiny = it.tiny ? px < 3.5 : px < 2.5; } else it.tiny = false;
           var vis = d3 < reach + 1000 && !it.tiny; if (it.node.parent.visible !== vis) it.node.parent.visible = vis;
           if (vis && it.r.update) { try { it.r.update(t, 0.033); } catch (e) {} } } }
-      if (anyNear) for (var k = 0; k < n; k++) if (this.items[k].state === 0) { this.items[k].state = 1; this.load(this.items[k]); }   // read every file once one is near (each is small)
+      if (anyNear) for (var k = 0; k < n; k++) if (this.items[k].state === 0 && !this.items[k].own) { this.items[k].state = 1; this.load(this.items[k]); }   // read every plain entry's file once one is near (each is small)
       var budget = ctx.shot ? 20 : 1; while (this.queue.length && budget-- > 0) this.build(this.queue.shift());
       if (this.release && !waiting && !this.queue.length && !this.loading && !this.pending) {
         // in a picture: let go once every landmark near the camera is built and seated (or none is near)

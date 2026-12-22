@@ -9,38 +9,133 @@
   "buildings": [
     {
       "name": "Plaza Hotel and Casino, south tower",
-      "point": [-115.1475, 36.170833],
+      "point": [
+        -115.1475,
+        36.170833
+      ],
       "height_m": 84.4,
       "was": "open map data: no height (render_height 5); OpenStreetMap way 206291998 (building part, no height tag)",
       "source": "FAA Digital Obstacle File, obstacle 32-000141, BLDG, AGL 277 ft, verified, action date 2014 day 152 (1 June 2014); read 2026-12-21"
     },
     {
       "name": "Plaza Hotel and Casino, north tower",
-      "point": [-115.146944, 36.171944],
+      "point": [
+        -115.146944,
+        36.171944
+      ],
       "height_m": 77.4,
       "was": "open map data: no height (render_height 5); OpenStreetMap way 34000107 (building part, no height tag)",
       "source": "FAA Digital Obstacle File, obstacle 32-000114, BLDG, AGL 254 ft, verified, action date 2014 day 152 (1 June 2014); read 2026-12-21"
     },
     {
       "name": "Bank of America Plaza (300 South 4th Street)",
-      "point": [-115.143889, 36.167222],
+      "point": [
+        -115.143889,
+        36.167222
+      ],
       "height_m": 76.5,
       "was": "open map data: no height (render_height 5); OpenStreetMap way 180483375 (no height tag)",
       "source": "FAA Digital Obstacle File, obstacle 32-000110, BLDG, AGL 251 ft, verified, action date 2014 day 152 (1 June 2014); read 2026-12-21"
     },
     {
       "name": "El Cortez Hotel and Casino, hotel tower",
-      "point": [-115.138617, 36.169592],
+      "point": [
+        -115.138617,
+        36.169592
+      ],
       "height_m": 66.4,
       "was": "open map data: no height (render_height 5); OpenStreetMap way 206147655 (building part, no height tag). The point is the part's centre; the FAA's own point (36.169444, -115.138611) lies about 16 m south of it, just outside the part's outline as the open map data draws it.",
       "source": "FAA Digital Obstacle File, obstacle 32-000120, BLDG, AGL 218 ft, verified, FAA study 1982AWP00672OE, action date 2014 day 152 (1 June 2014); read 2026-12-21"
     },
     {
       "name": "Lloyd D. George U.S. Courthouse (333 Las Vegas Boulevard South)",
-      "point": [-115.14302, 36.16653],
+      "point": [
+        -115.14302,
+        36.16653
+      ],
       "height_m": 29.3,
       "was": "open map data: no height (render_height 5); OpenStreetMap way 206147645 (no height tag)",
       "source": "United States Courts, 'Courthouses Win Architectural Awards', https://www.uscourts.gov/news/2016/11/15/courthouses-win-architectural-awards, published 2016-11-15, read 2026-12-21: 'the eight-story Lloyd D. George Courthouse'. Metres = 8 storeys x 3.66 m, the same rule the open map data uses to turn storeys into height (our conversion, not the source's figure)."
+    },
+    {
+      "name": "Thomas and Mack Center (UNLV arena)",
+      "point": [
+        -115.14429,
+        36.1049
+      ],
+      "height_m": 31.7,
+      "was": "open map data: no height (render_height 5) on the arena's 12,330 m2 outline; OpenStreetMap way 27146787 (no height tag)",
+      "source": "UNLV Athletics, Thomas and Mack Center facilities page, https://unlvrebels.com/sports/2018/5/18/facilities-unlv-m-baskbl-tmc-html, read 2026-12-21: \"Height from floor to ceiling is 104 feet\". Metres = 104 ft x 0.3048. Caution: this is the arena's inside height from its floor; the source does not say how far the floor lies below the street, so the outside height above the street may differ. Week 3 of the zip code build (UNLV)."
+    },
+    {
+      "name": "UNLV Student Union",
+      "point": [
+        -115.13869,
+        36.10599
+      ],
+      "height_m": 11.0,
+      "was": "open map data: no height (render_height 5); OpenStreetMap way 27525256 (no height tag)",
+      "source": "UNLV campus map, building page https://www.unlv.edu/maps/su, read 2026-12-21: \"Year Opened: 2007, Building Floors: 3\". Metres = 3 storeys x 3.66 m, the same rule the open map data uses to turn storeys into height (our conversion, not the source's figure). Week 3 of the zip code build (UNLV, zip codes 89154 and 89119)."
+    },
+    {
+      "name": "Frank and Estella Beam Hall (UNLV)",
+      "point": [
+        -115.14024,
+        36.106126
+      ],
+      "height_m": 18.3,
+      "was": "open map data: no height (render_height 5); OpenStreetMap way 27989848 (no height tag). The point is in the west wing, outside a smaller outline that overlaps the hall's middle.",
+      "source": "UNLV campus map, building page https://www.unlv.edu/maps/beh, read 2026-12-21: \"Year Opened: 1983, Building Floors: 5\". Metres = 5 storeys x 3.66 m, the same rule the open map data uses to turn storeys into height (our conversion, not the source's figure). Week 3 of the zip code build (UNLV, zip codes 89154 and 89119)."
+    },
+    {
+      "name": "Greenspun Hall (UNLV)",
+      "point": [
+        -115.13794,
+        36.10498
+      ],
+      "height_m": 18.3,
+      "was": "open map data: no height (render_height 5); OpenStreetMap way 27989850 (no height tag)",
+      "source": "UNLV campus map, building page https://www.unlv.edu/maps/gua, read 2026-12-21: \"Year Opened: 2008, Building Floors: 5\". Metres = 5 storeys x 3.66 m, the same rule the open map data uses to turn storeys into height (our conversion, not the source's figure). Week 3 of the zip code build (UNLV, zip codes 89154 and 89119)."
+    },
+    {
+      "name": "Hospitality Hall (UNLV)",
+      "point": [
+        -115.14109,
+        36.10621
+      ],
+      "height_m": 14.6,
+      "was": "open map data: no height (render_height 5); OpenStreetMap way 965826317 (no height tag)",
+      "source": "UNLV campus map, building page https://www.unlv.edu/maps/hos, read 2026-12-21: \"Year Opened: 2018, Building Floors: 4\". Metres = 4 storeys x 3.66 m, the same rule the open map data uses to turn storeys into height (our conversion, not the source's figure). Week 3 of the zip code build (UNLV, zip codes 89154 and 89119)."
+    },
+    {
+      "name": "Science and Engineering Building (UNLV)",
+      "point": [
+        -115.14155,
+        36.11078
+      ],
+      "height_m": 14.6,
+      "was": "open map data: no height (render_height 5); OpenStreetMap way 1420625543 (no height tag)",
+      "source": "UNLV campus map, building page https://www.unlv.edu/maps/seb, read 2026-12-21: \"Year Opened: 2009, Building Floors: 4\". Metres = 4 storeys x 3.66 m, the same rule the open map data uses to turn storeys into height (our conversion, not the source's figure). Week 3 of the zip code build (UNLV, zip codes 89154 and 89119)."
+    },
+    {
+      "name": "Advanced Engineering Building (UNLV)",
+      "point": [
+        -115.14063,
+        36.10997
+      ],
+      "height_m": 11.0,
+      "was": "open map data: no height (render_height 5); OpenStreetMap way 1377281802 (no height tag)",
+      "source": "UNLV campus map, building page https://www.unlv.edu/maps/aeb, read 2026-12-21: \"Year Opened: 2024, Building Floors: 3\". Metres = 3 storeys x 3.66 m, the same rule the open map data uses to turn storeys into height (our conversion, not the source's figure). Week 3 of the zip code build (UNLV, zip codes 89154 and 89119)."
+    },
+    {
+      "name": "Regency Towers, Las Vegas Country Club (3111 Bel Air Drive)",
+      "point": [
+        -115.14129,
+        36.13332
+      ],
+      "height_m": 86.3,
+      "was": "open map data: render_height 97 (OpenStreetMap way 656398429: height 97, building:levels 28, no source)",
+      "source": "FAA Digital Obstacle File, obstacle 32-000038, BLDG, AGL 283 ft, verified, action date 2016 day 116 (25 April 2016); read 2026-12-21"
     }
   ]
 }

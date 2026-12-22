@@ -32,7 +32,9 @@
   var mod = { id: 'devmodels', items: {}, built: 0,
     init: function (ctx) {
       var self = this, T = ctx.THREE, K = window.DevKit, VM = window.VDMModels; if (!K || !VM) { console.error('devmodels: the kit is not loaded'); return; }
-      K.config({ lite: !!ctx.quality.phone, ground: (window.VX && VX.ground) || null, sky: (window.VX && VX.sky) || null });
+      /* design first (owner, 2026-12-21): every model shows its finished design, Planned and Under Construction alike; the kit keeps
+         the real status for the outline and one crane. &forms=site in the address gives back the old work-site forms. */
+      K.config({ lite: !!ctx.quality.phone, ground: (window.VX && VX.ground) || null, sky: (window.VX && VX.sky) || null, forms: ctx.query.get('forms') === 'site' ? 'site' : 'design' });
       var gb = ctx.guideBox;
       MAN.forEach(function (m) { var w = ctx.geo.toWorld(m.lng, m.lat); m.wx = w.x; m.wz = w.z;
         m.inGuide = !!(gb && w.x > gb.x0 && w.x < gb.x1 && w.z > gb.z0 && w.z < gb.z1);

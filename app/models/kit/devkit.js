@@ -999,7 +999,11 @@ K.begin = function (info, opts) {
   var ctx = { place: place, buildings: opts.buildings || [] };
   var R = { ctx: ctx, info: info, place: place, hex: hex, M: new MB(), G: new GB(), used: {}, fps: [], pools: [], poolReg: [], spill: [],
     rand: rng(hashStr(place.id + ':' + (opts.seed || 0))), front: 0,
-    status: /under/i.test(info.status || '') ? 'uc' : 'planned', cat: info.color || CAT[info.category] || '#5ba727' };
+    status: 'planned', realStatus: /under/i.test(info.status || '') ? 'uc' : 'planned', cat: info.color || CAT[info.category] || '#5ba727' };
+  /* design first (owner, 2026-12-21): every model is built in its finished-design form whatever its status (R.status is 'planned'
+     for all); the real status stays in R.realStatus, which the site outline (solid when under construction) and the one sign of
+     work (a tower crane beside a tall model, R.finish) follow. K.config({forms: 'site'}) gives back the old work-site forms. */
+  R.designFirst = CFG.forms !== 'site'; if (!R.designFirst) R.status = R.realStatus;
   blvdSegs(opts.street);
   var mt = Object.assign({}, typeof opts.material === 'string' ? (MAT[opts.material] || {}) : (opts.material || {}));
   R.mat = { stone: mt.stone || '#d8ccb6', glass: mt.glass || '#3c4858', coat: mt.coat == null ? .3 : mt.coat, light: mt.light || lightOf(hex), hasLight: !!mt.light, podium: mt.podium || mt.stone || '#bcb2a2' };
@@ -1868,7 +1872,7 @@ K.begin = function (info, opts) {
   /* tower crane: o = {y0: base height (a roof), h: mast height above y0, jib: m, counter: m, rot: jib direction (radians, CCW
      from east), mast: m, color, led: lit jib (true), trolley: 0..1, drop: hook drop m, head: tower head m (0 = flat top)} */
   R.crane = function (x, y, o) {
-    o = o || {}; var y0 = o.y0 || 0, H = o.h || 60, mw = o.mast || 2, jl = o.jib || 50, cj = o.counter || Math.max(12, jl * .3), rot = o.rot == null ? R.rand() * TAU : o.rot;
+    R._nCrane = (R._nCrane || 0) + 1; o = o || {}; var y0 = o.y0 || 0, H = o.h || 60, mw = o.mast || 2, jl = o.jib || 50, cj = o.counter || Math.max(12, jl * .3), rot = o.rot == null ? R.rand() * TAU : o.rot;
     var paint = o.color || '#e3b31c', Lm = R.L.lattice(paint, .5, mw), Lj = R.L.lattice(paint, .5, 1.7), Lg = R.L.concrete(.02, '#7b7770'), Ld = R.L.paint('#3a3c42', .03);
     var c = Math.cos(rot), s = Math.sin(rot);
     if (y0 < .5) R.box(x, y, 0, mw * 2.8, mw * 2.8, 1.2, rot, Lg, Lg);
@@ -2246,7 +2250,7 @@ K.begin = function (info, opts) {
   /* mobile (truck) crane: carrier with outriggers, turret, telescopic boom raised at angle (degrees) to length boom, slewed by slew
      (radians, from the carrier's heading); o = {boom 32, angle 55, slew 0, color (boom paint), hook drop} */
   R.mobileCrane = function (x, y, rot, o) {
-    o = o || {}; var c = Math.cos(rot), s = Math.sin(rot), Y = R.L.paint(o.color || '#e8b81c', .05), W = R.L.paint('#dcdcd8', .04), Dk = R.L.paint('#2a2a2c', .02);
+    R._nCrane = (R._nCrane || 0) + 1; o = o || {}; var c = Math.cos(rot), s = Math.sin(rot), Y = R.L.paint(o.color || '#e8b81c', .05), W = R.L.paint('#dcdcd8', .04), Dk = R.L.paint('#2a2a2c', .02);
     var P = function (u, v) { return [x + u * c - v * s, y + u * s + v * c]; }, B = function (u, v, h0, w, d, hh, L) { var p = P(u, v); R.box(p[0], p[1], h0, w, d, hh, rot, L, L); };
     B(0, 0, .9, 11.5, 2.6, 1.1, Y); B(5.2, 0, .9, 2.2, 2.6, 2.4, W); B(6.3, 0, 2.2, .05, 2.0, .8, R.L.light('#ffe2b8', .3));
     [-3.6, -1.2, 1.4, 3.8].forEach(function (u) { [1.1, -1.1].forEach(function (v) { B(u, v, 0, 1.2, .5, 1.1, Dk); }); });
@@ -2261,7 +2265,7 @@ K.begin = function (info, opts) {
   /* crawler crane: tracks, body, counterweight, lattice boom at angle (degrees) to length boom with pendant lines, hook;
      o = {boom 60, angle 62, color (paint), jib (luffing jib m, 0)} */
   R.crawlerCrane = function (x, y, rot, o) {
-    o = o || {}; var c = Math.cos(rot), s = Math.sin(rot), Y = R.L.paint(o.color || '#c8281c', .05), Dk = R.L.paint('#2a2a2c', .02), Lt = R.L.lattice(o.color || '#c8281c', .2, 1.8);
+    R._nCrane = (R._nCrane || 0) + 1; o = o || {}; var c = Math.cos(rot), s = Math.sin(rot), Y = R.L.paint(o.color || '#c8281c', .05), Dk = R.L.paint('#2a2a2c', .02), Lt = R.L.lattice(o.color || '#c8281c', .2, 1.8);
     var P = function (u, v) { return [x + u * c - v * s, y + u * s + v * c]; }, B = function (u, v, h0, w, d, hh, L) { var p = P(u, v); R.box(p[0], p[1], h0, w, d, hh, rot, L, L); };
     B(0, 2.6, 0, 9, 1.2, 1.3, Dk); B(0, -2.6, 0, 9, 1.2, 1.3, Dk); B(0, 0, .5, 4, 4, .9, Dk);
     B(-.5, 0, 1.4, 6, 3.6, 2.6, Y); B(-4.2, 0, 1.4, 2.4, 3.8, 3.2, R.L.concrete(.02, '#77736c')); B(1.8, 1.4, 1.6, 1.6, 1.0, 2.0, Y);
@@ -2412,8 +2416,9 @@ K.begin = function (info, opts) {
      dashed line. Status and colour come from info (R.status, R.cat) unless given. o = {status 'uc'|'planned', color, pad
      (true), padColor, feather, width (1.1 m), k (light), dash [7, 5], halo (.12)} */
   R.site = function (shape, o) {
-    o = o || {}; var ring = toRing(shape), uc = (o.status || R.status) === 'uc', col = o.color || R.cat, w = o.width || 1.1, y = .2;
-    if (o.pad !== false) R.pad(offset(ring, 1.5), { color: isDay() ? (o.padColorDay || (uc ? '#9a8668' : '#8c8274')) : (o.padColor || (uc ? '#26221b' : '#1d1e22')), feather: o.feather, alpha: o.padAlpha == null ? (isDay() ? (uc ? .22 : .14) : null) : o.padAlpha });
+    o = o || {}; var ring = toRing(shape), uc = (o.status || R.realStatus) === 'uc', col = o.color || R.cat, w = o.width || 1.1, y = .2;
+    var pu = (o.status || R.status) === 'uc';   // the pad follows the form drawn (a finished design stands on finished ground), the outline the real status
+    if (o.pad !== false) R.pad(offset(ring, 1.5), { color: isDay() ? (o.padColorDay || (pu ? '#9a8668' : '#8c8274')) : (o.padColor || (pu ? '#26221b' : '#1d1e22')), feather: o.feather, alpha: o.padAlpha == null ? (isDay() ? (pu ? .22 : .14) : null) : o.padAlpha });
     var L = R.L.light(col, o.k || 1.7), n = ring.length, dash = o.dash || [7, 5], per = dash[0] + dash[1], u = 0;
     var inner = offset(ring, w / 2), outer = offset(ring, -w / 2);
     for (var i = 0; i < n; i++) { var a = ring[i], b = ring[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -2458,7 +2463,50 @@ K.begin = function (info, opts) {
   R.muted = function (fn) { fn(); };   // Guide API kept for copied code: no overview muting here
   /* R.finish() -> {group, body, glow, update(t), setHover(on), setDim(k), state, offset, bounds:{r, h, x, z}, stats, spill, site}
      group holds 2 meshes (body + glow/ground), in local metres: X east, Y up, Z south (Z = -north). */
+  /* the one sign of work (design first): an Under Construction model whose buildings stand over 30 m gets ONE tower crane beside
+     its tallest part, its mast on open ground (or the lowest roof next to it), its jib above the top, so it never cuts through
+     the model. Placed away from the west face the map looks at. Nothing for low models, for renovations (archetype), for
+     models that draw a crane of their own, or when K.noCrane[id] is set. Returns the crane's spot or null. */
+  K.noCrane = K.noCrane || {};
+  R.workSign = function () {
+    if (!R.designFirst || R.realStatus !== 'uc' || R._nCrane || K.noCrane[place.id] || /renovation/i.test(info._arch || '')) return null;   // a renovation keeps the building that stands: no crane over it
+    var M0 = R.M, P = M0.p, KK = M0.k, I = M0.i, nv = M0.cnt, v, k, top = 0;
+    var skip = {}; [KIND.LIGHT, KIND.LATTICE, KIND.LEAF, KIND.SIGN, KIND.CANVAS, KIND.SCAFFOLD, KIND.HOARD, KIND.PAD, KIND.ROAD, KIND.WATER, KIND.LAWN, KIND.TURF].forEach(function (q) { skip[q] = 1; });
+    for (v = 0; v < nv; v++) { k = Math.round(KK[v * 4]); if (skip[k]) continue; if (P[v * 3 + 1] > top) top = P[v * 3 + 1]; }
+    if (top < 30) return null;
+    var b = [1e9, 1e9, -1e9, -1e9];   // the tall part, data space (x east, y north)
+    for (v = 0; v < nv; v++) { k = Math.round(KK[v * 4]); if (skip[k] || P[v * 3 + 1] < top * .6) continue; var px = P[v * 3], py = -P[v * 3 + 2];
+      if (px < b[0]) b[0] = px; if (py < b[1]) b[1] = py; if (px > b[2]) b[2] = px; if (py > b[3]) b[3] = py; }
+    var tris = [], X0 = b[0] - 36, X1 = b[2] + 36, Y0 = b[1] - 36, Y1 = b[3] + 36;   // everything solid over 1.5 m near the tall part, to find the ground under a mast spot
+    for (var t = 0; t < I.length; t += 3) { var a = I[t], bb = I[t + 1], c = I[t + 2]; k = Math.round(KK[a * 4]); if (skip[k] || k === KIND.PLANT) continue;
+      var h = Math.max(P[a * 3 + 1], P[bb * 3 + 1], P[c * 3 + 1]); if (h < 1.5) continue;
+      if (Math.max(P[a * 3], P[bb * 3], P[c * 3]) < X0 || Math.min(P[a * 3], P[bb * 3], P[c * 3]) > X1 || -Math.min(P[a * 3 + 2], P[bb * 3 + 2], P[c * 3 + 2]) < Y0 || -Math.max(P[a * 3 + 2], P[bb * 3 + 2], P[c * 3 + 2]) > Y1) continue;
+      tris.push(P[a * 3], -P[a * 3 + 2], P[bb * 3], -P[bb * 3 + 2], P[c * 3], -P[c * 3 + 2], h); }
+    function under(x, y, rr) { var m = 0; for (var i = 0; i < tris.length; i += 7) { if (tris[i + 6] <= m) continue;
+      var ax = tris[i], ay = tris[i + 1], bx = tris[i + 2], by = tris[i + 3], cx = tris[i + 4], cy = tris[i + 5];
+      if (Math.max(ax, bx, cx) < x - rr || Math.min(ax, bx, cx) > x + rr || Math.max(ay, by, cy) < y - rr || Math.min(ay, by, cy) > y + rr) continue;
+      var d = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy); if (Math.abs(d) < 1e-6) continue;
+      for (var q = 0; q < 5; q++) { var X = x + (q === 1 ? rr : q === 2 ? -rr : 0), Y = y + (q === 3 ? rr : q === 4 ? -rr : 0);
+        var l1 = ((by - cy) * (X - cx) + (cx - bx) * (Y - cy)) / d, l2 = ((cy - ay) * (X - cx) + (ax - cx) * (Y - cy)) / d;
+        if (l1 >= -.01 && l2 >= -.01 && l1 + l2 <= 1.01) { m = tris[i + 6]; break; } } }
+      return m; }
+    var cx0 = (b[0] + b[2]) / 2, cy0 = (b[1] + b[3]) / 2, hw = (b[2] - b[0]) / 2, hd = (b[3] - b[1]) / 2, rot0 = (+info._rot || 0) * PI / 180, best = null;
+    [6, 11, 18, 28].forEach(function (gap) {
+      for (var i = 0; i < 8; i++) { var dx = [1, 1, 0, -1, -1, -1, 0, 1][i], dy = [0, 1, 1, 1, 0, -1, -1, -1][i];
+        var x = cx0 + dx * (hw + gap), y = cy0 + dy * (hd + gap), base = under(x, y, 2.5);
+        if (base > top - 18) continue;
+        var wa = Math.atan2(dy, dx) + rot0, west = -Math.cos(wa);   // 1 = the crane would stand in front of the west face the map looks at
+        var sc = base * 1.5 + gap * .8 + (west > .3 ? 40 * west : 0) + (dx && dy ? 3 : 0);
+        if (!best || sc < best.sc) best = { sc: sc, x: x, y: y, base: base }; } });
+    if (!best) return null;
+    var jx = cx0 - best.x, jy = cy0 - best.y, reach = Math.hypot(jx, jy) + Math.max(hw, hd) * .7 + 4, jib = Math.max(30, Math.min(62, reach));
+    var H = top + Math.max(7, top * .07) - best.base;
+    M0.ao = 0; M0.cor = null;
+    R.crane(best.x, best.y, { y0: best.base, h: H, jib: jib, rot: Math.atan2(jy, jx) });
+    return best;
+  };
   R.finish = function () {
+    try { R.workSign(); } catch (e) { console.error('DevKit ' + place.id + ': sign of work: ' + e.message); }
     if (R._autoHoist && !R._nHoist) R._autoHoist.forEach(function (h) { R.hoist(h[0], h[1], h[2], h[3], h[4], { _auto: true }); });
     var M2 = R.M, nv = M2.cnt, g = new T.BufferGeometry(), P = M2.p, I = M2.i, KK = M2.k;
     if (!nv) { R.box(0, 0, 0, .01, .01, .01, 0, R.L.light('#000', 0)); nv = M2.cnt; }
@@ -2625,6 +2673,7 @@ VM.file = function (id) { return 'p-' + String(id) + '.js'; };
 VM.build = function (id, info) {
   var d = VM.defs[String(id)]; if (!d || typeof d.build !== 'function') return null;
   info = Object.assign({ id: String(id), name: d.name || '', status: d.status || 'Planned' }, info || {});
+  info._rot = d.rot || 0; info._arch = d.archetype || '';   // the turn the placer gives the model, so the kit's sign of work can keep off the face the map looks at
   if (!info.color) info.color = CAT[info.category] || CAT[d.category] || '#5ba727';
   var t0 = (window.performance ? performance.now() : 0), r;
   try { r = d.build(K, info); } catch (e) { console.error('VDMModels ' + id + ' failed: ' + (e && e.stack || e)); return null; }
