@@ -1715,11 +1715,11 @@
 "description": "The Southern Nevada Forensic Facility is a new secure psychiatric hospital being built by the State of Nevada on the Southern Nevada Adult Mental Health Services campus in Las Vegas. The four-story, 327,000-square-foot hospital will have 298 beds for court-ordered competency restoration and will replace aging facilities from the 1970s and 1980s.",
 "lng": -115.22679,
 "lat": 36.15512,
-"clear": 70.0,
+"clear": 95.0,
 "rot": 0.0,
 "offset": [
-0.0,
-0.0
+-22.0,
+48.0
 ]
 },
 {
@@ -1760,11 +1760,11 @@
 "description": "UNLV plans a new four-story home for the Lee Business School on its main campus along Maryland Parkway, as the school outgrows its longtime home. The state and the university have committed part of the cost, and UNLV is raising private funds before breaking ground.",
 "lng": -115.137671,
 "lat": 36.108119,
-"clear": 45.0,
+"clear": 40.0,
 "rot": 0.0,
 "offset": [
--43.0,
--65.0
+-70.0,
+-71.0
 ]
 }
 ]

@@ -153,6 +153,7 @@
       "stories",
       "height_ft"
     ],
+    "left_out": [{"fid": 1193, "point": [-115.144995, 36.163262], "city": "22 storeys, 220 ft", "why": "disputed: a sale listing's search summary gives 7 storeys, 81,240 sq ft, built 1985 (the page refused our reader); the FAA file has no entry; a Wikimedia Commons picture looking south down the boulevard shows only low buildings there (inference); the tower the layer seems to mean, the Newport Lofts, stands at 200 Hoover Ave. Left to the map's own height until a source settles it (step 2, 2026-12-22)."}],
     "rows": [
       [-115.164202,36.173667,4.9,"F",1579,1,16],
       [-115.164107,36.173915,4.9,"F",1573,1,16],
@@ -1999,7 +2000,6 @@
       [-115.145212,36.16272,4.3,"F",1181,1,14],
       [-115.14505,36.16292,4.3,"F",1379,1,14],
       [-115.145071,36.162808,6.1,"F",886,2,20],
-      [-115.144995,36.163262,67.1,"F",1193,22,220],
       [-115.146354,36.164416,10.7,"F",1869,3,35],
       [-115.145705,36.164459,10.7,"F",1077,3,35],
       [-115.145024,36.164132,16.8,"F",3590,5,55],
