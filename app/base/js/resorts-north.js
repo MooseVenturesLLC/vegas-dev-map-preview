@@ -560,28 +560,423 @@ SR.builders['strat'] = function (ctx) {
 };
 
 /* ========================================================================================== */
-/*  LAS VEGAS CONVENTION CENTER: enormous low halls, clean pale roofs, long skylight strips,   */
-/*  plant in rows, the West Hall with its sweeping canopy toward the south-west.               */
+/*  LAS VEGAS CONVENTION CENTER, rebuilt 2026-12-22 from its published pictures and plans       */
+/*  (sources, sizes and what is assumed: models/notes-lvcc.md).                                 */
+/*  West Hall: exhibit block, meeting block with four white fins, triangular atrium under the    */
+/*  white arched roof with its triangular openings, the ribbon round it and over the Paradise    */
+/*  Road bridge. North, Central and South halls at their published clear heights plus a roof     */
+/*  depth; the 2026 grand lobby with its arched ribbon; the C1 concourse; the grounds.           */
+/*  All helpers live inside this builder; nothing else on the Strip uses them.                   */
 /* ========================================================================================== */
 SR.builders['lvcc'] = function (ctx) {
-  var col = ctx.place.color || '#a0aec2';
-  var R = K.begin(ctx, { color: '#dfe8f5' });
-  function hall(fp, pitch) {
-    R.mass(fp, { facade: 'podium', roof: 'none', parapet: 1.1, color: '#dfe8f5' });
-    var rr = K.offset(fp.o, .45), hh = fp.h.map(function (h) { return K.offset(h, .45); });
-    var rot = K.obb(fp.o).rot; rot = Math.round(rot / (PI / 2)) * (PI / 2);
-    R.cap(rr, hh, fp.t, R.L.roof(.005, rot));   // white membrane like the real halls, at roof brightness (sky glow only)
-    var st = skyStrips(R, rr, hh, fp.t, rot, pitch, 6, R.L.glassRoof('#e3ecff', .03), 0);
-    plantRows(R, rr, hh, fp.t, rot, pitch, pitch / 2, 14, st);
+  var R = K.begin(ctx, { color: '#dfe8f5' }), M = R.M, KD = K.KIND, look = K.look;
+  R.noRoofName = true;
+
+  /* ---- looks: daylight colours under the sky, the scene adds the sun ---- */
+  var white = look(KD.TRIM, '#cfdcf4', .085, 0, 0, '#f1f0ec'), whiteW = look(KD.TRIM, '#dfe4f0', .05, 0, 0, '#eceae5'),
+    cream = look(KD.TRIM, '#ffdcae', .3, 0, 0, '#f2ece0'), creamHi = look(KD.TRIM, '#ffd7a4', .46, 0, 0, '#f4eee2'),
+    creamLo = look(KD.TRIM, '#ffe2bc', .16, 0, 0, '#ebe6dc'),
+    grey = look(KD.TRIM, '#ccd4e2', .03, 0, 0, '#a9adb3'), greyD = look(KD.TRIM, '#ccd4e2', .02, 0, 0, '#74787f'),
+    wall = look(KD.TRIM, '#d4dae6', .035, 0, 0, '#c3c5c7'), wallB = look(KD.TRIM, '#d4dae6', .02, 0, 0, '#8d8f92'),
+    metal = look(KD.TRIM, '#c4d0e0', .03, 0, 0, '#5d666e'), dark = look(KD.LIGHT, '#141820', .5), seam = look(KD.TRIM, '#c0c8d8', .01, 0, 0, '#8f918f'),
+    paving = look(KD.TRIM, '#cfdcf4', .075, 0, 0, '#aaa59b'), asphalt = look(KD.TRIM, '#cfd8ea', .11, 0, 0, '#737376'),
+    gravel = look(KD.TRIM, '#d8dcec', .05, 0, 0, '#a88d78'), pv = look(KD.TRIM, '#8fb0e8', .03, 0, 0, '#3d5f92'),
+    paint = look(KD.TRIM, '#d8dee8', .03, 0, 0, '#d8d8d2'), bronze = look(KD.TRIM, '#c8cede', .01, 0, 0, '#54585e');
+  // lit glass, brighter and warmer near the floor, sea green above (the published dusk pictures)
+  function glow(hex, k) { return look(KD.GLASSROOF, hex, k); }
+  var gLow = glow('#ffe6c2', .46), gMid = glow('#dfe9d8', .25), gUp = glow('#9fcfcb', .15), gTop = glow('#7fb8c0', .1), gBox = glow('#5fa3ab', .13), gBoxL = glow('#cfe3d6', .24);
+
+  /* ---- small geometry kit: points are [x, y, h] ---- */
+  function face(P, L, hint, uv) {
+    var A = P[0], B = P[1], D = P[P.length - 1], ux = B[0] - A[0], uy = B[2] - A[2], uz = -(B[1] - A[1]), vx = D[0] - A[0], vy = D[2] - A[2], vz = -(D[1] - A[1]);
+    if (P.length > 3) { var E = P[2]; ux = E[0] - A[0]; uy = E[2] - A[2]; uz = -(E[1] - A[1]); vx = D[0] - B[0]; vy = D[2] - B[2]; vz = -(D[1] - B[1]); }
+    var nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = Math.hypot(nx, ny, nz); if (l < 1e-6) return; nx /= l; ny /= l; nz /= l;
+    if (nx * hint[0] + ny * hint[2] - nz * hint[1] < 0) { nx = -nx; ny = -ny; nz = -nz; }
+    var id = P.map(function (p, k) { var q = uv ? uv[k] : [p[0], p[1]]; return M.v(p[0], p[2], p[1], nx, ny, nz, q[0], q[1], L); });
+    for (var k = 1; k < id.length - 1; k++) M.tri(id[0], id[k], id[k + 1], nx, ny, nz);
   }
-  var main = pick(R, 1843, 1741, function (f) { return f.area > 50000; }); if (main) hall(main, 48);
-  var west = pick(R, 1300, 2150, function (f) { return f.area > 30000; }); if (west) hall(west, 42);
-  // West Hall's sweeping canopy: a roof-level slab over the south-west entrance plaza
-  var can = pick(R, 1300, 1975, function (f) { return f.b > 3; });
-  if (can && can.b > 3 && west) { R.use(can); R.canopy(can.o, west.t - 1.6, west.t + .2, { ground: 0, color: '#dfe8f5', fascia: .9, soffit: .55, pool: .18, top: '#cfd9e6' }); }
+  var UP = [0, 0, 1], DN = [0, 0, -1];
+  function mix(a, b, t) { return a + (b - a) * t; }
+  function lerp(a, b, t) { return a.map(function (v, i) { return mix(v, b[i], t); }); }
+  function sm(t) { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); }
+  /* Catmull-Rom through rows of numbers, n steps a span */
+  function spline(C0, n) {
+    var out = [];
+    for (var i = 0; i < C0.length - 1; i++) { var p0 = C0[Math.max(0, i - 1)], p1 = C0[i], p2 = C0[i + 1], p3 = C0[Math.min(C0.length - 1, i + 2)];
+      for (var s = 0; s < n; s++) { var t = s / n, t2 = t * t, t3 = t2 * t;
+        out.push(p1.map(function (v, k) { return .5 * (2 * v + (p2[k] - p0[k]) * t + (2 * p0[k] - 5 * v + 4 * p2[k] - p3[k]) * t2 + (3 * v - p0[k] - 3 * p2[k] + p3[k]) * t3); })); } }
+    out.push(C0[C0.length - 1].slice()); return out;
+  }
+  /* outward hint of a wall a->b for a path that keeps the building on its left */
+  function outOf(a, b) { return [b[1] - a[1], -(b[0] - a[0]), 0]; }
+  /* the white ribbon: rows [ox, oy, ix, iy, h]: top, upright fascia, sloped underside, lit soffit, inner edge */
+  var TH = 1.25, DP = 2.5;
+  function ribbon(rows, n, o) {
+    o = o || {}; var S = spline(rows, n || 4);
+    for (var i = 0; i < S.length - 1; i++) {
+      var a = S[i], b = S[i + 1], oa = [a[0], a[1]], ia = [a[2], a[3]], ob = [b[0], b[1]], ib = [b[2], b[3]], ha = a[4], hb = b[4];
+      var hint = [(oa[0] + ob[0] - ia[0] - ib[0]) / 2, (oa[1] + ob[1] - ia[1] - ib[1]) / 2, 0], back = [-hint[0], -hint[1], 0];
+      var ka = lerp(oa, ia, .26), kb = lerp(ob, ib, .26);
+      face([oa.concat(ha), ob.concat(hb), ib.concat(hb), ia.concat(ha)], white, UP);
+      face([oa.concat(ha), ob.concat(hb), ob.concat(hb - TH), oa.concat(ha - TH)], white, hint);
+      face([oa.concat(ha - TH), ob.concat(hb - TH), kb.concat(hb - DP), ka.concat(ha - DP)], creamLo, [hint[0] * .2, hint[1] * .2, -9]);
+      face([ka.concat(ha - DP), kb.concat(hb - DP), ib.concat(hb - DP), ia.concat(ha - DP)], cream, DN);
+      if (o.inner !== false) face([ia.concat(ha), ib.concat(hb), ib.concat(hb - DP), ia.concat(ha - DP)], white, back);
+    }
+    [S[0], S[S.length - 1]].forEach(function (a, e) { if (o.caps && o.caps[e] === 0) return; var q = e ? S[S.length - 2] : S[1], hh = [a[0] - q[0], a[1] - q[1], 0];
+      face([[a[0], a[1], a[4]], [a[2], a[3], a[4]], [a[2], a[3], a[4] - DP], [mix(a[0], a[2], .26), mix(a[1], a[3], .26), a[4] - DP], [a[0], a[1], a[4] - TH]], white, hh); });
+    return S;
+  }
+  /* a curtain wall along a path [[x, y, top], ...] (building on the left): rows of glass that end at the sloping top,
+     thin metal mullions every mu metres and transoms at the row lines, both real geometry */
+  function curtain(path, y0, rows, o) {
+    o = o || {}; var u = 0, mu = o.mu || 3.05, next = 0;
+    for (var i = 0; i < path.length - 1; i++) {
+      var a = path[i], b = path[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < .05) continue;
+      var hint = outOf(a, b), nl = Math.hypot(hint[0], hint[1]), nx = hint[0] / nl, ny = hint[1] / nl, rot = Math.atan2(b[1] - a[1], b[0] - a[0]);
+      for (var r = 0; r < rows.length; r++) {
+        var lo = r ? rows[r - 1][0] : y0, hi = rows[r][0], ta = Math.min(hi, a[2]), tb = Math.min(hi, b[2]); if (r === rows.length - 1) { ta = a[2]; tb = b[2]; }
+        var la = Math.min(lo, a[2]), lb = Math.min(lo, b[2]); if (ta - la < .02 && tb - lb < .02) continue;
+        face([[a[0], a[1], la], [b[0], b[1], lb], [b[0], b[1], tb], [a[0], a[1], ta]], rows[r][1], hint, [[u, la], [u + l, lb], [u + l, tb], [u, ta]]);
+        if (r && la > y0 && lb > y0 && o.tr !== 0) R.box((a[0] + b[0]) / 2 + nx * .12, (a[1] + b[1]) / 2 + ny * .12, lo - .11, l, .24, .22, rot, metal, metal);
+      }
+      while (next <= u + l) { var t = (next - u) / l, h = mix(a[2], b[2], t) - y0; if (t >= 0 && h > .5) R.box(mix(a[0], b[0], t) + nx * .16, mix(a[1], b[1], t) + ny * .16, y0, .16, .32, h, rot, metal, null, true); next += mu; }
+      u += l;
+    }
+  }
+  function column(x, y, r, y0, y1, L) { R.cyl(x, y, r, y0, y1, 8, L || whiteW); }
+  /* a leaning square tube between two points */
+  function strut(a, b, w, L) {
+    var dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, sx = -dy / l * w / 2, sy = dx / l * w / 2, fx = dx / l * w / 2, fy = dy / l * w / 2;
+    var c = function (p, i, j) { return [p[0] + sx * i + fx * j, p[1] + sy * i + fy * j, p[2]]; };
+    [[1, 1, 1, -1, sx, sy], [-1, -1, -1, 1, -sx, -sy], [1, 1, -1, 1, fx, fy], [1, -1, -1, -1, -fx, -fy]].forEach(function (q) { face([c(a, q[0], q[1]), c(a, q[2], q[3]), c(b, q[2], q[3]), c(b, q[0], q[1])], L, [q[4], q[5], 0]); });
+  }
+  function vpair(x, y, y0, y1, dx, dy) { strut([x, y, y0], [x - dx, y - dy, y1], .75, grey); strut([x, y, y0], [x + dx, y + dy, y1], .75, grey); }
+  /* white entrance portal: two cheeks and a slab, doors lit behind; runs along a->b, stands d out */
+  function portal(a, b, d, h) {
+    var hint = outOf(a, b), l = Math.hypot(hint[0], hint[1]), nx = hint[0] / l, ny = hint[1] / l, rot = Math.atan2(b[1] - a[1], b[0] - a[0]), cx = (a[0] + b[0]) / 2 + nx * d / 2, cy = (a[1] + b[1]) / 2 + ny * d / 2;
+    R.box(cx, cy, h - .9, l, d, .9, rot, white, white);
+    R.cap(K.rect(cx, cy, l - 1, d - .3, rot), [], h - .92, look(KD.LIGHT, '#ffe2b4', .9), true);
+    [-1, 1].forEach(function (s) { R.box(cx + Math.cos(rot) * s * (l / 2 - .5), cy + Math.sin(rot) * s * (l / 2 - .5), 0, 1, d, h - .9, rot, white, white); });
+    R.glow(cx + nx * 3, cy + ny * 3, .3, l * .55, d + 5, rot, '#ffe0b0', .16);
+  }
+  /* roof: white membrane, no invented yards; a low coping */
+  var roofW = look(KD.TRIM, '#cfdcf4', .068, 0, 0, '#e6e5e0'), roofA = look(KD.TRIM, '#cfdcf4', .068, 0, 0, '#e0dfd9'), roofB = look(KD.TRIM, '#cfdcf4', .068, 0, 0, '#ecebe7'), roofS = look(KD.TRIM, '#cfdcf4', .05, 0, 0, '#cfcec8');
+  function roofOn(ring, holes, top, rot) {
+    // white single-ply membrane as in the aerial picture: sheet joints, a little newer and older sheet
+    ring = K.orient(ring, true); R.cap(ring, holes, top, roofW); if (K.area(ring) < 1500) return;
+    var c = Math.cos(rot), s = Math.sin(rot), inn = K.offset(ring, 2), ok = function (q) { return q.every(function (p) { return K.inRing(p, inn) && !(holes || []).some(function (h) { return K.inRing(p, h); }); }); };
+    var u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9; ring.forEach(function (p) { var u = p[0] * c + p[1] * s, v = -p[0] * s + p[1] * c; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); });
+    var X = function (u, v) { return [u * c - v * s, u * s + v * c]; }, du = 13.7, dv = 18.3;
+    for (var u = u0; u < u1; u += du) for (var v = v0; v < v1; v += dv) {
+      var q = [X(u, v), X(u + du, v), X(u + du, v + dv), X(u, v + dv)], k = R.rand(); if (!ok(q)) continue;
+      if (k < .3) R.cap([X(u + du * k, v), X(u + du * (.55 + k), v), X(u + du * (.55 + k), v + dv), X(u + du * k, v + dv)], [], top + .05, k < .17 ? roofA : roofB);
+      R.cap([X(u, v - .14), X(u + du, v - .14), X(u + du, v + .14), X(u, v + .14)], [], top + .09, roofS); R.cap([X(u - .14, v), X(u + .14, v), X(u + .14, v + dv), X(u - .14, v + dv)], [], top + .09, roofS);
+    }
+  }
+  function box3(ring, y0, top, L, o) {
+    o = o || {}; ring = K.orient(ring, true); var pt = top + (o.par == null ? .8 : o.par);
+    if (o.base) { R.walls(ring, y0, y0 + o.base, wallB, y0); R.walls(ring, y0 + o.base, pt, L, y0); } else R.walls(ring, y0, pt, L, y0);
+    if (o.roof !== false) { var inn = K.offset(ring, .5); if (pt > top) { R.band(ring, inn, pt, pt, white); R.walls(inn.slice().reverse(), top, pt, whiteW, top); } roofOn(inn, [], top, o.rot || 0); }
+    if (o.rib) ring.forEach(function (a, i) { var b = ring[(i + 1) % ring.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < o.rib * 1.5) return; var n = Math.floor(l / o.rib), rot = Math.atan2(b[1] - a[1], b[0] - a[0]);
+      for (var k = 1; k < n; k++) { var t = k / n; R.box(mix(a[0], b[0], t) + (b[1] - a[1]) / l * .1, mix(a[1], b[1], t) - (b[0] - a[0]) / l * .1, y0 + (o.base || 0), .35, .3, pt - y0 - (o.base || 0) - .2, rot, seam, null, true); } });
+    return ring;
+  }
+  /* freight door on a wall a->b at fraction t */
+  function door(a, b, t, w, h, y0, L) {
+    var l = Math.hypot(b[0] - a[0], b[1] - a[1]), rot = Math.atan2(b[1] - a[1], b[0] - a[0]), nx = (b[1] - a[1]) / l, ny = -(b[0] - a[0]) / l, x = mix(a[0], b[0], t), y = mix(a[1], b[1], t);
+    R.box(x + nx * .08, y + ny * .08, y0 || 0, w, .3, h, rot, L || greyD, null, true); R.box(x + nx * .35, y + ny * .35, (y0 || 0) + h, w + .8, .8, .3, rot, white, white);
+  }
+  /* rooftop units on a loose grid */
+  function units(ring, y, rot, su, sv, w, d, h, L, keep) {
+    var inn = K.offset(K.orient(ring, true), 6), bb = K.obb(ring), c = Math.cos(rot), s = Math.sin(rot), rr = Math.hypot(bb.w, bb.d) / 2;
+    for (var u = -rr; u < rr; u += su) for (var v = -rr; v < rr; v += sv) { var p = [bb.cx + u * c - v * s, bb.cy + u * s + v * c]; if (!K.inRing(p, inn) || (keep && !keep(p))) continue; R.box(p[0], p[1], y, w, d, h, rot, L, L); }
+  }
+  function tree(x, y, h) { R.cyl(x, y, .14, 0, h * .45, 5, look(KD.TRIM, '#fff', 0, 0, 0, '#6b5a48')); R.lathe(x, y, [[h * .1, h * .3], [h * .3, h * .5], [h * .26, h * .78], [.05, h]], 7, look(KD.LAWN, '#5d7a42')); }
+  function mast(x, y) { R.box(x, y, 0, .3, .3, 9.5, 0, bronze, null, true); R.box(x, y, 7.2, 1.7, .5, 2.2, .4, bronze, bronze); R.box(x, y, 7.6, 1.4, .8, .25, .4, look(KD.LIGHT, '#fff0d4', 1.5), bronze); R.glow(x, y, .3, 11, 11, 0, '#ffeccc', .07); }
+  function bollards(P, sp) { for (var i = 0; i < P.length - 1; i++) { var a = P[i], b = P[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]); for (var s = 0; s < l; s += sp) R.box(mix(a[0], b[0], s / l), mix(a[1], b[1], s / l), .1, .42, .42, 1.05, 0, bronze, paint); } }
+
+  /* ---- the arched canopy roof. S: {L, Rr: [[v, x, y], ...], h(u, v), vg: v of the glass, nu, nv, open(u, v), out: bulge} ---- */
+  function at(P, v) { for (var i = 0; i < P.length - 1; i++) if (v <= P[i + 1][0]) break; i = Math.min(i, P.length - 2); var t = (v - P[i][0]) / (P[i + 1][0] - P[i][0]); return [mix(P[i][1], P[i + 1][1], t), mix(P[i][2], P[i + 1][2], t)]; }
+  function arch(S) {
+    var pt = function (u, v, d) { var a = at(S.L, v), b = at(S.Rr, v), p = lerp(a, b, u), k = S.out ? Math.sin(PI * u) * Math.max(0, 1 - v / S.vg) : 0; if (k) { p[0] += S.out[0] * k; p[1] += S.out[1] * k; } return [p[0], p[1], S.h(u, v) - (d || 0)]; };
+    var vs = []; for (var j = 0; j <= S.n1; j++) vs.push(S.vg * j / S.n1); for (j = 1; j <= S.n2; j++) vs.push(S.vg + (1 - S.vg) * j / S.n2);
+    for (j = 0; j < vs.length - 1; j++) for (var i = 0; i < S.nu; i++) {
+      var u0 = i / S.nu, u1 = (i + 1) / S.nu, v0 = vs[j], v1 = vs[j + 1], um = (u0 + u1) / 2, vm = (v0 + v1) / 2, outside = v1 <= S.vg + 1e-6, d0 = j ? DP : TH, dd = DP;
+      var c00 = [u0, v0], c10 = [u1, v0], c11 = [u1, v1], c01 = [u0, v1], T3 = (i + j) % 2 ? [[c00, c10, c11], [c00, c11, c01]] : [[c00, c10, c01], [c10, c11, c01]];
+      if (S.open(um, vm) && j > 0) T3.forEach(function (tr) {
+        // one triangular opening: white frame above and below, a deep reveal, sky (or a skylight over the lobby) in it
+        var g = [(tr[0][0] + tr[1][0] + tr[2][0]) / 3, (tr[0][1] + tr[1][1] + tr[2][1]) / 3], inn = tr.map(function (q) { return lerp(g, q, outside ? .62 : .5); });
+        for (var k = 0; k < 3; k++) { var a = tr[k], b = tr[(k + 1) % 3], e = inn[(k + 1) % 3], f = inn[k];
+          face([pt(a[0], a[1]), pt(b[0], b[1]), pt(e[0], e[1]), pt(f[0], f[1])], white, UP);
+          if (outside) { face([pt(a[0], a[1], dd), pt(b[0], b[1], dd), pt(e[0], e[1], dd), pt(f[0], f[1], dd)], cream, DN);
+            var gp = pt(g[0], g[1]), mp = lerp(pt(e[0], e[1]), pt(f[0], f[1]), .5); face([pt(e[0], e[1]), pt(f[0], f[1]), pt(f[0], f[1], dd), pt(e[0], e[1], dd)], whiteW, [gp[0] - mp[0], gp[1] - mp[1], 0]); } }
+        if (!outside) face(inn.map(function (q) { return pt(q[0], q[1], .05); }), glow('#8fb4c4', .13), UP);
+      });
+      else {
+        face([pt(u0, v0), pt(u1, v0), pt(u1, v1), pt(u0, v1)], white, UP);
+        if (outside) face([pt(u0, v0, d0), pt(u1, v0, d0), pt(u1, v1, dd), pt(u0, v1, dd)], j ? (v1 > S.vg * .8 || um < .22 || um > .78 ? creamHi : cream) : creamLo, DN);
+      }
+      if (!j) { var p0 = pt(u0, 0), p1 = pt(u1, 0), q0 = pt(u0, .1); face([p0, p1, pt(u1, 0, TH), pt(u0, 0, TH)], white, [p0[0] - q0[0], p0[1] - q0[1], 0]); }
+    }
+    // side edges close down to the roofs beside them
+    [0, 1].forEach(function (u) { for (var j2 = 0; j2 < vs.length - 1; j2++) { var a = pt(u, vs[j2]), b = pt(u, vs[j2 + 1]), m2 = pt(.5, vs[j2]); face([a, b, pt(u, vs[j2 + 1], 3.2), pt(u, vs[j2], 3.2)], white, [a[0] - m2[0], a[1] - m2[1], 0]); } });
+    // seams of the soffit panels: long triangles running to the glass
+    for (i = 1; i < 12; i++) { var s0 = pt(i / 12, .02 * S.vg, DP * .62 + .12), s1 = pt((i + (i % 2 ? .5 : -.5)) / 12, S.vg * .5, DP + .06), s2 = pt(i / 12, S.vg, DP + .06); strut2(s0, s1); strut2(s1, s2); }
+    function strut2(a, b) { var l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, wx = -(b[1] - a[1]) / l * .09, wy = (b[0] - a[0]) / l * .09; face([[a[0] - wx, a[1] - wy, a[2]], [a[0] + wx, a[1] + wy, a[2]], [b[0] + wx, b[1] + wy, b[2]], [b[0] - wx, b[1] - wy, b[2]]], greyD, DN); }
+    var gl = []; for (i = 0; i <= 36; i++) { var q = pt(i / 36, S.vg, DP - .05); gl.push(q); } return gl;
+  }
+  /* a screen or sign panel standing just in front of the glass a->b between fractions */
+  function panelOn(a, b, t0, t1, y0, y1, L, off) { var h = outOf(a, b), l = Math.hypot(h[0], h[1]), nx = h[0] / l * off, ny = h[1] / l * off, p = lerp(a, b, t0), q = lerp(a, b, t1), w = l * (t1 - t0);
+    face([[p[0] + nx, p[1] + ny, y0], [q[0] + nx, q[1] + ny, y0], [q[0] + nx, q[1] + ny, y1], [p[0] + nx, p[1] + ny, y1]], L, h, [[0, 0], [w, 0], [w, y1 - y0], [0, y1 - y0]]); }
+  /* the building's own lettering as white strokes, nothing behind them: words between a and b, letters h tall, foot at y0 */
+  var FONT = { L: [3.4, [0, 6, 0, 0, 3.4, 0]], A: [4.2, [0, 0, 2.1, 6, 4.2, 0], [.8, 1.8, 3.4, 1.8]], S: [3.8, [3.8, 5, 3, 6, .9, 6, .1, 5, .1, 4, .9, 3.2, 2.9, 2.8, 3.8, 2, 3.8, 1, 3, 0, .9, 0, 0, 1]], V: [4.2, [0, 6, 2.1, 0, 4.2, 6]],
+    E: [3.4, [3.4, 6, 0, 6, 0, 0, 3.4, 0], [0, 3.1, 3, 3.1]], G: [4, [3.9, 5, 3, 6, 1.1, 6, 0, 4.8, 0, 1.2, 1.1, 0, 3, 0, 4, 1, 4, 2.8, 2.4, 2.8]], C: [4, [4, 4.8, 3, 6, 1.1, 6, 0, 4.8, 0, 1.2, 1.1, 0, 3, 0, 4, 1.2]],
+    O: [4.4, [1.2, 0, 3.2, 0, 4.4, 1.3, 4.4, 4.7, 3.2, 6, 1.2, 6, 0, 4.7, 0, 1.3, 1.2, 0]], N: [4, [0, 0, 0, 6, 4, 0, 4, 6]], T: [4, [0, 6, 4, 6], [2, 6, 2, 0]], I: [.2, [.1, 0, .1, 6]], R: [4, [0, 0, 0, 6, 3, 6, 4, 5.2, 4, 3.8, 3, 3, 0, 3], [2.1, 3, 4, 0]],
+    W: [5.8, [0, 6, 1.4, 0, 2.9, 6, 4.4, 0, 5.8, 6]], H: [4, [0, 0, 0, 6], [4, 0, 4, 6], [0, 3, 4, 3]] };
+  function letters(words, a, b, y0, h, L, bold) {
+    var g = h / 6, w = 0, hint = outOf(a, b), l = Math.hypot(hint[0], hint[1]), tx = (b[0] - a[0]) / l, ty = (b[1] - a[1]) / l, bw = (bold || .95) / 2;
+    words.split('').forEach(function (c) { w += c === ' ' ? 2.6 : FONT[c][0] + 1.7; }); w -= 1.7; g = Math.min(g, l * .97 / w); var x = (l - w * g) / 2;
+    words.split('').forEach(function (c) { if (c === ' ') { x += 2.6 * g; return; }
+      FONT[c].slice(1).forEach(function (s) { for (var i = 0; i < s.length - 2; i += 2) { var dx = s[i + 2] - s[i], dy = s[i + 3] - s[i + 1], d = Math.hypot(dx, dy), ex = dx / d * bw * .8, ey = dy / d * bw * .8, px = -dy / d * bw, py = dx / d * bw;
+        face([[s[i] - ex - px, s[i + 1] - ey - py], [s[i + 2] + ex - px, s[i + 3] + ey - py], [s[i + 2] + ex + px, s[i + 3] + ey + py], [s[i] - ex + px, s[i + 1] - ey + py]].map(function (q) { return [a[0] + tx * (x + q[0] * g), a[1] + ty * (x + q[0] * g), y0 + q[1] * g]; }), L, hint); } });
+      x += (FONT[c][0] + 1.7) * g; });
+  }
+  var lit = look(KD.LIGHT, '#fff6e6', .85);
+
+  /* take the footprints this builder redraws; the small hotel blocks stay as they were */
+  var main = pick(R, 1843, 1741, function (f) { return f.area > 50000; }), west = pick(R, 1300, 2150, function (f) { return f.area > 30000; });
+  if (main) R.use(main); if (west) R.use(west);
+  R.fps.forEach(function (f) { if (f.b > 3 && f.kind === 'other' && f.c[0] > 1200 && f.c[0] < 1380) R.use(f); });
+
+  if (west) westHall();
+  if (main) { northHall(); centralHall(); southHall(); grandLobby(); }
   R.fps.forEach(function (f) { if (R.used[f.i] || f.t > 12 || f.kind !== 'hotel') return; R.mass(f, { facade: 'plain', color: '#c8d2e0', plant: .3 }); });
   R.autoAll();
   return R.finish();
+
+  /* ======================================= WEST HALL ======================================= */
+  function westHall() {
+    var HT = 21.6, AX = Math.atan2(-368, 141.5);   // the exhibit block's long axis
+    // 1. exhibit hall block (1,325 x 580 ft in plan, 42 ft clear under 27 ft girders)
+    var hall = [[1363.8, 1961], [1547, 1960], [1405.2, 2328.7], [1241.5, 2329], [1251.9, 2300.4], [1290, 2183]];
+    box3(hall, 0, HT, wall, { base: 5.6, rib: 9.1, rot: AX, par: .9 });
+    // roof joints and the small exhaust units in their regular rows
+    [.34, .67].forEach(function (t) { var a = lerp([1363.8, 1961], [1290, 2183], t), y = mix(1961, 2300, t); R.cap(K.rect(mix(1366, 1262, t) + 90, y, 176, .7, 0), [], HT + .13, seam); });
+    units(hall, HT, AX, 27.4, 36, 2.5, 2.5, 2.1, R.L.plant(1, '#4c4f53'));
+    // east side: the truck docks in pairs under a long canopy
+    var e0 = [1547, 1960], e1 = [1405.2, 2328.7];
+    [.05, .18, .23, .45, .5, .69, .74, .93].forEach(function (t) { [-.016, 0, .016].forEach(function (d) { door(e0, e1, t + d, 4.4, 4.8, .9); }); });
+    var er = Math.atan2(368.7, -141.8); R.box(1476 + 2.6, 2144 + 1, 7, 376, 4.6, .5, er, white, white);
+    for (var k = 0; k < 10; k++) { var pe = lerp(e0, e1, (k + .5) / 10); R.box(pe[0] + 1.1, pe[1] + .4, 9.4, 16, 1.6, 7.5, er, grey, white); }
+    [.35, .68].forEach(function (t) { door([1405.2, 2328.7], [1241.5, 2329], t, 6, 6, 0); });
+    // roof plant beside the meeting block
+    R.box(1318, 2098, HT, 11, 24, 3.6, .33, grey, R.L.plant(5));
+    // 2. the south concourse on Convention Center Drive: white base, glass band above, under the ribbon
+    var S = ribbon([[1373, 1939.5, 1366, 1964, 21.4], [1400, 1938.5, 1400, 1964, 21.7], [1440, 1938, 1440, 1964, 22.9], [1480, 1938, 1480, 1964, 23.8], [1513, 1938, 1512, 1964, 23.4], [1540, 1938, 1540, 1963, 21], [1565, 1938, 1565, 1962, 18.2], [1592, 1937.5, 1592, 1961, 16.9], [1618, 1934, 1620, 1958, 16.4], [1642, 1922, 1650, 1944, 16.6], [1668, 1908, 1676, 1930, 17.4], [1700, 1899.5, 1702, 1924, 18.4], [1735, 1896.5, 1735, 1922, 19], [1757, 1893, 1768, 1918, 19.6]], 4);
+    var topAt = function (x) { for (var i = 0; i < S.length - 1; i++) if (x <= S[i + 1][0]) { var t = (x - S[i][0]) / (S[i + 1][0] - S[i][0]); return mix(S[i][4], S[i + 1][4], Math.max(0, t)) - DP + .1; } return 14; };
+    var pth = function (x0, x1, y, st) { var o = []; for (var x = x0; x < x1; x += st) o.push([x, y, topAt(x)]); o.push([x1, y, topAt(x1)]); return o; };
+    var cy = 1941.4; R.walls([[1371.6, cy], [1541, cy]], 0, 5.8, white, 0, 0, true);
+    curtain(pth(1371.6, 1541, cy, 10), 5.8, [[11.6, gBoxL], [16.5, gBox], [99, gTop]], { mu: 3.05 });
+    for (var x = 1378; x < 1538; x += 9.1) R.box(x, cy - .35, 0, 1, .8, 5.8, 0, whiteW, whiteW);
+    [1392, 1420, 1448, 1476, 1504].forEach(function (x2) { panelOn([x2, cy], [x2 + 4.4, cy], 0, 1, 0, 3.6, gLow, .12); });
+    // the tall white pier at the corner, then the Paradise Road bridge: one glazed storey, the ribbon on V columns above it
+    R.box(1549, 1951.5, 0, 16, 21.5, topAt(1549), 0, white, white);
+    var by0 = 1940.6, by1 = 1962.2, bTop = 12.2;
+    [[[1557, by0], [1624, by0]], [[1624, by1], [1557, by1]]].forEach(function (q) { curtain([[q[0][0], q[0][1], bTop], [q[1][0], q[1][1], bTop]], 5.8, [[9, gBoxL], [99, gBox]], { mu: 3.05 });
+      var n = q[0][1] < 1950 ? -.18 : .18; R.box(1590.5, q[0][1] + n, 5, 67, .6, .9, 0, greyD, greyD); R.box(1590.5, q[0][1] + n, bTop, 67, .5, .4, 0, whiteW, whiteW);
+      for (var kk = 0; kk < 6; kk++) { var xa = 1558 + kk * 11, flip = kk % 2; strut([xa, q[0][1] + n * .6, flip ? 12 : 6], [xa + 11, q[0][1] + n * .6, flip ? 6 : 12], .5, whiteW); }
+      // the road passes under it: the plain box of the base map below is closed off dark over the carriageway, white at the piers
+      var f = q[0][1] < 1950 ? -1 : 1; R.box(1590, q[0][1] + f * .1, 0, 36, .3, 5, 0, dark, null, true); R.box(1564, q[0][1] + f * .3, 0, 12, .8, 5, 0, white, null, true); R.box(1616, q[0][1] + f * .3, 0, 12, .8, 5, 0, white, null, true); });
+    roofOn([[1557, by0], [1624, by0], [1624, by1], [1557, by1]], [], bTop + .1, 0);
+    [1566, 1582, 1598].forEach(function (x3) { [1944, 1958].forEach(function (y3) { vpair(x3, y3, bTop, topAt(x3), 1.6, 0); }); });
+
+    // 3. the atrium: glass wall 350 ft wide and 125 ft tall, the roof cantilevering 125 ft in front of it
+    var VG = .245, bump = function (u) { var s = Math.sin(PI * sm(u * .5 + .25) * 2 - PI / 2); return Math.pow(Math.sin(PI * u), 2) * .9 + .1 * Math.max(0, s); };
+    var gl = arch({ L: [[0, 1238, 1939], [VG, 1250.7, 1979.2], [1, 1304.5, 2097]], Rr: [[0, 1373.6, 1939.4], [VG, 1357.4, 1978.6], [1, 1310, 2097]], vg: VG, nu: 28, n1: 7, n2: 10,
+      h: function (u, v) { var am = v < VG ? mix(18.6, 19, v / VG) : 19 * (1 - sm((v - VG) / (1 - VG)) * .96); return mix(21.4, 22.2, v) + am * bump(u); },
+      open: function (u, v) { var w = v < VG ? .1 + .2 * sm((v / VG - .12) / .6) : .3 - .24 * (v - VG) / .34; return v > VG * .28 && v < VG + .3 && Math.abs(u - .5) < w; } });
+    curtain(gl, 0, [[5.6, gLow], [11.2, gMid], [16.8, gMid], [22.4, gUp], [28, gUp], [33.6, gTop], [99, gTop]], { mu: 3.05 });
+    var g0 = [1250.7, 1979.2], g1 = [1357.4, 1978.6];
+    for (k = 0; k < 7; k++) { var pc = lerp(g0, g1, (k + .5) / 7), ph = gl[Math.round((k + .5) / 7 * 36)][2]; R.box(pc[0], pc[1] - .22, 5.6, 1.5, .3, ph - 5.8, 0, glow('#a9c4c8', .2), null, true); }
+    panelOn(g0, g1, .3, .64, 6.4, 24.6, look(KD.LED, '#8fc4ff', 0, .85, .31), .1);   // the lobby screen seen through the glass (10,000 sq ft)
+    portal([1272, 1979.2], [1338, 1978.8], 7, 5.2); letters('LAS VEGAS CONVENTION CENTER WEST HALL', [1274, 1971.8], [1336, 1971.6], 5.5, 2.3, lit);
+    // glass sides of the recessed plaza
+    curtain([[1229, 1945, 18.9], [1250.7, 1979.2, 18.9]], 0, [[6.2, gLow], [11, gBoxL], [99, gBox]], {}); curtain([[1357.4, 1978.6, 18.9], [1371.6, 1941.4, 18.9]], 0, [[6.2, gLow], [11, gBoxL], [99, gBox]], {});
+
+    // 4. the meeting block: three levels, the outdoor terrace at its south end under the ribbon, four white fins on the west
+    var W0 = [1167.6, 1943.5], ax = Math.atan2(223, 116), RT = 21.8, TF = 15.6, LV = 6.2;
+    var fins = [[[1211.6, 2031.8], [1199.7, 2017.1]], [[1204.8, 2014.4], [1191.3, 2000.8]], [[1195.2, 1998.8], [1182.4, 1984.8]], [[1186.7, 1982.4], [1174, 1968.6]]];
+    var hole = K.orient([[1198.1, 1961.6], [1205.7, 1975.7], [1205.7, 1983.2], [1214.7, 1978.4], [1208.8, 1967.6], [1220.2, 1961.5]], false);
+    var blk = K.orient([[1175, 1953], [1241, 1950], [1253, 1981], [1306, 2097], [1284, 2160], [1276.1, 2147.7], [1214.5, 2031.2], [1188, 1982]], true);
+    roofOn(blk, [hole], RT, ax); R.walls(hole, RT - 1.6, RT + .3, white, RT - 1.6);
+    // recessed ground floor behind round columns, the glass box of level two on it, the terrace on top
+    curtain([[1171, 1968, LV], [1171, 1946.6, LV], [1227, 1946, LV], [1230, 1950, LV]], 0, [[99, gLow]], { mu: 3.05 });
+    R.cap(K.orient([[1167.6, 1943.5], [1227.2, 1943.1], [1250, 1979], [1240, 1996], [1190, 2000]], true), [], LV - .05, creamLo, true);
+    for (k = 0; k < 7; k++) column(mix(1169, 1226, k / 6), 1944.6, .85, 0, LV, white);
+    curtain([[1177.5, 1966.5, TF], [W0[0], W0[1], TF], [1227.2, 1943.1, TF], [1230.5, 1948.5, TF]], LV, [[LV + 1.5, gBox], [TF - 3.2, gBoxL], [99, gBox]], { mu: 2.4 });
+    var ter = K.orient([[1167.6, 1943.5], [1227.2, 1943.1], [1249, 1979], [1230, 1990], [1184, 1984], [1175, 1968]], true);
+    R.cap(ter, [], TF, paving); R.walls(K.offset(ter, .25), TF, TF + 1.1, glow('#a8c4c8', .05), TF);
+    curtain([[1186, 1982, 19.4], [1216, 1986, 19.4], [1247, 1980, 19.4]], TF, [[99, gBoxL]], { mu: 3.05 });
+    [[1176, 1949], [1188, 1948.6], [1200, 1948.4], [1212, 1948.2], [1224, 1948]].forEach(function (p) { vpair(p[0], p[1], TF, 19.8, 1.9, 1.2); });
+    R.cap(K.orient([[1175, 1953], [1241, 1950], [1251, 1981], [1230, 1992], [1186, 1984]], true), [hole], RT - 1.9, creamHi, true);
+    // the fins: a white shell that leans out as it rises and rolls over into the roof, open and glazed to the south
+    fins.forEach(function (f) {
+      var a = f[0], b = f[1], h = outOf(a, b), l = Math.hypot(h[0], h[1]), s = outOf(b, a), nx = -Math.abs(h[0] / l), ny = Math.abs(h[1] / l); if (s) { nx = -(a[1] - b[1]) / l; ny = (a[0] - b[0]) / l; }
+      // profile in the plane across the wall: [out, height]
+      var pr = [[-4.6, LV - .3], [-.4, 19.4]]; for (var q = 1; q <= 5; q++) { var an = q / 5 * PI / 2; pr.push([-.4 - 3.6 * (1 - Math.cos(an)), 19.4 + 3.4 * Math.sin(an)]); } pr.push([-11, 22.8]);
+      var P = function (e, p) { return [e[0] + nx * p[0], e[1] + ny * p[0], p[1]]; };
+      for (q = 0; q < pr.length - 1; q++) { face([P(a, pr[q]), P(b, pr[q]), P(b, pr[q + 1]), P(a, pr[q + 1])], q ? white : creamLo, [nx, ny, .4]);
+        // the thick rolled edge seen from the south
+        var e2 = [b[0] - (a[0] - b[0]) / l * 1.1, b[1] - (a[1] - b[1]) / l * 1.1], dn = [-(a[0] - b[0]), -(a[1] - b[1]), 0], ins = function (p) { return [p[0] - 1.1, p[1] - (p[1] > 19 ? 1 : 0)]; };
+        face([P(e2, pr[q]), P(e2, pr[q + 1]), P(e2, ins(pr[q + 1])), P(e2, ins(pr[q]))], white, dn); face([P(b, pr[q]), P(e2, pr[q]), P(e2, pr[q + 1]), P(b, pr[q + 1])], white, [nx, ny, .4]); }
+      // glass in the open end and the slot windows in the shell
+      face([P(b, [-5.4, LV]), P(b, [-13, LV]), P(b, [-13, 21.6]), P(b, [-3.4, 21.6]), P(b, [-1.4, 19.2])], gBox, [-(a[0] - b[0]), -(a[1] - b[1]), 0], [[0, 0], [7.6, 0], [7.6, 15.4], [-2, 15.4], [-4, 13]]);
+      for (q = 0; q < 9; q++) { var t = .1 + .8 * R.rand(), z = .15 + .7 * R.rand(), o2 = mix(pr[0][0], pr[1][0], z), hz = mix(pr[0][1], pr[1][1], z), c = lerp(a, b, t), d = lerp(a, b, t + .028), u2 = .07;
+        face([P(c, [o2 + .06, hz]), P(d, [o2 + .06, hz]), P(d, [o2 + .06 + 4.2 * u2, hz + 13.5 * u2]), P(c, [o2 + .06 + 4.2 * u2, hz + 13.5 * u2])], metal, [nx, ny, 0]); }
+      [.2, .75].forEach(function (t2) { var c2 = lerp(a, b, t2); column(c2[0] - nx * 5.2, c2[1] - ny * 5.2, .8, 0, LV, white); });
+      R.glow(mix(a[0], b[0], .5) + nx * 5, mix(a[1], b[1], .5) + ny * 5, .35, 13, 9, Math.atan2(b[1] - a[1], b[0] - a[0]), '#fff2d8', .1);
+    });
+    curtain([[1213, 2029, LV], [1176, 1970, LV]], 0, [[99, gLow]], { mu: 3.05 });
+    portal([1176.5, 1962], [1170.5, 1950], 6, 4.6);
+    // west wall north of the fins: white bay, the ribbed grey sign wall over the truck court, a white pier, then glass
+    var wa = [1276.1, 2147.7], wb = [1214.5, 2031.2], WL = function (t) { return lerp(wa, wb, t); };
+    R.walls([WL(.8), wb, [1217, 2028]], 0, RT - 1.8, white, 0, 0, true); R.walls([wa, WL(.09)], 0, RT - 1.8, white, 0, 0, true);
+    R.walls([WL(.09), WL(.8)], 17.2, RT - 1.8, greyD, 0, 0, true); R.walls([WL(.09), WL(.8)], 0, 6.6, dark, 0, 0, true);
+    var ho = outOf(wa, wb), hl = Math.hypot(ho[0], ho[1]), wx = ho[0] / hl, wy = ho[1] / hl, off = function (p, d) { return [p[0] + wx * d, p[1] + wy * d]; }, s0 = off(WL(.09), 1.2), s1 = off(WL(.8), 1.2), wr = Math.atan2(wb[1] - wa[1], wb[0] - wa[0]);
+    var smid = lerp(s0, s1, .5), sl = Math.hypot(s1[0] - s0[0], s1[1] - s0[1]);
+    R.box(smid[0] - wx * .8, smid[1] - wy * .8, 6.6, sl, 1.6, 10.6, wr, look(KD.TRIM, '#fff0da', .1, 0, 0, '#a4a7ab'), whiteW);
+    for (k = 1; k < 58; k++) { var rp = lerp(s0, s1, k / 58); R.box(rp[0] + wx * .05, rp[1] + wy * .05, 6.7, .3, .16, 10.3, wr, seam, null, true); }
+    letters('LAS VEGAS CONVENTION CENTER', off(s0, .3), off(s1, .3), 9, 5.6, lit, 1.05);
+    for (k = 0; k < 8; k++) { var dp = WL(.14 + k * .078); R.box(dp[0] + wx * .3, dp[1] + wy * .3, 1.1, 4, .5, 4.4, wr, grey, null, true); R.box(dp[0] + wx * 1, dp[1] + wy * 1, 5.9, 1, .4, .3, wr, look(KD.LIGHT, '#fff0d0', 1.4), null, true); }
+    // plant on the meeting block roof: the open pen with its rows of units and the plain raised roof beside it
+    var mc = [1259, 2068]; R.box(mc[0], mc[1], RT, 62, 17, 2.6, ax, whiteW, roofW);
+    for (k = 0; k < 9; k++) R.box(mc[0] + Math.cos(ax) * (k - 4) * 6.4, mc[1] + Math.sin(ax) * (k - 4) * 6.4, RT + 2.6, 3.4, 11 + (k % 3) * 1.6, 1.9, ax, wall, whiteW);
+    R.box(1226, 2008, RT, 34, 17, 1.9, ax, whiteW, roofW);
+    // 5. the north lobby and the glazed west concourse, the ribbon falling from the meeting block to the lobby
+    var WR = [[1213.5, 2302.5, 1254, 2302.5, 12.9], [1221, 2281, 1256, 2288, 12.9], [1230, 2259, 1263, 2266, 13.2], [1246, 2242, 1273, 2250, 14.2], [1259, 2214, 1282, 2221, 16.2], [1271, 2184, 1291, 2190, 18.6], [1274.5, 2163, 1293, 2160, 20.4], [1268, 2143, 1286, 2134, 21.7], [1240, 2089, 1257, 2080, 22.6], [1212, 2036, 1228, 2027, 22.9]];
+    var WS = ribbon(WR, 5);
+    var wtop = function (x, y) { var b = 1e9, h = 13; WS.forEach(function (r) { var d = Math.hypot((r[0] + r[2]) / 2 - x, (r[1] + r[3]) / 2 - y); if (d < b) { b = d; h = r[4]; } }); return h - DP + .1; };
+    var wp = [[1251.9, 2300.4], [1220.7, 2300.8], [1219.8, 2299.6], [1228, 2279], [1235.1, 2260.1], [1237.1, 2257.8], [1251, 2250.7], [1253.2, 2248.4], [1262, 2226], [1271, 2203], [1279, 2183], [1281.4, 2169.5], [1281.2, 2162.1], [1276.1, 2147.7]].map(function (p) { return [p[0], p[1], wtop(p[0], p[1])]; });
+    curtain(wp, 0, [[4.6, gLow], [9.4, gMid], [99, gUp]], { mu: 3.05 });
+    portal([1224.5, 2287.5], [1230.5, 2272], 5, 4.6);
+    // 6. the south ribbon over the terrace, meeting the west one at a sharp corner
+    ribbon([[1156, 1932.5, 1176, 1955, 23.2], [1184, 1935, 1190, 1957, 22.7], [1212, 1937, 1215, 1960, 21.8], [1239, 1939, 1241, 1962, 21.4]], 5);
+    ribbon([[1190, 1987, 1198, 1980, 22.8], [1174, 1961, 1186, 1957, 23], [1156, 1932.5, 1180, 1952, 23.2]], 4);
+
+    // 7. grounds: the pale plaza, the drop-off lane under the great roof with its island, bollards, masts and young trees
+    R.cap(K.orient([[1146, 1931.5], [1560, 1931.5], [1557, 1941.4], [1371.6, 1941.4], [1357.4, 1978.6], [1250.7, 1979.2], [1227, 1943.2], [1167.6, 1943.5], [1174, 1968.6], [1211, 2031], [1196, 2038], [1158, 1972]], true), [], .1, paving);
+    var lane = [], isl = []; for (k = 0; k <= 16; k++) { var th = k / 16; lane.push([mix(1244, 1366, th), 1932 + 32 * Math.pow(Math.sin(PI * th), .55)]); } for (k = 0; k <= 16; k++) { th = k / 16; isl.push([mix(1258, 1352, th), 1932.2 + 20 * Math.pow(Math.sin(PI * th), .55)]); }
+    R.cap(K.orient(lane, true), [], .14, asphalt); R.cap(K.orient(isl, true), [], .2, paving); R.cap(K.rect(1305, 1945, 66, 4.5, 0), [], .26, gravel);
+    for (k = 0; k < 15; k++) R.lathe(1275 + k * 4.3, 1945 + (k % 3 - 1), [[.9, .2], [.8, .8], [.1, 1.3]], 6, look(KD.LAWN, '#56703c'));
+    [1268, 1290, 1312, 1334].forEach(function (x4) { mast(x4, 1949.5); }); [[1160, 1952], [1172, 1975], [1186, 1998], [1202, 2024]].forEach(function (p) { mast(p[0] - 5, p[1] + 3); });
+    bollards([[1150, 1933], [1244, 1933]], 2.6); bollards([[1366, 1933], [1556, 1933]], 2.6); bollards([[1254, 1970], [1354, 1970]], 2.6); bollards([[1262, 1934], [1348, 1934]], 2.6);
+    for (k = 0; k < 9; k++) tree(1156 + k * 9.6, 1936.6 + (k % 2) * .8, 5 + (k % 3) * .7); for (k = 0; k < 19; k++) tree(1380 + k * 9.1, 1936.4, 4.6 + (k % 4) * .5);
+    R.glow(1304, 1960, .4, 62, 24, 0, '#ffe2b6', .16);
+    // the Loop's West station: open solar canopy by the south-west corner (place approximate)
+    solar(1130, 1975, 34, 10, -.95);
+  }
+  function solar(x, y, w, d, rot) {
+    var c = Math.cos(rot), s = Math.sin(rot); [-.32, .32].forEach(function (t) { vpair(x + c * w * t, y + s * w * t, 0, 5, -s * 2.4, c * 2.4); });
+    R.box(x, y, 5, w, d, .35, rot, whiteW, pv); for (var i = 1; i < 6; i++) R.box(x + c * w * (i / 6 - .5), y + s * w * (i / 6 - .5), 5.36, .16, d, .04, rot, whiteW, whiteW);
+    R.glow(x, y, .3, w * .6, d * .9, rot, '#eef4ff', .1);
+  }
+
+  /* ======================================= NORTH HALL ====================================== */
+  function northHall() {
+    var T0 = 14.6;   // 33 to 35 ft clear inside plus an assumed roof depth
+    var n = [[1671, 1909], [1928.2, 1909], [1928.2, 2064.8], [1622.3, 2065], [1620.7, 1947.2], [1635, 1947.2], [1635, 1930.4], [1671, 1930.9]];
+    box3(n, 0, T0, wall, { base: 4.4, rib: 7.6 });
+    hvac(n, T0, 0); 
+    // small docks and food counters on the north side, freight doors 19 to 24
+    [[1853.8, 14.4, 9.6], [1781, 11.6, 8.6], [1701.4, 8.8, 9.2]].forEach(function (q) { box3(K.rect(q[0], 2065 + q[1] / 2, q[2], q[1], 0), 0, 6, wall, { par: .4 }); });
+    [.18, .22, .36, .58, .65, .73].forEach(function (t) { door([1928.2, 2064.8], [1622.3, 2065], t, 6, 5, 0); }); [.1, .22, .34].forEach(function (t) { door([1928.2, 1960], [1928.2, 2064.8], t + .4, 5, 5, 0); });
+    // the renovated south front: glazed ground floor behind columns, the projecting glass storey, a grey panel band, the ribbon
+    var y = 1902.5, x0 = 1684, x1 = 1766;
+    curtain([[1671, 1908.4, 5.2], [1766, 1908.4, 5.2]], 0, [[99, gLow]], { mu: 3.05 });
+    R.cap([[x0, y], [x1, y], [x1, 1909], [x0, 1909]], [], 5.2, creamHi, true);
+    curtain([[x0, 1909, 11.6], [x0, y, 11.6], [x1, y, 11.6]], 5.2, [[6.6, gBox], [10.2, gBoxL], [99, gBox]], { mu: 2.4 });
+    var bandTop = 16.4; R.walls([[x0, 1909], [x0, y], [x1, y]], 11.6, bandTop, grey, 11.6, 0, true); for (var k = 1; k < 27; k++) R.box(x0 + k * 3.05, y - .06, 11.7, .12, .16, bandTop - 11.8, 0, seam, null, true);
+    for (k = 0; k < 8; k++) { var cx = 1690 + k * 10.4; column(cx, 1904, .75, 0, 5.2, white); }
+    [1695, 1716, 1737].forEach(function (cx2) { strut([cx2, 1904, 5.2], [cx2 + 10, 1904, .2], .6, whiteW); });
+    for (k = 0; k < 14; k++) R.box(1687 + k * 5.8, y - .5, 12, .5, .6, .3, 0, look(KD.LIGHT, '#ffe0b0', 1.3), null, true);
+    // west end of the hall, where the bridge comes in
+    curtain([[1622, 1946.6, 12], [1634.4, 1946.6, 12], [1634.4, 1929.8, 12], [1671, 1930, 12], [1671, 1909, 12]], 0, [[5.2, gLow], [99, gBox]], { mu: 3.05 });
+  }
+  function hvac(ring, y, seed) {
+    // white roofs with rows of pale air handlers and small fans (the 2019 and 2021 aerial pictures)
+    var a = R.L.plant(2, '#c9c6bb'), b = R.L.plant(1, '#a9aaa8');
+    units(ring, y, 0, 27.5, 38, 4.6, 3.2, 2.3, a); units(K.offset(K.orient(ring, true), 9), y, 0, 41, 29, 2.4, 2.4, 1.7, b);
+  }
+
+  /* ====================================== CENTRAL HALL ===================================== */
+  function centralHall() {
+    // C3 to C5: 31 to 35 ft clear; C1 and C2: 25 ft clear; roof depths assumed
+    var hi = [[1909, 1711.6], [2202.6, 1711.3], [2202.6, 1876.3], [2107.5, 1876.6], [2107.5, 1890], [1909, 1890]], lo = [[1809, 1575.4], [1886.6, 1575.4], [1886, 1639.1], [1941.1, 1639.1], [1941.2, 1661.6], [1909.2, 1661.6], [1909.2, 1909], [1809, 1909]];
+    box3(hi, 0, 14.2, wall, { base: 4, rib: 9.1 }); hvac(hi, 14.2);
+    box3([lo[2], lo[3], lo[4], [1886, 1661.6]], 0, 7.5, wall, { par: .5 });
+    box3([[1809, 1639], [1886, 1639], [1909.2, 1661.6], [1909.2, 1909], [1809, 1909]], 0, 11.2, wall, { base: 4, rib: 9.1 }); hvac([[1812, 1642], [1886, 1642], [1905, 1664], [1905, 1838], [1812, 1838]], 11.2);
+    box3([[1909, 1890], [2019.3, 1890], [2019.3, 1914.8], [1909, 1914.8]], 0, 9.5, wall, { par: .5 });
+    // the two-storey meeting rooms N101 to N256 on the north side
+    var mr = [[2019.3, 1876.6], [2107.5, 1876.6], [2107.9, 1956.3], [2019.3, 1956.3]]; box3(mr, 0, 12, whiteW, {}); units(mr, 12, 0, 19, 21, 4.6, 3.2, 2.2, R.L.plant(2, '#c9c6bb'));
+    curtain([[2019.1, 1955, 9], [2019.1, 1915, 9]], 1, [[4.6, gLow], [99, gBox]], {});
+    [.1, .3, .52, .8].forEach(function (t) { door([1909, 1711.6], [2202.6, 1711.3], t, 6, 5.2, 0); }); 
+    // the concourse in front of C1 and C2: a long low glass front under a thin white roof edge
+    var F = [[1800, 1846], [1801.6, 1812], [1801.6, 1778], [1796, 1758], [1788, 1740], [1779.5, 1722], [1778.5, 1690], [1778.5, 1640]], H = 8.4;
+    curtain(F.map(function (p) { return [p[0], p[1], H - .9]; }).reverse().reverse(), 0, [[4.4, gLow], [99, glow('#f4e6cc', .36)]], { mu: 3.05 });
+    roofOn(K.orient(F.concat([[1809.5, 1640], [1809.5, 1846]]), true), [], H, 0);
+    ribbon(F.map(function (p, i) { return [p[0] - 3.4, p[1], p[0] + 3.4, p[1], H + .5]; }), 3, {});
+    F.forEach(function (p, i) { if (i < F.length - 1) { var q = F[i + 1], m = lerp(p, q, .5); column(m[0] + .6, m[1], .55, 0, H - .9, whiteW); } });
+    portal([1800.6, 1833], [1801.2, 1822], 4.5, 4.4); portal([1801.6, 1789], [1801.6, 1780], 4.5, 4.4); portal([1778.5, 1700], [1778.5, 1688], 4.5, 4.4);
+    // bridge building over Desert Inn Road to the South Hall: meeting rooms above, the road passing under
+    var bw = [[1794, 1569], [1886, 1569], [1886, 1639.5], [1794, 1639.5]];
+    box3(bw, 6.2, 13.6, wall, { rib: 7.6 }); R.cap(bw, [], 6.2, greyD, true); units(bw, 13.6, 0, 24, 22, 4.6, 3.2, 2.2, R.L.plant(2, '#c9c6bb'));
+    curtain([[1793.7, 1639, 12.6], [1793.7, 1569, 12.6]], 7, [[9.4, gBoxL], [99, gBox]], { mu: 3.05 });
+    box3([[1794, 1627], [1886, 1627], [1886, 1639.5], [1794, 1639.5]], 0, 6.2, wallB, { roof: false, par: 0 }); box3([[1794, 1569], [1886, 1569], [1886, 1592], [1794, 1592]], 0, 6.2, wallB, { roof: false, par: 0 });
+    [1800, 1822, 1844, 1866, 1882].forEach(function (x) { column(x, 1609.5, .9, 0, 6.2, whiteW); });
+  }
+
+  /* ======================================= SOUTH HALL ====================================== */
+  function southHall() {
+    // two levels: 25 to 30 ft clear below, 25 ft above; floor and roof depths assumed. Its east end lies outside this box.
+    var T1 = 22.2, s = [[1784, 1467.4], [2202.6, 1467.4], [2202.6, 1568.3], [1784, 1569.4]];
+    box3(s, 0, T1, wall, { base: 5, rib: 9.1 }); hvac(s, T1);
+    R.box(1993.3, 1518, 10.7, 418.9, 101.6, .5, 0, seam, seam, true);
+    // west lobby on both levels, glazed; the round one-storey food court at its foot
+    box3([[1768, 1504], [1785, 1504], [1785, 1561], [1766.7, 1560.8]], 0, 17, whiteW, {});
+    curtain([[1766.5, 1560, 16], [1769.8, 1504.5, 16]], 0, [[5, gLow], [10.6, gBoxL], [99, gBox]], { mu: 3.05 });
+    var rd = [[1785, 1467], [1785, 1505.8], [1762.9, 1505.8], [1757, 1504.2], [1750.2, 1499.1], [1747.8, 1495.2], [1746.2, 1491.3], [1746, 1483.3], [1749, 1475.8], [1751.7, 1472.8], [1757.1, 1469.2], [1762.6, 1467.7]];
+    box3(rd, 0, 7.6, whiteW, { par: .5 }); curtain(rd.slice(3).map(function (p) { return [p[0] - .2, p[1], 5.6]; }), 1, [[99, gLow]], { mu: 3.05 });
+    // the truck docks on both levels along the south side
+    box3([[1806.2, 1458.7], [1924.2, 1459.2], [1924.2, 1467.5], [1806.2, 1467.5]], 0, 18, wallB, {}); for (var i = 0; i < 10; i++) { door([1806.2, 1458.7], [1924.2, 1459.2], (i + .7) / 10.6, 4.4, 4.8, 1); door([1806.2, 1458.7], [1924.2, 1459.2], (i + .7) / 10.6, 4.4, 4.8, 11.4); }
+    box3([[2142.4, 1458.4], [2179.6, 1458.3], [2179.6, 1467.4], [2142.4, 1467.4]], 0, 12, wallB, {});
+  }
+
+  /* ================================= THE GRAND LOBBY (2026) ================================ */
+  function grandLobby() {
+    var A = [1766, 1906], B = [1800, 1846], VG = .3;
+    // body behind the glass
+    box3([A, [1800.4, 1846], [1850, 1846], [1850, 1909], [1766, 1909]], 0, 13, whiteW, { par: 0 });
+    // ribbon peak about 29 m (assumed from the proportions in the authority's pictures); it falls to the low concourse on the south
+    var pk = function (u) { var l = mix(19.6, 9, sm((u - .45) / .55)), b = Math.pow(Math.sin(PI * Math.min(1, Math.pow(u, 1.12))), 1.7); return l + (29 - mix(19.6, 9, sm(.1 / .55))) * b; };
+    var gl = arch({ L: [[0, 1757, 1893], [VG, A[0], A[1]], [1, 1807, 1927]], Rr: [[0, 1784, 1838], [VG, B[0], B[1]], [1, 1836, 1877]], out: [-9, -5.2], vg: VG, nu: 26, n1: 6, n2: 7,
+      h: function (u, v) { return v <= VG ? pk(u) : mix(pk(u), mix(15, 11.9, sm(u)), sm((v - VG) / (1 - VG))); },
+      open: function (u, v) { return v > VG * .55 && v < VG + .28 && u > .2 && u < .82; } });
+    curtain(gl, 0, [[5, gLow], [10, gMid], [15, gMid], [20, gUp], [99, gTop]], { mu: 2.4 });
+    // the 75 x 42 ft screen in the lobby and the two smaller ones, as they show through the glass
+    panelOn(A, B, .3, .62, 6.2, 18.4, look(KD.LED, '#58d8de', 0, .8, .62), .12); panelOn(A, B, .12, .21, 6.6, 12.5, look(KD.LIGHT, '#3fc4cc', .5), .12); panelOn(A, B, .76, .87, 5.6, 9.8, look(KD.LIGHT, '#3fc4cc', .5), .12);
+    var pa = lerp(A, B, .2), pb = lerp(A, B, .78); portal(pa, pb, 6, 5); var n = outOf(A, B), nl = Math.hypot(n[0], n[1]), nx = n[0] / nl * 6.1, ny = n[1] / nl * 6.1; letters('LAS VEGAS CONVENTION CENTER', [pa[0] + nx, pa[1] + ny], [pb[0] + nx, pb[1] + ny], 5.3, 2, lit);
+    // forecourt: pale walk along the glass, bollards, the gravel island and crossing in the drive
+    R.cap(K.orient([[1684, 1899], [1752, 1899], [1786, 1840], [1790, 1778], [1770, 1722], [1770, 1640], [1779, 1640], [1779.5, 1722], [1801.6, 1778], [1800, 1846], A, [1766, 1909], [1684, 1909]], true), [], .1, paving);
+    bollards([[1686, 1900.5], [1751, 1900.5], [1785, 1841], [1789, 1780]], 2.5);
+    [[1748, 1896], [1766, 1868], [1782, 1838], [1786, 1790]].forEach(function (p) { mast(p[0], p[1]); });
+    R.cap(K.orient([[1733, 1887], [1740, 1884], [1762, 1848], [1763, 1838], [1757, 1838], [1750, 1850], [1731, 1880]], true), [], .13, gravel);
+    for (var i = 0; i < 9; i++) { var c = lerp([1752, 1880], [1757, 1871.6], i / 8); R.cap(K.rect(c[0] - 1, c[1] - 1, 9.5, .6, Math.atan2(5.2, 9)), [], .15, paint); }
+    R.glow(1770, 1868, .4, 34, 15, Math.atan2(-60, 34), '#ffe2b6', .15);
+    // the Loop's Central station kiosk under its flat roof (the roof slab itself is in the base map) and the solar canopy by it
+    R.box(1783, 1802, 0, 12, 14, 4.4, 0, look(KD.TRIM, '#dfe6f4', .03, 0, 0, '#3c4650'), null, true); curtain([[1776.8, 1808, 4], [1776.8, 1796, 4]], 0, [[99, gLow]], { mu: 2.4 });
+    solar(1739, 1827, 16, 9, PI / 2);
+  }
 };
 
 /* ========================================================================================== */
