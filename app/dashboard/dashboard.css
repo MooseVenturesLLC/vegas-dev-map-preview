@@ -371,25 +371,29 @@ html.is-play .sec-time > .card { animation-delay: 210ms; }
 .tv td:first-child, .tv th:first-child, .tv td.num, .tv th.num { white-space: nowrap; }   /* a date or a figure never breaks: no year alone on a second line */
 .tv .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
-/* tooltip */
-.tip { position: fixed; z-index: 50; pointer-events: none; max-width: 300px; padding: 10px 12px; border-radius: var(--r-m); background: rgba(22, 30, 39, 0.97); box-shadow: inset 0 0 0 1px var(--edge), 0 12px 32px rgba(0, 0, 0, 0.45); font-size: 12px; line-height: 16px; color: var(--tx-2); }
-.tip b { display: block; color: #fff; font-size: 14px; line-height: 18px; font-weight: 500; text-wrap: balance; margin-bottom: 2px; }
-.tip .big { display: block; color: var(--money); font: 600 20px/28px var(--f-title); }
-.tip .big.nd { color: var(--mute); font: 500 14px/24px var(--f-body); }
+/* the hover card (the partner's note 10, 2026-12-22: every row aligned to the top; the owner: clean and professional).
+   One width for every card with rows. Three parts, a fine line between them: what it is with its figure, the rows, the
+   note. A label sits beside the first line of its value; a name two lines long keeps its lines closer than two rows are.
+   Green is the headline cost only, so the rows read as one column. Solid: nothing of the page shows through. */
+.tip { position: fixed; z-index: 50; pointer-events: none; box-sizing: border-box; width: 344px; max-width: calc(100vw - 16px); padding: 14px 16px; border-radius: var(--r-m); background: #161e27; box-shadow: inset 0 0 0 1px var(--edge), 0 12px 32px rgba(0, 0, 0, 0.45); font-size: 13px; line-height: 18px; color: var(--tx-2); }
+.tip:not(:has(.row)) { width: max-content; max-width: min(344px, calc(100vw - 16px)); }
 .tip, .tip * { text-wrap: balance; }
-.tip .row { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; line-height: 20px; }
-/* a label keeps its own width (never squeezed word by word by a long value), up to all but 7em of the row */
-.tip .row span:first-child { display: inline-flex; align-items: flex-start; gap: 6px; }   /* a label sits beside the first line of its value (partner's note 10) */
-.tip .row > span:first-child { flex: 0 1 auto; max-width: calc(100% - 7em); }
-.tip .row span:last-child { color: #fff; font-variant-numeric: tabular-nums; }
-.tip .row > span:last-child { flex: 1 1 0; text-align: right; }
-.tip .ti { flex: none; width: 6px; height: 6px; margin-top: 7px; border-radius: 50%; background: var(--acc); }
-.tip .src, .tip .tip-a { display: block; margin-top: 6px; color: var(--tx-3); }
+.tip b { display: block; color: #fff; font-size: 15px; line-height: 20px; font-weight: 500; }
+.tip .big { display: block; margin-top: 4px; color: var(--money); font: 600 22px/28px var(--f-title); }
 .tip .big.is-n { color: #fff; }
-.tip .sh { display: block; margin: 0 0 6px; color: var(--tx-2); text-wrap: balance; }
-.tip b + .row, .tip .big + .row { margin-top: 4px; }
-.tip .row span:first-child { min-width: 0; }
-.tip .row span:last-child { text-align: right; }
+.tip .big.nd { color: var(--mute); font: 500 15px/24px var(--f-body); }
+.tip .sh { display: block; margin-top: 2px; }
+.tip .row { display: grid; grid-template-columns: minmax(0, auto) minmax(0, auto); justify-content: space-between; align-items: start; column-gap: 20px; margin-top: 6px; }
+.tip .row > span:first-child { color: var(--tx-3); }
+.tip .row > span:last-child { color: #fff; text-align: right; font-variant-numeric: tabular-nums; }
+.tip .row .mny { color: inherit; }
+.tip .ti { display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: var(--acc); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.55); vertical-align: 0; }
+.tip .c2 { display: grid; grid-template-columns: auto 60px; }
+.tip .sub { display: block; margin-top: 10px; color: var(--tx-3); }
+.tip .sub ~ .row > span:first-child { color: #fff; }
+.tip .src, .tip .tip-a { display: block; margin-top: 6px; color: var(--tx-3); font-size: 12px; line-height: 16px; }
+/* the fine line over the rows, and over the note */
+.tip b + .row, .tip .big + .row, .tip .sh + .row, .tip .row:not(.is-c) + .row.is-c, .tip .row + .sub, .tip .sh + .sub, .tip .row + .src, .tip .sh + .src, .tip .big + .src { margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.1); }
 .nb { white-space: nowrap; }
 
 /* ---------- where: the valley card; the picture fills the card, the place buttons sit in a row under it */
@@ -424,7 +428,7 @@ html.is-play .sec-time > .card { animation-delay: 210ms; }
 
 /* ---------- bars for groups: area and completion */
 .bars { margin-top: 16px; }
-.bh, .brow { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 0.7fr) minmax(0, 1fr); gap: 16px; align-items: center; }
+.bh, .brow { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 0.7fr) minmax(0, 1.15fr); gap: 16px; align-items: center; }
 .bh { padding: 0 8px 8px; border-bottom: 1px solid var(--edge); font-size: 12px; line-height: 16px; font-weight: 500; color: var(--tx-3); }
 .brow { width: 100%; min-height: 44px; padding: 4px 8px; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: #fff; text-align: left; font: inherit; border-radius: 0; transition: background-color 150ms ease; }
 button.brow { cursor: pointer; }
@@ -440,7 +444,7 @@ button.brow.is-hot .trk i { filter: brightness(1.25); }
 .bm .trk i { display: block; height: 100%; border-radius: 4px; background: var(--bar-2); }
 .bm.is-c .trk i { background: var(--bar); }
 .bm b { flex: none; min-width: 28px; text-align: right; font-weight: 500; font-variant-numeric: tabular-nums; line-height: 18px; white-space: nowrap; }
-.bm.is-c b { min-width: 68px; color: var(--money); }
+.bm.is-c b { min-width: 100px; color: var(--money); }   /* one width for every row, so the bars beside it share one length and one scale */
 .bm.is-none .trk { background: none; height: 0; border-top: 1px dashed rgba(255, 255, 255, 0.22); border-radius: 0; }
 .bm.is-c.is-none b { color: var(--mute); font-weight: 400; }
 .bm b small { display: block; font-size: 12px; line-height: 14px; font-weight: 400; color: var(--tx-3); }
@@ -807,7 +811,7 @@ body.only .sec, body.only .band, body.only .bands { margin-top: 0; }
   .tbl .loc span { display: inline; font-size: 13px; color: var(--tx-3); }
   .tbl .loc small, .tbl tr:not(.is-open) .loc small { display: none; }
   .tbl td .st-m { display: inline; }
-  .tip { max-width: 260px; }
+  .tip { width: 328px; }
 }
 
 @media (forced-colors: active) { .pin i, .split span, .bm .trk i, .cov i, .st-bar span, .ycols-b i { forced-color-adjust: none; } }

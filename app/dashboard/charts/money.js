@@ -144,7 +144,7 @@
       var big = c.rest[0];
       return '<b>The other ' + f.esc(f.int(c.rest.length)) + ' projects with a disclosed cost</b><span class="big">' + f.esc(f.money1(c.restSum)) + '</span>' +
         '<span class="sh">' + f.esc(c.restP) + ' of ' + (d.cat ? 'the ' + f.esc(d.catLabel(d.cat)) + ' disclosed cost' : 'all disclosed cost') + '</span>' +
-        r('Largest of them', f.esc(big.name) + ', ' + f.esc(f.money1(big.cost))) +
+        '<span class="sub">Largest</span>' + r(f.esc(big.name), f.esc(f.money1(big.cost))) +
         '<span class="src">Select to list them all.</span>';
     }
     var p = c.costed[+key];
@@ -153,7 +153,7 @@
     var done = p.done && p.done.year ? f.esc(p.done.text) : 'To be decided';
     return '<b>' + f.esc(p.name) + '</b><span class="big">' + f.esc(f.money1(p.cost)) + '</span>' +
       '<span class="sh">' + f.esc(pct(p.cost, c.total)) + ' of ' + (d.cat ? 'the ' + f.esc(d.catLabel(d.cat)) + ' disclosed cost' : 'all disclosed cost') + '</span>' +
-      r('<i class="ti" style="background:var(--c-' + f.esc(p.category) + ')"></i>Category', f.esc(p.categoryLabel || d.catLabel(p.category))) +
+      r('Category', '<i class="ti" style="background:var(--c-' + f.esc(p.category) + ')"></i>' + f.esc(p.categoryLabel || d.catLabel(p.category))) +
       r('Status', f.esc(p.statusLabel || '')) +
       r('Expected finish', done) +
       (p.area && p.area.label ? r('Area', f.esc(p.area.label)) : '') +

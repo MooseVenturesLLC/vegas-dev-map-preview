@@ -79,10 +79,10 @@
     var h = '<b>' + (g.tbd ? 'Finish to be decided' : 'Expected to finish in ' + g.label) + '</b>';
     if (!g.n) return h + '<span class="big is-n">No projects</span><span class="src">No project on the list is expected to finish this year.</span>';
     h += '<span class="big is-n">' + f.plural(g.n, 'project') + '</span><span class="sh">' + pct(g.n, n) + ' of the ' + f.plural(n, 'project') + (g.cost ? '; ' + pct(g.cost, tot) + ' of the disclosed cost' : '') + '</span>';
-    h += '<span class="row"><span>Disclosed cost</span><span>' + (g.costN ? '<span class="vc-when-m">' + f.money1(g.cost) + '</span>' : 'None') + '</span></span>';
-    d.cats.forEach(function (c) {
+    h += '<span class="row"><span>Disclosed cost</span><span>' + (g.costN ? f.money1(g.cost) : 'None') + '</span></span>';
+    d.cats.forEach(function (c) {   // a row each: the category, how many, their cost, in two straight columns
       var b = g.by[c]; if (!b.n) return;
-      h += '<span class="row"><span><i class="ti" style="background:' + cvar(c) + '"></i>' + f.esc(d.catLabel(c)) + '</span><span>' + f.int(b.n) + (b.cost ? ', <span class="vc-when-m">' + f.money1(b.cost) + '</span>' : '') + '</span></span>';
+      h += '<span class="row is-c"><span><i class="ti" style="background:' + cvar(c) + '"></i>' + f.esc(d.catLabel(c)) + '</span><span class="c2"><span>' + f.plural(b.n, 'project') + '</span><span>' + (b.cost ? f.money1(b.cost) : '\u2013') + '</span></span></span>';
     });
     if (g.costN < g.n) h += '<span class="src">' + f.int(g.n - g.costN) + ' of ' + f.int(g.n) + ' do not disclose a cost.</span>';
     h += '<span class="src">' + (d.filter ? 'Select to list them in the table.' : 'Select to name the largest below.') + '</span>';

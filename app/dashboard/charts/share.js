@@ -143,7 +143,7 @@
       var st = el._vcShare, g = st.d.fmt, k = t.getAttribute('data-cat'), r = st.S.rows.filter(function (x) { return x.key === k; })[0];
       if (!r) return '';
       var money = t.getAttribute('data-kind') === 'm';
-      var mny = function (v) { return '<span style="color:var(--money, #8fcf63)">' + g.money1(v) + '</span>'; };
+      var mny = function (v) { return g.money1(v); };
       var h = '<b>' + g.esc(r.label) + '</b>';
       if (money) h += '<span class="big">' + g.money1(r.sum) + '</span><span class="sh">' + pctOf(r.sum, st.S.sum) + ' of the disclosed cost</span><span class="row"><span>Projects</span><span>' + g.int(r.n) + ', ' + pctOf(r.n, st.S.n) + '</span></span>';
       else h += '<span class="big is-n">' + g.plural(r.n, 'project') + '</span><span class="sh">' + pctOf(r.n, st.S.n) + ' of the projects</span><span class="row"><span>Disclosed cost</span><span>' + (r.costN ? mny(r.sum) + ', ' + pctOf(r.sum, st.S.sum) : 'None') + '</span></span>';

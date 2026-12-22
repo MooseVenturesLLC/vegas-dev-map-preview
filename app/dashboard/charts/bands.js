@@ -69,7 +69,8 @@
     var h = '<b>' + e(r.band.label) + '</b><span class="big">' + e(f.money1(r.sum) || '$0') + '</span>' +
       '<span class="sh">' + e(pctText(r.sum, c.total)) + ' of the disclosed cost, from ' + e(pctText(r.n, c.costed)) + ' of the projects with a cost</span>' +
       '<span class="row"><span>Projects</span><span>' + e(f.int(r.n)) + '</span></span>';
-    r.projects.slice(0, 3).forEach(function (p, i) { h += '<span class="row"><span>' + (i ? '' : 'Largest: ') + e(p.name) + '</span><span>' + e(f.money1(p.cost)) + '</span></span>'; });
+    if (r.n) h += '<span class="sub">Largest</span>';
+    r.projects.slice(0, 3).forEach(function (p) { h += '<span class="row"><span>' + e(p.name) + '</span><span>' + e(f.money1(p.cost)) + '</span></span>'; });
     if (r.n && d.filter) h += '<span class="src">Select to list them in the table.</span>';
     return h;
   }

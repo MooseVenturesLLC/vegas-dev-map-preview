@@ -850,7 +850,8 @@
      path in brackets is left out, the rest of the words stay; short: only the part before the first semicolon */
   function srcHtml(r, short) {
     var t = String(r.source || '');
-    if (short) t = t.replace(/ ; .*$/, '');
+    // in the hover card: the source alone, its dates written as everywhere else; the table under the chart keeps it whole
+    if (short) t = t.replace(/ ; .*$/, '').replace(/: .*$/, '').replace(/\d{4}-\d{2}-\d{2}/g, function (d) { return dateText(d).replace(/ /g, '\u00a0'); });
     t = nw(t);
     t = t.replace(/\s*\([^()]*\/[^()]*\.[a-z0-9]+\)/gi, '');
     var out = '', last = 0, re = /https?:\/\/[^\s;,)]+/g, mm;
@@ -920,7 +921,7 @@
     rows.push(['Disclosing a cost', String(r.costCount)]);
     if (T.m !== 'sqft') rows.push(['Square footage', r.sqftCount ? sqft(r.sqftSum) : 'Not counted']);
     var notes = [];
-    (p.rs || []).forEach(function (o) { if (o !== r) notes.push('Shares this mark with the reading of ' + dateText(o.t) + ': ' + int(o.count) + ' projects, ' + (o.costCount ? money1(o.costSum) + ' disclosed by ' + o.costCount : 'no cost disclosed') + '.'); });
+    (p.rs || []).forEach(function (o) { if (o !== r) notes.push('Shares this mark with the reading of ' + dateText(o.t).replace(/ /g, '\u00a0') + ': ' + int(o.count) + ' projects, ' + (o.costCount ? money1(o.costSum) + ' disclosed by ' + o.costCount : 'no cost disclosed') + '.'); });
     if (r.source) notes.push('Source: ' + srcHtml(r, true));
     showTip(tipCard({ t: dateText(r.t), v: fig, k: v === null ? 'nd' : T.m === 'cost' ? 'm' : 'n', s: of, rows: rows, note: notes }), b.left + p.x, b.top + T.y0 + 20, null);
   }
@@ -943,12 +944,22 @@
      (a filter, a dot that opens the map) acts on the second tap of the same mark, so the first tap only shows. */
   var TIP = { el: null, touch: false, armed: null };
   function showTip(html, x, y, el) {
-    var t = $('tip'); t.innerHTML = html; t.hidden = false; tipGlue(t);
+    var t = $('tip'); t.innerHTML = html; t.hidden = false; tipHyphen(t); tipGlue(t);
     var w = t.offsetWidth, h = t.offsetHeight, vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
     var left = x + 14; if (left + w > vw - 8) left = x - 14 - w; if (left < 8) left = 8; if (left + w > vw - 8) left = Math.max(8, vw - 8 - w);
     var top = y - h - 12; if (top < hdrBottom() + 4) top = y + 18; if (top + h > vh - 8) top = Math.max(8, vh - 8 - h);
     t.style.left = Math.round(left) + 'px'; t.style.top = Math.round(top) + 'px';
     if (el !== undefined && el !== TIP.el) { if (TIP.el) TIP.el.classList.remove('is-hot'); TIP.el = el || null; if (TIP.el) TIP.el.classList.add('is-hot'); }
+  }
+  /* a hyphened word ("One-Third", "Mixed-Use") is never cut at its hyphen */
+  function tipHyphen(t) {
+    var w = document.createTreeWalker(t, NodeFilter.SHOW_TEXT), ns = [], n;
+    while ((n = w.nextNode())) if (/\S-\S/.test(n.data)) ns.push(n);
+    ns.forEach(function (x) {
+      var f = document.createDocumentFragment();
+      x.data.split(/(\S+-\S+)/).forEach(function (s, i) { if (!s) return; if (i % 2) { var b = document.createElement('span'); b.className = 'nb'; b.textContent = s; f.appendChild(b); } else f.appendChild(document.createTextNode(s)); });
+      x.parentNode.replaceChild(f, x);
+    });
   }
   /* No line of any card ends on a single word: in every block of the card (its title, figure, share, each label and
      value, each note), whatever chart wrote it, the last two words are held together by a no-break space. The card's
@@ -989,7 +1000,7 @@
     if (o.v) h += '<span class="big' + (o.k === 'n' ? ' is-n' : o.k === 'nd' ? ' nd' : '') + '">' + o.v + '</span>';
     function keep(t) { return /[>;]$/.test(t) ? t : nw(t); }   // the last two words together, where no tag ends the text
     if (o.s) h += '<span class="sh">' + keep(o.s) + '</span>';
-    (o.rows || []).forEach(function (r) { h += '<span class="row"><span>' + (r[2] ? '<i class="ti" style="background:' + r[2] + '"></i>' : '') + r[0] + '</span><span>' + r[1] + '</span></span>'; });
+    (o.rows || []).forEach(function (r) { h += '<span class="row"><span>' + r[0] + '</span><span>' + (r[2] ? '<i class="ti" style="background:' + r[2] + '"></i>' : '') + r[1] + '</span></span>'; });   // the colour mark stands by its value, so every label starts at the same edge
     [].concat(o.note || []).forEach(function (n) { if (n) h += '<span class="src">' + keep(n) + '</span>'; });
     return h;
   }
