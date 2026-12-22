@@ -267,8 +267,9 @@
           fact('Category', p.categoryLabel) +
         '</dl>' +
         (p.description ? '<p class="vdm-desc">' + tie(esc(p.description), 18, 28) + '</p>' : '') +
+        '<p class="vdm-standin" hidden>Design not yet published. <span>The 3D model is a simple stand-in.</span></p>' +
       '</div>';
-    watchPhoto(); watchThumbs(); watchEdge($('.vdm-scroll', detailV));
+    standIn(); watchPhoto(); watchThumbs(); watchEdge($('.vdm-scroll', detailV));
   }
   /* how a loaded picture sits in its frame: filling it when its shape is within 12 % of the frame's, else whole and
      centred (wide or tall, ui.css). A picture that may be see-through (.png, .gif, .webp, .svg) is marked is-clear for its
@@ -277,6 +278,15 @@
     var r = img.naturalWidth / Math.max(1, img.naturalHeight), b = box.clientWidth / Math.max(1, box.clientHeight);
     if (Math.abs(r / b - 1) > 0.12) box.dataset.fit = r > b ? 'wide' : 'tall'; else delete box.dataset.fit;
     img.classList.toggle('is-clear', /\.(png|gif|webp|svg)(\?|#|$)/i.test(img.currentSrc || img.src || ''));
+  }
+  /* the small note under a project whose design is not published (owner, 2026-12-22: "Add a small note"): only where the
+     models list says so (noDesign), and only while its 3D model really stands on the map: not before it is built, not when
+     its file is missing, not when Site controls hides it. */
+  function standIn() {
+    var el = $('.vdm-standin', detailV), id = S.sel && String(S.sel.id); if (!el || !id) return;
+    var DM = window.VDM && VDM.devmodels, it = DM && DM.items && DM.items[id], V = window.VDMSite, own = V && V.active() && (V.data().proj || {})[id];
+    var on = !!(it && it.m && it.m.noDesign && it.node && !(V && V.get('look.models') === false) && !(own && own.hide));
+    if (el.hidden === !on) return; el.hidden = !on; edgeSoon();
   }
   function watchPhoto() {
     var fig = $('.vdm-photo', detailV), img = fig && $('img', fig); if (!img) return;
@@ -1299,7 +1309,7 @@
     var el = document.createElement('div'); el.className = 'vdm-dashlayer is-loading'; el.hidden = true;
     el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Project Dashboard');
     el.innerHTML = '<p class="vdm-dashlayer-wait">Opening the dashboard</p>';
-    var fr = document.createElement('iframe'); fr.title = 'Project Dashboard'; fr.src = DASH + 'index.html?layer=1&v=1222121428';
+    var fr = document.createElement('iframe'); fr.title = 'Project Dashboard'; fr.src = DASH + 'index.html?layer=1&v=1222123407';
     el.appendChild(fr); document.body.appendChild(el); DSH.el = el; DSH.fr = fr;
   }
   function dashOpen(fromHistory, noPause) {
@@ -1470,7 +1480,7 @@
     var el = document.createElement('div'); el.className = 'vdm-approvelayer is-loading'; el.hidden = true;
     el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Dev mode');
     el.innerHTML = '<p class="vdm-approvelayer-wait">Opening dev mode</p>';
-    var fr = document.createElement('iframe'); fr.title = 'Dev mode'; fr.src = APPR + 'index.html?layer=1&v=1222121428';
+    var fr = document.createElement('iframe'); fr.title = 'Dev mode'; fr.src = APPR + 'index.html?layer=1&v=1222123407';
     el.appendChild(fr); document.body.appendChild(el); APR.el = el; APR.fr = fr;
   }
   function apprOpen(fromHistory, noPause) {
@@ -1570,6 +1580,7 @@
       ctx.on('pick', function (id) { if (id != null && S.byId[String(id)]) select(String(id)); });
       /* the Home key (and 0) go to the same opening view as Reset View; the engine sets its own handler just before 'ready' */
       ctx.on('ready', function () { if (window.VX) VX.onHome = goHome; });
+      ctx.on('devmodel-ready', standIn); if (window.VDMSite && VDMSite.on) VDMSite.on(standIn);
       try { ctx.map.on('movestart', function (e) { if (e && e.originalEvent && S.flyAt) S.flyAt.hand = true; }); } catch (e) { /* no such event: the distance rule still applies */ }
       if (phone()) { setSheet('peek');   // the map credit starts folded on a phone (it opens with its own button)
         Array.prototype.forEach.call(document.querySelectorAll('.maplibregl-compact-show'), function (el) { el.classList.remove('maplibregl-compact-show'); }); }

@@ -805,5 +805,9 @@ html.vdm-shot .vdm-ringw.is-on .vdm-ring { opacity: 1; }
 .vdm-detail .vdm-scroll > .vdm-added { display: flex; margin: 0 0 12px; }
 html.vdm-dev .vdm-m.is-added .vdm-dot::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.85); pointer-events: none; }
 
+/* "Design not yet published": one quiet line under the description */
+.vdm-standin { margin: 14px 0 0; font: 400 13px/18px var(--f-body); color: var(--g-dim, var(--aa-tx-2)); text-wrap: balance; }
+.vdm-standin span { display: inline-block; }
+.vdm-standin[hidden] { display: none; }
 /* the credit of a picture that is not the partner's own (the list's optional photo_credit): one quiet line under the photo */
 .vdm-credit-line { margin: 6px 2px 0; font: 400 12px/16px var(--f-body); color: var(--g-dim, var(--aa-tx-2)); text-wrap: balance; }

@@ -389,6 +389,9 @@
   /* WHAT CAN BE PARKED: a project new to the partner's list, found by a sweep or added by us; never one of the partner's own */
   function canPark(e, it) { return S.local && !!it && !it.applied && !e.applied && /^(candidate|bulletin candidate|listed)$/.test(it.kind) && arr(it.answers).indexOf('yes') >= 0; }
 
+  /* parked, or an added one taken off: the map does not show it, so its card has no "See it on the map" */
+  function offMap(it) { return !!S.local && (!!it.parked || it.kind === 'listed' && !!it.decision && it.decision.answer === 'no'); }
+
   /* ---- THE ONLINE COPY'S ANSWERS, KEPT IN THIS BROWSER (brief approve-3, part 1) ----
      LOCAL[uid] = { answer, value, note, when, key, item, title, field, label }: the one stored decision, written to
      localStorage under one key per page set ("vdm-approve-answers|" + the index's "made", or its date and the list's
@@ -1314,7 +1317,7 @@
       (desc ? '<p class="desc">' + T(desc) + '</p>' : '') +
       (notes.length ? '<p class="chg-note">' + T('Changed on our copy: ' + notes.map(function (c) { return str(c.field).toLowerCase(); }).filter(Boolean).join(', ')) + '</p>' : '');
     var links = [];
-    if (it.project_id && str(it.dot) !== 'none') links.push('<a class="go" href="' + esc(mapLink(it.project_id)) + '"' + mapTarget() + '>' + ICON.pin + 'See it on the map</a>');
+    if (it.project_id && str(it.dot) !== 'none' && !offMap(it)) links.push('<a class="go" href="' + esc(mapLink(it.project_id)) + '"' + mapTarget() + '>' + ICON.pin + 'See it on the map</a>');
     if (about) links.push('<details class="about" data-ev="' + esc(uid + '|about') + '"' + (S.ev[uid + '|about'] ? ' open' : '') + '><summary class="chg-o ab-o">' + ICON.chev + '</summary><div class="about-in">' + about + '</div></details>');
     return '<article class="blk" id="' + id + '" data-blk="' + esc(uid) + '" aria-labelledby="' + id + '-t"><header class="blk-h"><div class="it-h">' + kindLine(e, it) + '<h4 class="it-t" id="' + id + '-t">' + T(it.title || 'No name given') + '</h4></div>' +
       '<div class="golinks">' + links.join('') + '</div></header>' +
@@ -1421,7 +1424,7 @@
     var links = [], dot = str(it.dot);
     if (dot === 'approximate') links.push('<p class="approx">' + ICON.pin + '<span>' + T(str(it.dot_note) || 'Its place on the map is approximate.') + '</span></p>');
     else if (dot === 'none') links.push('<p class="approx">' + ICON.pin + '<span>' + T('It has no place on the map yet.') + '</span></p>');
-    if (it.project_id && dot !== 'none') links.push('<a class="go" href="' + esc(mapLink(it.project_id)) + '"' + mapTarget() + '>' + ICON.pin + 'See it on the map</a>');
+    if (it.project_id && dot !== 'none' && !offMap(it)) links.push('<a class="go" href="' + esc(mapLink(it.project_id)) + '"' + mapTarget() + '>' + ICON.pin + 'See it on the map</a>');
     // your own project's description behind "More" sits on one row with the way to the map
     if (moreBtn) links.unshift(moreBtn);
     if (links.length) h.push('<div class="golinks">' + links.join('') + '</div>');

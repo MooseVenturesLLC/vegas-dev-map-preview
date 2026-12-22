@@ -27,6 +27,7 @@ function vdmPlaceholder(R, K, ring, H, floors) {
   R.cap(ring, [], H, R.L.mat('#7a8692', .002));
 }
 VDMModels.define('3231', {
+  noDesign: true,                       // no published design, site plan or layout of this project was found (the card says so)
   name: 'Recreational Hockey Facility',
   archetype: 'placeholder',
   status: 'Planned',

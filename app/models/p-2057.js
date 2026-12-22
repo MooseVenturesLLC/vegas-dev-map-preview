@@ -4,6 +4,7 @@
    alternative runs east through Henderson to the Paradise Hills pumping station). No building is pictured: a pipeline is
    buried. */
 VDMModels.define('2057', {
+  noDesign: true,                       // no published design, site plan or layout of this project was found (the card says so)
   name: 'Horizon Lateral Pipeline',
   archetype: 'infrastructure (pipeline works)',
   status: 'Planned',

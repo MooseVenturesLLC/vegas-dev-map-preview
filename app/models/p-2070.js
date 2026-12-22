@@ -32,6 +32,7 @@ function vdmMast(R, x, y, h) {
   R.member([x, y, h], [x, y, h + .5], 1.6, 1.6, R.L.light(R.cat, 1.4));
 }
 VDMModels.define('2070', {
+  noDesign: true,                       // no published design, site plan or layout of this project was found (the card says so)
   name: 'SNWA Paradise Hills Pumping Station and Pipeline Project',
   archetype: 'placeholder',
   status: 'Planned',

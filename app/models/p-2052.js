@@ -33,6 +33,7 @@ function vdmMast(R, x, y, h) {
   R.member([x, y, h], [x, y, h + .5], 1.6, 1.6, R.L.light(R.cat, 1.4));
 }
 VDMModels.define('2052', {
+  noDesign: true,                       // no published design, site plan or layout of this project was found (the card says so)
   name: 'Greenlink Nevada - Las Vegas Area Portion',
   archetype: 'placeholder',
   status: 'Under Construction',

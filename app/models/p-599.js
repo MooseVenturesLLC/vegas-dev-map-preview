@@ -2,6 +2,7 @@
    marked-up satellite map of the Apex area (I-15 running north-east past the motor speedway to the Apex interchange, the
    Union Pacific line beside it, a 351 acre parcel outlined in red by the interchange); it shows no structure. */
 VDMModels.define('599', {
+  noDesign: true,                       // no published design, site plan or layout of this project was found (the card says so)
   name: 'Water Pipeline to Apex Industrial Park',
   archetype: 'infrastructure (pipeline works)',
   status: 'Under Construction',

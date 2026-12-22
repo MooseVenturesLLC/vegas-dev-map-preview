@@ -31,6 +31,7 @@ function vdmPlaceholder(R, K, ring, H, floors, rotDeg) {
   R.cap(ring, [], H, R.L.mat('#7a8692', .002));
 }
 VDMModels.define('90004', {
+  noDesign: true,                       // no published design, site plan or layout of this project was found (the card says so)
   name: 'Casara at West Henderson',
   archetype: 'placeholder',
   status: 'Planned',
