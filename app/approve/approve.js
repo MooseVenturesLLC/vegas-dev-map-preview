@@ -60,6 +60,7 @@
   var EX_INDEX = /^[a-z-]+$/.test(Q.get('index') || '') ? 'index-' + Q.get('index') + '.json' : 'index.json';
   var EX_RUN = /^[a-z-]+$/.test(Q.get('run') || '') ? 'run-' + Q.get('run') + '.json' : '';
   var RM = window.matchMedia('(prefers-reduced-motion: reduce)');
+  var FULLM = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   var KEY_RE = /^(\d{4}-\d{2}-\d{2}\/(daily|weekly)|review)$/;
   /* the contract's own sentences, word for word */
@@ -68,7 +69,6 @@
   var LINE_REVIEW = 'Your answers here are recorded. Adding, taking off and putting back are then done with the proof steps and shown on the change log.';
   var LINE_ELSEWHERE = 'Applying happens on the computer that keeps the list.';
   /* the online copy (brief approve-3): one voice, "you" */
-  var LINE_LOCAL = 'Your answers stay on this device until you send them. Nothing changes on the map until we go through them.';
   var LINE_NOSTORE = 'This browser is not keeping your answers: they will be gone when you close this page, so send them before you close it.';
 
   /* THE TABS' OWN WORDS where the data gives none (the owner, 2026-12-21 and 2026-12-22): the short word for a phone,
@@ -334,6 +334,29 @@
     S.older.forEach(function (k) { var o = null; try { o = JSON.parse(S.store.getItem(k)); } catch (e) { /* skip */ } if (o) Object.keys(o).forEach(function (u) { all.push({ uid: u, L: o[u] }); }); });
     return all;
   }
+  /* CARRY-OVER (the lead, 2026-12-22): an answer stored for an earlier page set whose key and item are still in this
+     set and still take that answer (not applied) counts here as if given here, with its own time; it is moved into
+     this set's store. Only what is gone, no longer takes that answer or is applied stays behind "an earlier version". */
+  function carryOver() {
+    if (!S.local || !S.store || !S.older.length) return 0;
+    var moved = 0, keep = [];
+    S.older.forEach(function (k) {
+      var o = null; try { o = JSON.parse(S.store.getItem(k)); } catch (e) { /* not readable: left alone */ }
+      if (!o || typeof o !== 'object') { keep.push(k); return; }
+      Object.keys(o).forEach(function (u) {
+        var L = o[u]; if (!L || !/^(yes|no|edit)$/.test(L.answer)) return;
+        var key = L.key || u.split('|')[0], item = L.item || u.split('|').slice(1).join('|');
+        var it = findItem(key, item), nu = uidOf(key, item);
+        if (!it || it.applied || arr(it.answers).indexOf(L.answer) < 0) return;
+        if (!LOCAL[nu]) { LOCAL[nu] = L; moved++; }
+        delete o[u];                                     // carried, or already answered here: nothing left behind
+      });
+      try { if (Object.keys(o).length) { S.store.setItem(k, JSON.stringify(o)); keep.push(k); } else S.store.removeItem(k); } catch (e) { keep.push(k); }
+    });
+    S.older = keep;
+    if (moved) { storeSave(); Object.keys(S.runs).forEach(function (k) { ingest(k, S.runs[k]); }); }
+    return moved;
+  }
   function olderClear() { S.older.forEach(function (k) { try { S.store.removeItem(k); } catch (e) { /* gone */ } }); S.older = []; S.olderAsk = false; }
   function ingest(key, run) {
     arr(run.items).forEach(function (it) {
@@ -444,15 +467,82 @@
      load it is the index's waiting_total and waiting_by (checked against the real data and the online export). */
   function waitSplit() { return kindList().map(function (k) { return { k: k.k, w: k.in, n: waitingIn(k.k, false) }; }); }
   function oneTotal() { return cats() ? waitSplit().reduce(function (s, x) { return s + x.n; }, 0) : totalWaiting(); }
+  /* THE ONE COUNT PANEL (the owner, 2026-12-22: "a cool way to present the number of waiting for my approval"): the big
+     number is everything still waiting, and ONE bar in a part per tab, each sized by its share, with its own number and
+     name; a part is a button that opens its tab. Each part fills with green as its answers are given. The parts always
+     add up to the big number (the one rule; at load the index's waiting_total and waiting_by). Drawn once, then moved in
+     place, so the fill slides and the big number counts down (a plain change under reduced motion). */
+  var PART = { site: ['On your site', 'Your site'], 'new': ['New', 'New'], daily: ['Daily sweep', 'Daily'] };
+  function tabNums(k) {
+    var d = 0, o = 0;
+    tabItems(k).forEach(function (x) { if (x.pl.more) return; if (isOpen(x.e, x.it, x.g)) o++; else if (answered(x.it) && !x.it.applied && takes(x.e, x.it, x.g)) d++; });
+    return { d: d, o: o };
+  }
+  var CNT = { shown: null, raf: 0 };
   function totalDraw() {
-    var el = $('total'); if (!el) return;
-    if (!S.idx || S.state || !cats()) { el.hidden = true; return; }
-    var sp = waitSplit(), n = sp.reduce(function (s, x) { return s + x.n; }, 0);
-    var who = writable() ? 'your approval' : 'an approval';
-    el.innerHTML = n ? '<b class="num">' + n + '</b> <span>' + T('waiting for ' + who + ': ' + sp.map(function (x) { return x.n + '\u00a0' + x.w; }).join(', ')) + '</span>'
-      : ICON.done + '<span>' + T('Nothing is waiting for ' + who + '.') + '</span>';
-    el.classList.toggle('is-0', !n);
+    var el = $('count'), sr = $('total'); if (!el) return;
+    if (!S.idx || S.state || !cats()) { el.hidden = true; if (sr) sr.hidden = true; return; }
+    var parts = kindList().map(function (k) { var n = tabNums(k.k), P = PART[k.k] || [k.short, k.short]; return { k: k.k, name: P[0], short: P[1], d: n.d, o: n.o }; });
+    var total = parts.reduce(function (s, p) { return s + p.o; }, 0), who = writable() ? 'your approval' : 'an approval';
+    var sig = parts.map(function (p) { return p.k; }).join(',');
+    if (el.getAttribute('data-sig') !== sig) {
+      el.setAttribute('data-sig', sig);
+      el.innerHTML = '<div class="cnt-n"><b class="cnt-b num" id="cnt-b" aria-hidden="true"></b><span class="cnt-l" id="cnt-l"></span></div>' +
+        '<div class="cnt-bar" role="group" aria-label="Open a tab">' + parts.map(function (p) {
+          return '<button type="button" class="cb" data-kind="' + esc(p.k) + '"><span class="cb-tr"><span class="cb-f"></span></span>' +
+            '<span class="cb-t"><b class="num"></b><span class="l">' + esc(p.name) + '</span><span class="s">' + esc(p.short) + '</span></span></button>';
+        }).join('') + '</div><div class="cnt-ann" id="cnt-ann" hidden></div>';
+    }
+    annDraw();
+    parts.forEach(function (p) {
+      var b = el.querySelector('.cb[data-kind="' + cssq(p.k) + '"]'); if (!b) return;
+      var all = p.d + p.o;
+      b.style.flexGrow = String(Math.max(1, all));
+      b.setAttribute('aria-pressed', String(S.kind === p.k));
+      b.setAttribute('aria-label', p.name + ': ' + p.o + ' waiting' + (p.d ? ', ' + p.d + ' answered' : ''));
+      b.querySelector('.cb-f').style.width = (all ? Math.round(p.d / all * 1000) / 10 : 100) + '%';
+      b.querySelector('.cb-t b').textContent = p.o;
+      b.classList.toggle('is-0', !p.o);
+    });
+    $('cnt-l').textContent = total ? 'waiting for ' + who : 'Nothing is waiting for ' + who;
+    countTo(total);
+    el.classList.toggle('is-0', !total);
     el.hidden = false;
+    if (sr) { sr.hidden = false; sr.textContent = total + ' waiting for ' + who + ': ' + parts.map(function (p) { return p.o + ' ' + p.name.toLowerCase(); }).join(', ') + '.'; }
+  }
+  /* the big number: counts to its new value in about a third of a second */
+  function countTo(n) {
+    var b = $('cnt-b'); if (!b) return;
+    cancelAnimationFrame(CNT.raf);
+    var from = CNT.shown;
+    CNT.shown = n;
+    if (from === null || from === n || RM.matches || PICTURE || Math.abs(from - n) > 40) { b.textContent = n; return; }
+    var t0 = performance.now(), dur = 360;
+    (function step(now) {
+      var k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+      b.textContent = Math.round(from + (n - from) * e);
+      if (k < 1) CNT.raf = requestAnimationFrame(step);
+    })(t0);
+  }
+  /* AT MOST ONE ANNOUNCEMENT: news from the newest morning's sweep, when it ran today or yesterday ("This morning's
+     sweep found 2 projects"); pressing it opens the Daily sweep tab at that morning. Otherwise nothing. */
+  function newsLine() {
+    var C = catOf('daily'), rv = reviewEntry(), run = rv && S.runs[rv.key]; if (!C || !run) return null;
+    var g = str(arr(C.groups)[0]); if (!g) return null;
+    var m = /(January|February|March|April|May|June|July|August|September|October|November|December) (\d{1,2}), (\d{4})/.exec(g); if (!m) return null;
+    var day = new Date(+m[3], FULLM.indexOf(m[1]), +m[2]), today = new Date(); today.setHours(0, 0, 0, 0);
+    var ago = Math.round((today - day) / 864e5); if (ago < 0 || ago > 1) return null;
+    var n = run.items.filter(function (it) { return it.group === g; }).length; if (!n) return null;
+    return { text: (ago ? 'Yesterday\u2019s sweep found ' : 'This morning\u2019s sweep found ') + plural(n, 'project'), group: g };
+  }
+  function goNews(g) {
+    if (S.kind !== 'daily') setKind('daily');
+    var h = Array.prototype.filter.call(document.querySelectorAll('.grp h3'), function (x) { return x.textContent.replace(/\u00a0/g, ' ') === g; })[0];
+    var sec = h && h.closest('.grp'); if (!sec) return;
+    sec.setAttribute('tabindex', '-1');
+    var y = sec.getBoundingClientRect().top + window.pageYOffset - (parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 96);
+    window.scrollTo({ top: y, behavior: RM.matches ? 'auto' : 'smooth' });
+    try { sec.focus({ preventScroll: true }); } catch (x) { /* old browsers */ }
   }
 
   /* -------------------------------------------------------------- start */
@@ -466,7 +556,7 @@
       setIndex(r);
       S.cur = {}; firstKeys().forEach(function (k) { S.cur[k] = true; });
       return Promise.all(Object.keys(S.cur).map(function (k) { return loadRun(k).catch(function (e) { S.runErr[k] = (e && e.why) || 'This set could not be read.'; }); }));
-    }).then(function () { build(''); }, function (e) { build('down', e && e.why); });
+    }).then(function () { carryOver(); build(''); }, function (e) { build('down', e && e.why); });
   }
 
   function build(state, why) {
@@ -498,11 +588,18 @@
     var tb = $('testbar');
     if (EXAMPLE) { tb.hidden = false; tb.textContent = 'Example data, read only'; }
     else if (TEST) { tb.hidden = false; tb.innerHTML = T('Test data (' + TEST + '). Nothing here is real.'); }
+    // AT MOST ONE announcement line: a copy that can only be read says so (the contract); else the morning's news
     var b = $('banner');
-    if (S.idx && S.local) { b.hidden = false; b.innerHTML = ICON.info + '<span>' + T(LINE_LOCAL) + '</span>'; }
-    else if (S.idx && !S.canWrite && !EXAMPLE) { b.hidden = false; b.innerHTML = ICON.info + '<span>' + T(LINE_READONLY) + '</span>'; }
+    if (S.idx && !S.local && !S.canWrite && !EXAMPLE) { b.hidden = false; b.innerHTML = ICON.info + '<span>' + T(LINE_READONLY) + '</span>'; }
     else b.hidden = true;
-    notesDraw();
+    annDraw(); notesDraw();
+  }
+  /* the morning's news sits in the count panel, under the bar (never beside the read-only line: one line at most) */
+  function annDraw() {
+    var a = $('cnt-ann'); if (!a) return;
+    var nw = S.idx && S.state === '' && $('banner').hidden ? newsLine() : null;
+    a.hidden = !nw;
+    a.innerHTML = nw ? '<button type="button" class="ann" data-act="news" data-group="' + esc(nw.group) + '"><i class="ann-d" aria-hidden="true"></i><span>' + T(nw.text) + '</span>' + ICON.chev + '</button>' : '';
   }
   /* the online copy's quiet lines: storage blocked; answers from an earlier version of the page */
   function notesDraw() {
@@ -514,7 +611,8 @@
         '<span class="note-a">' + (S.olderAsk ? '<button type="button" class="lk" data-act="older-clear-yes">Yes, clear them</button><button type="button" class="lk" data-act="older-clear-no">Keep them</button>'
           : '<button type="button" class="lk" data-act="older-show">Show them</button><button type="button" class="lk" data-act="older-clear">Clear them</button>') + '</span></div>';
     }
-    el.innerHTML = h; el.hidden = !h;
+    el.innerHTML = ''; el.hidden = true;               // never at the top (the owner, 2026-12-22): in the send window
+    return h;
   }
 
   /* -------------------------------------------------------------- the header's tabs */
@@ -534,10 +632,8 @@
     var L = kindList();
     $('kinds-in').style.setProperty('--nk', L.length);
     $('kinds-in').innerHTML = L.map(function (k) {
-      // ONE number per tab: what still waits in it by the page's one rule (at load the data's to_answer); none: a check
-      var w = waitingIn(k.k, false);
-      return '<button type="button" class="kb" data-kind="' + esc(k.k) + '" aria-pressed="' + (S.kind === k.k) + '"><span class="kb-r"><span class="l">' + esc(k.label) + '</span><span class="s">' + esc(k.short) + '</span>' +
-        (w ? '<b class="num">' + w + '</b><span class="sr"> ' + esc(OPEN_W()) + '</span>' : '<i class="kb-ok" aria-hidden="true">' + ICON.done + '</i><span class="sr"> nothing ' + esc(OPEN_W()) + '</span>') + '</span></button>';
+      // no number here (the owner, 2026-12-22): the numbers are in the one count panel under the header
+      return '<button type="button" class="kb" data-kind="' + esc(k.k) + '" aria-pressed="' + (S.kind === k.k) + '"><span class="kb-r"><span class="l">' + esc(k.label) + '</span><span class="s">' + esc(k.short) + '</span></span></button>';
     }).join('');
     hdrFit();
   }
@@ -568,15 +664,15 @@
   function topDraw(title, lead) {
     var C = catOf(S.kind);
     if (C && !title) {
-      $('top-e').innerHTML = T(reviewEntry().as_of ? 'As of ' + dmy(reviewEntry().as_of) : 'Approvals'); $('top-e').hidden = false;
-      $('top-h').innerHTML = T(str(C.title) || (kindOf(S.kind) || {}).label || 'Approvals');
+      $('top-e').innerHTML = T(reviewEntry().as_of ? 'As of ' + dmy(reviewEntry().as_of) : 'Dev mode'); $('top-e').hidden = false;
+      $('top-h').innerHTML = T(str(C.title) || (kindOf(S.kind) || {}).label || 'Dev mode');
       $('top-l').innerHTML = (str(C.about) ? T(C.about) : '') + (str(C.line) ? '<span class="top-n">' + T(C.line) + '</span>' : '');
       $('top-l').hidden = !str(C.about) && !str(C.line);
       return;
     }
     var K = kindOf(S.kind) || KINDS[1], rev = S.kind === 'new' ? S.idx.runs.filter(function (e) { return e.sweep === 'review'; })[0] : null;
     var L = S.idx && S.idx.list;
-    var eb = rev && rev.as_of ? 'As of ' + dmy(rev.as_of) : L && L.count ? 'Your list: ' + L.count + ' projects' + (L.as_of ? ', as of ' + dmy(L.as_of) : '') : 'Approvals';
+    var eb = rev && rev.as_of ? 'As of ' + dmy(rev.as_of) : L && L.count ? 'Your list: ' + L.count + ' projects' + (L.as_of ? ', as of ' + dmy(L.as_of) : '') : 'Dev mode';
     $('top-e').innerHTML = T(eb); $('top-e').hidden = false;
     $('top-h').innerHTML = T(title || K.label);
     var l = lead === undefined ? (rev && str(rev.line) ? str(rev.line) : S.kind === 'new' && !rev ? 'Projects the sweeps found that are not on the list. An answer here is your opinion and is kept; it does not put a project on the map.' : K.lead) : lead;
@@ -657,14 +753,14 @@
     return '<div class="msg ' + (cls || '') + '"><h2>' + T(head) + '</h2>' + (text ? '<p>' + T(text) + '</p>' : '') + (extra || '') + '</div>';
   }
   function emptyDraw() {
-    kindsDraw(); topDraw('Approvals', '');
+    kindsDraw(); topDraw('Dev mode', '');
     $('top-e').hidden = true;
     $('list').innerHTML = msgHTML('Nothing is waiting', 'The sweeps have left nothing to decide in the last 30 days.');
   }
   function downDraw(why) {
     kindsDraw();
-    $('top-e').hidden = true; $('top-h').textContent = 'Approvals'; $('top-l').hidden = true;
-    $('list').innerHTML = msgHTML('The approvals are not answering', why || 'The program that serves them may be off. Please try again in a moment.',
+    $('top-e').hidden = true; $('top-h').textContent = 'Dev mode'; $('top-l').hidden = true;
+    $('list').innerHTML = msgHTML('Dev mode is not answering', why || 'The program that serves them may be off. Please try again in a moment.',
       '<button type="button" class="btn pri" data-act="retry">Try again</button>', 'is-warn');
   }
 
@@ -778,7 +874,7 @@
   function gwDraw() {
     Array.prototype.forEach.call(document.querySelectorAll('[data-gw]'), function (el) {
       var r = GW[+el.getAttribute('data-gw')]; if (!r) return;
-      var t = gwText(r); el.textContent = t; el.hidden = !t;
+      el.hidden = true;
     });
     Array.prototype.forEach.call(document.querySelectorAll('[data-moreline]'), function (el) { el.innerHTML = moreLine(el.getAttribute('data-moreline')); });
   }
@@ -810,10 +906,9 @@
     if (!g.project && !g.read_only && items.length && items.every(function (it) { return spentItem(e, it); })) return spentHTML(e, g, items);
     var fk = e.key + '|' + (g.project ? 'p|' : '') + g.group;
     var things = groupThings(e, g, items), gn = GW.push(things) - 1, gw = gwText(things);
-    var head = '<h3>' + T(g.group || 'Other') + '</h3><span class="cnt">' + items.length + '</span><span class="gw" data-gw="' + gn + '"' + (gw ? '' : ' hidden') + '>' + esc(gw) + '</span>';
-    var props = []; items.forEach(function (it) { arr(it.proposals).forEach(function (p) { props.push(liveProp(p)); }); });
-    var oy = g.project ? '' : sharedOnYes(items) || sharedOnYes(props);
-    var line = (g.about ? '<p class="gl">' + T(g.about) + '</p>' : '') + (oy ? '<p class="gl onyes-g">' + T(oy) + '</p>' : '');
+    // the group's title and ONE short sentence (the owner, 2026-12-22); its count only where it is folded
+    var head = '<h3>' + T(g.group || 'Other') + '</h3>' + (g.folded ? '<span class="cnt">' + items.length + '</span>' : '') + '<span class="gw" data-gw="' + gn + '" hidden></span>';
+    var line = g.about ? '<p class="gl">' + T(g.about) + '</p>' : '';
     // the undecided first, so the eye goes to what is left; the answered ones follow, smaller
     var order = items.filter(function (it) { return !answered(it); }).concat(items.filter(answered));
     // a long group comes twenty at a time; a project with proposals is a compact block of answerable lines
@@ -1131,6 +1226,7 @@
       if (needVal) h.push('<p class="need">' + ICON.info + '<span>' + T(needWhy(it, g)) + '</span></p>');
       if (ed) h.push('<div class="fld"><label for="' + id + '-ed">' + T(it.field ? 'The right value for ' + it.field : EL || 'The right value') + '</label><textarea id="' + id + '-ed" data-in="edit" maxlength="500" rows="2"' + (busy || !can ? ' disabled' : '') + '>' + esc(ed.v) + '</textarea></div>');
       // THE ONE GREEN BUTTON
+      if (ed && !needVal) h.push('<p class="need">' + ICON.info + '<span>' + T('Approve takes the value you type above.') + '</span></p>');
       if (ed) h.push('<button type="button" class="btn ok ans-b" data-act="edit-save"' + (!busy && ed.v.trim() && can ? '' : ' disabled') + '>' + (busy === 'edit' ? 'Saving...' : 'Approve') + '</button>');
       else if (hasYes) h.push('<button type="button" class="btn ok ans-b" data-act="answer" data-a="yes"' + (can && !busy ? '' : ' disabled') + '>' + (busy === 'yes' ? 'Saving...' : 'Approve') + '</button>');
       var dy = hasYes ? answerText(it, 'yes').does : hasEd ? answerText(it, 'edit').does : '';
@@ -1166,7 +1262,7 @@
   }
   /* who and when: on the online copy "Answered on this device" and the time, never a person */
   function byLine(d) {
-    if (S.local || PUBLIC) return d.local ? 'Answered on this device' + (d.when ? ', ' + when(d.when) : '') : 'Answered before this copy was made' + (d.when ? ', ' + when(d.when) : '');
+    if (S.local || PUBLIC) return d.local ? 'Answered' + (d.when ? ', ' + when(d.when) : '') : 'Answered before this copy was made' + (d.when ? ', ' + when(d.when) : '');
     return cap([d.by ? 'answered by ' + (WHO[d.by] || d.by) : '', d.when ? when(d.when) : ''].filter(Boolean).join(', ')) || 'Answer recorded';
   }
   /* on the online copy only an answer given on this device can be taken back there */
@@ -1183,16 +1279,8 @@
      line that already says the same */
   function onYesHere(e, it, nest) {
     var s = str(it.on_yes); if (!s) return false;
-    var D = it.answer_does || {}; if (Object.keys(D).some(function (k) { return str(D[k]) === s; })) return false;
-    // on a project's card, and in the older layout where a weekly run is gathered by project, no group top says it
-    // a line on a project's block: said once at the top of the block's group when every proposal there says the same
-    if (nest) { var rv = reviewEntry(), run = rv && S.runs[rv.key], ps = [];
-      if (run) run.items.forEach(function (x) { arr(x.proposals).forEach(function (p) { if (p.key === e.key && p.item === it.item) ps = arr(x.proposals); }); });
-      var grpItems = run ? run.items.filter(function (x) { return arr(x.proposals).some(function (p) { return p.key === e.key && p.item === it.item; }); }) : [];
-      var gname = grpItems[0] && grpItems[0].group, all = [];
-      if (run && gname) run.items.forEach(function (x) { if (x.group === gname) arr(x.proposals).forEach(function (p) { all.push(p); }); });
-      return !(all.length && sharedOnYes(all) === s); }
-    return (!cats() && e.sweep === 'weekly') || !groupOnYes(e.key, it.group);
+    var D = it.answer_does || {};
+    return !Object.keys(D).some(function (k) { return str(D[k]) === s; });
   }
   /* the reason box: open with its hint where the data asks for a reason, else behind a quiet link */
   function noteHTML(it, id, uid, busy, inEdit, can) {
@@ -1378,6 +1466,16 @@
     var prog = writable() && all ? [{ w: 'of ' + all + ' answered', n: done }] : [];
     return prog.concat(words.map(function (w) { return { w: w, n: count[w] }; })).concat([last]);
   }
+  /* the whole page's numbers: every tab's things that take an answer (the closed lines' apart), answered and still open;
+     "open" is the one total at the top */
+  function pageNums() {
+    var done = 0, open = 0;
+    if (!cats()) return { done: 0, open: totalWaiting() };
+    kindList().forEach(function (k) {
+      tabItems(k.k).forEach(function (x) { if (x.pl.more) return; if (isOpen(x.e, x.it, x.g)) open++; else if (answered(x.it) && !x.it.applied && takes(x.e, x.it, x.g)) done++; });
+    });
+    return { done: done, open: open };
+  }
   /* a weekly run's lines approved and not yet applied: Preview is offered only when there is one */
   function approvedIn(key) {
     var run = S.runs[key]; if (!run) return 0;
@@ -1407,8 +1505,8 @@
   }
   function footDraw() {
     var foot = $('foot');
-    if (!S.idx || S.state || !S.local && !tabItems(S.kind).length && !(entry(S.inView) || {}).applied) { foot.hidden = true; HTML.style.setProperty('--foot', '0px'); return; }
-    var e = entry(S.inView), t = tallies(), a = '';
+    if (!S.idx || S.state || !S.local && !tabItems(S.kind).length && !(entry(S.inView) || {}).applied) { foot.hidden = true; HTML.style.setProperty('--foot', '0px'); totalDraw(); return; }
+    var e = entry(S.inView), a = '';
     // the foot speaks about the tab in view. On "On your site today" it offers Preview for the newest open weekly run
     // (answers given on a project's card are applied from there); on "New, for your approval" it never offers
     // Preview or Apply. The weekly run's own head, under "The sweeps behind this", offers its Preview on either tab.
@@ -1424,19 +1522,22 @@
       else if (e.applied) a = '<p class="ft-l">' + T(nm + ': its approved changes were applied' + (e.applied_when ? ' ' + when(e.applied_when) : '') + '.') + '</p>';
       else if (S.kind === 'site') a = pvActs(e, 'foot');
     }
-    foot.innerHTML = '<div class="ft-w"><p class="ft-r">' + T(writable() ? 'Your answers on this tab' : 'What is open here') + '</p><div class="ft-n">' +
-      t.map(function (x) { return '<div><b>' + x.n + '</b><span>' + esc(x.w) + '</span></div>'; }).join('') + '</div></div>' + (a ? '<div class="ft-a">' + a + '</div>' : '');
+    // ONE NUMBER (the owner, 2026-12-22): the foot speaks about the whole page, "1 of 171 answered"
+    // THE FOOT (the owner, 2026-12-22): only what can be done; no tally (the numbers are in the count panel)
+    if (!S.local) a = S.canWrite ? a : '';
+    if (!a) { foot.hidden = true; HTML.style.setProperty('--foot', '0px'); totalDraw(); return; }
+    foot.innerHTML = '<div class="ft-a">' + a + '</div>';
     foot.hidden = false;
     HTML.style.setProperty('--foot', foot.offsetHeight + 'px');
+    totalDraw();                                       // the top line and the foot always say the same number
   }
 
 
   /* -------------------------------------------------------------- the online copy: "Send my answers" */
-  var FULLM = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   function longDate(s) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s || '')); return m ? FULLM[+m[2] - 1] + ' ' + (+m[3]) + ', ' + m[1] : String(s || ''); }
   function sendFoot() {
     var n = Object.keys(LOCAL).length;
-    return '<p class="ft-l">' + T(n ? plural(n, 'answer') + ' on this device' : 'Nothing answered yet') + '</p>' +
+    return '<p class="ft-l">' + T(n ? plural(n, 'answer') + ' not sent yet' : 'Nothing answered yet') + '</p>' +
       '<button type="button" class="btn ok" data-act="send">Send my answers</button>';
   }
   /* every stored answer in the page's order: the tabs as the data lists them, the review set's order inside (a project's
@@ -1474,19 +1575,20 @@
     var text = n ? sendText(list, old ? String(S.older[0] || '').slice(STORE_P.length) : setDate()) : '';
     var h = ['<button type="button" class="sh-x" data-act="sheet-close" aria-label="Close">' + ICON.x + '</button>'];
     h.push('<header class="sh-h"><h2 id="sheet-h">' + (old ? 'Your earlier answers' : 'Send my answers') + '</h2><p>' +
-      T(n ? (old ? plural(n, 'answer') + ' from an earlier version of this page, kept on this device.' : plural(n, 'answer') + '. Send them by any of the ways below: nothing is sent by this page itself.') : 'You have not answered anything yet. Your answers show here as you give them.') + '</p></header>');
+      T(n ? (old ? plural(n, 'answer') + ' from an earlier version of this page.' : plural(n, 'answer') + ' not sent yet. Send them by any of the ways below: nothing is sent by this page itself.') : 'You have not answered anything yet. Your answers show here as you give them.') + '</p></header>');
+    var nt = old ? '' : notesDraw(); if (nt) h.push('<div class="sh-notes">' + nt + '</div>');
     if (n) {
       h.push('<label class="sr" for="send-tx">Your answers as text</label><textarea class="send-tx" id="send-tx" readonly rows="' + Math.min(12, n + 3) + '">' + esc(text) + '</textarea>');
       var mail = 'mailto:?subject=' + encodeURIComponent(SUBJ) + '&body=' + encodeURIComponent(text), ways = [];
       if (typeof navigator.share === 'function') ways.push('<button type="button" class="btn ok" data-act="share">Share</button>');
       ways.push('<button type="button" class="btn' + (ways.length ? '' : ' ok') + '" data-act="copy" aria-describedby="copied">' + (S.copied ? 'Copied' : 'Copy') + '</button>');
-      if (mail.length <= 1800) ways.push('<a class="btn" href="' + esc(mail) + '" data-mail="' + mail.length + '">Email</a>');
+      if (mail.length <= 1800) ways.push('<a class="btn" href="' + esc(mail) + '" data-act="mail" data-mail="' + mail.length + '">Email</a>');
       h.push('<div class="ways">' + ways.join('') + '</div>');
-      h.push('<p class="sh-n" id="copied" role="status">' + (S.copied ? T('Copied. Paste it into a message to us.') : '') + '</p>');
+      h.push('<p class="sh-n" id="copied" role="status">' + (S.copied && S.said ? T(S.said) : '') + '</p>');
       if (mail.length > 1800) h.push('<p class="sh-n is-long">' + T('Too long for an email link: copy the text and paste it into an email.') + '</p>');
     }
     var f = [];
-    if (n && !old) f.push(S.clearAsk ? '<p class="ft-l">' + T('Clear all ' + plural(n, 'answer') + ' from this device? This cannot be undone.') + '</p><button type="button" class="btn" data-act="clear-no">Keep them</button><button type="button" class="btn warn" data-act="clear-yes">Yes, clear them</button>'
+    if (n && !old) f.push(S.clearAsk ? '<p class="ft-l">' + T('Clear all ' + plural(n, 'answer') + '? This cannot be undone.') + '</p><button type="button" class="btn" data-act="clear-no">Keep them</button><button type="button" class="btn warn" data-act="clear-yes">Yes, clear them</button>'
       : '<button type="button" class="lk" data-act="clear-ask">Clear all my answers</button>');
     if (n && old) f.push(S.clearAsk ? '<p class="ft-l">' + T('Clear the earlier answers? This cannot be undone.') + '</p><button type="button" class="btn" data-act="clear-no">Keep them</button><button type="button" class="btn warn" data-act="older-clear-yes">Yes, clear them</button>'
       : '<button type="button" class="lk" data-act="clear-ask">Clear them</button>');
@@ -1496,13 +1598,19 @@
   }
   function sendCopy() {
     var ta = $('send-tx'); if (!ta) return;
-    var done = function () { S.copied = Date.now(); sendRedraw('[data-act="copy"]'); setTimeout(function () { if (Date.now() - S.copied >= 1900) { S.copied = 0; if (S.sheet) sendRedraw(); } }, 2000); };
+    var done = function () { S.copied = Date.now(); S.said = 'Copied. Paste it into a message to us.'; sendRedraw('[data-act="copy"]'); setTimeout(function () { if (Date.now() - S.copied >= 1900) { S.copied = 0; if (S.sheet) sendRedraw(); } }, 2000); };
     var fall = function () { try { ta.focus(); ta.select(); ta.setSelectionRange(0, ta.value.length); if (document.execCommand('copy')) { done(); return; } } catch (e) { /* below */ } var c = $('copied'); if (c) c.textContent = 'Select the text above and copy it.'; };
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(ta.value).then(done, fall); else fall();
   }
   function sendShare() {
     var ta = $('send-tx'); if (!ta || typeof navigator.share !== 'function') return;
-    try { navigator.share({ title: SUBJ, text: ta.value }).catch(function () { /* a cancelled share is not an error */ }); } catch (e) { /* the browser said no */ }
+    try { navigator.share({ title: SUBJ, text: ta.value }).then(function () { sendSaid('Shared.'); }, function () { /* a cancelled share is not an error */ }); } catch (e) { /* the browser said no */ }
+  }
+  /* one plain line after a way out was used, for a few seconds; the answers stay until cleared */
+  function sendSaid(s) {
+    var c = $('copied'); if (c) c.textContent = s;
+    var at = Date.now(); S.saidAt = at;
+    setTimeout(function () { if (S.saidAt === at) { var c2 = $('copied'); if (c2 && !S.copied) c2.textContent = ''; } }, 6000);
   }
   function sendRedraw(focusSel) {
     var sc = $('sheet-in').scrollTop; sendDraw(); $('sheet-in').scrollTop = sc;
@@ -1660,7 +1768,7 @@
   document.addEventListener('click', function (ev) {
     var wb = ev.target.closest('#who [data-by]');
     if (wb) { setBy(wb.getAttribute('data-by')); return; }
-    var kb = ev.target.closest('.kb[data-kind]');
+    var kb = ev.target.closest('.kb[data-kind], .cb[data-kind]');
     if (kb) { setKind(kb.getAttribute('data-kind')); return; }
     var b = ev.target.closest('[data-act]'); if (!b || b.disabled) return;
     var act = b.getAttribute('data-act'), card = b.closest('.it'), key = card ? card.getAttribute('data-key') : b.getAttribute('data-key'), item = card ? card.getAttribute('data-item') : '';
@@ -1697,13 +1805,15 @@
       case 'send': if (S.local) sheetOpen('send'); break;
       case 'share': sendShare(); break;
       case 'copy': sendCopy(); break;
+      case 'news': goNews(b.getAttribute('data-group')); break;
+      case 'mail': sendSaid('Email opened. Send it to us from there.'); break;
       case 'clear-ask': S.clearAsk = true; sendRedraw('[data-act="clear-no"]'); break;
       case 'clear-no': S.clearAsk = false; sendRedraw('[data-act="clear-ask"]'); break;
       case 'clear-yes': clearAll(); break;
       case 'older-show': if (S.local && S.older.length) sheetOpen('older'); break;
-      case 'older-clear': S.olderAsk = true; notesDraw(); var oc = $('notes').querySelector('[data-act="older-clear-no"]'); if (oc) oc.focus(); break;
-      case 'older-clear-no': S.olderAsk = false; notesDraw(); break;
-      case 'older-clear-yes': olderClear(); notesDraw(); if (S.sheet === 'older') sheetClose(); break;
+      case 'older-clear': S.olderAsk = true; sendRedraw('[data-act="older-clear-no"]'); break;
+      case 'older-clear-no': S.olderAsk = false; sendRedraw('[data-act="older-clear"]'); break;
+      case 'older-clear-yes': olderClear(); S.clearAsk = false; if (S.sheet === 'older') S.sheet = 'send'; sendRedraw('[data-act="sheet-close"]'); break;
       case 'retry': S.built = false; $('main').hidden = true; start(); break;
     }
   });

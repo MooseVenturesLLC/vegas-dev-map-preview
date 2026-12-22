@@ -496,7 +496,8 @@ details.grp[open] > summary svg.i { transform: rotate(90deg); }
    The no in the data's own words, a value of your own and a note are text links under it. */
 .btn.ok { background: var(--act); box-shadow: inset 0 0 0 1px rgba(143, 207, 99, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.18); color: #fff; font-weight: 500; }
 @media (hover: hover) and (pointer: fine) { .btn.ok:not(:disabled):hover { background: var(--act-hi); } }
-.btn.ok:disabled { opacity: 1; background: rgba(61, 122, 27, 0.28); box-shadow: inset 0 0 0 1px rgba(143, 207, 99, 0.3); color: rgba(255, 255, 255, 0.72); }
+/* waiting for a typed value: the same solid green at lower strength, the reason beside it */
+.btn.ok:disabled { opacity: 0.6; background: var(--act); }
 .btn.warn { background: rgba(255, 143, 122, 0.16); box-shadow: inset 0 0 0 1px rgba(255, 143, 122, 0.6); }
 .quiet { display: flex; flex-wrap: wrap; align-items: center; gap: 0 20px; margin-top: -4px; }
 .quiet .lk { font-weight: 400; }
@@ -523,7 +524,7 @@ details.grp[open] > summary svg.i { transform: rotate(90deg); }
 /* the online copy's quiet lines (storage blocked, answers from an earlier version) */
 .notes { display: grid; gap: 8px; margin: -12px 0 20px; }
 .notes[hidden] { display: none; }
-.note-l { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; padding: 4px 16px; min-height: 44px; border-radius: var(--r-m); background: rgba(13, 18, 25, 0.6); box-shadow: inset 0 0 0 1px var(--line); color: var(--tx-2); font-size: 14px; line-height: 20px; }
+.note-l { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0 12px; padding: 4px 16px; min-height: 44px; border-radius: var(--r-m); background: rgba(13, 18, 25, 0.6); box-shadow: inset 0 0 0 1px var(--line); color: var(--tx-2); font-size: 14px; line-height: 20px; }
 .note-l > svg.i { color: var(--amber); }
 .note-l.is-older > svg.i { color: var(--tx-3); }
 .note-a { display: inline-flex; flex-wrap: wrap; gap: 0 16px; margin-left: auto; }
@@ -535,6 +536,47 @@ details.grp[open] > summary svg.i { transform: rotate(90deg); }
 .sh-n:empty { display: none; }
 .sh-n.is-long { color: var(--amber); }
 .sh-f .lk { margin-right: auto; }
+
+
+/* ============================================ the top, as the owner asked (2026-12-22): the header, ONE count panel,
+   at most one announcement, then the list at once */
+.main { padding-top: calc(var(--hh) + 20px); }
+.count { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; align-items: center; gap: 6px 40px; padding: 16px 28px 16px; border-radius: var(--g-r); box-shadow: var(--g-shadow); }
+.count[hidden] { display: none; }
+.count::before { content: ""; position: absolute; z-index: 0; inset: 0; border-radius: inherit; pointer-events: none; background: var(--g-tint); -webkit-backdrop-filter: var(--g-blur); backdrop-filter: var(--g-blur); }
+.count::after { content: ""; position: absolute; z-index: 0; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: var(--g-rim); background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.01)); }
+.count > * { position: relative; z-index: 1; }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .count::before { background: #10161d; } }
+.cnt-n { grid-row: 1 / span 2; display: grid; justify-items: start; min-width: 0; }
+.cnt-ann { grid-column: 2; padding-left: 6px; }
+.cnt-ann[hidden] { display: none; }
+.cnt-ann .ann { min-height: 40px; padding: 0 14px 0 12px; background: rgba(255, 255, 255, 0.06); font-size: 14px; }
+.cnt-b { font: 600 96px/0.95 var(--f-title); letter-spacing: -0.01em; font-variant-numeric: tabular-nums; color: #fff; text-shadow: 0 2px 24px rgba(0, 0, 0, 0.35); }
+.cnt-l { margin-top: 4px; font-size: 16px; line-height: 22px; color: var(--tx-2); white-space: nowrap; }
+.count.is-0 .cnt-b { color: var(--ok); }
+.cnt-bar { display: flex; gap: 6px; min-width: 0; }
+.cb { flex: 1 1 0; min-width: 160px; display: grid; gap: 10px; align-content: start; padding: 10px 12px 10px; border: 0; border-radius: var(--r-m); background: transparent; color: var(--tx-2); text-align: left; transition: background-color 150ms ease; }
+.cb-tr { position: relative; display: block; height: 14px; border-radius: 999px; overflow: hidden; background: rgba(255, 255, 255, 0.14); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12); }
+.cb-f { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--act); box-shadow: inset 0 0 0 1px rgba(143, 207, 99, 0.6); transition: width 420ms var(--ease); }
+.cb-t { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; font-size: 15px; font-weight: 500; }
+.cb-t b { font: 600 28px/30px var(--f-title); font-variant-numeric: tabular-nums; color: #fff; }
+.cb .s { display: none; }
+.cb-t .l, .cb-t .s { white-space: nowrap; }
+.cb[aria-pressed="true"] { background: rgba(255, 255, 255, 0.1); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.24); color: #fff; }
+.cb[aria-pressed="true"] .cb-tr { background: rgba(255, 255, 255, 0.24); }
+.cb.is-0 .cb-t b { color: var(--ok); }
+@media (hover: hover) and (pointer: fine) { .cb[aria-pressed="false"]:hover { background: rgba(255, 255, 255, 0.06); color: #fff; } }
+@media (prefers-reduced-motion: reduce) { .cb-f { transition: none; } }
+/* the one announcement */
+.banner { margin: 16px 0 0; }
+.ann { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 16px 0 14px; border: 0; border-radius: 999px; background: rgba(13, 18, 25, 0.72); box-shadow: inset 0 0 0 1px var(--edge); color: #fff; font-size: 15px; font-weight: 500; }
+.ann-d { width: 8px; height: 8px; border-radius: 50%; background: var(--acc); box-shadow: 0 0 0 4px rgba(143, 207, 99, 0.18); }
+.ann svg.i { color: var(--tx-3); }
+@media (hover: hover) and (pointer: fine) { .ann:hover { background: rgba(24, 32, 42, 0.86); } }
+.list { margin-top: 28px; }
+.who { margin-top: 16px; }
+.gh .gw[hidden] { display: none; }
+.sh-notes { display: grid; gap: 8px; margin-top: 16px; }
 
 /* ============================================ narrower laptops */
 @media (max-width: 1280px) { :root { --pad: 24px; } }
@@ -595,9 +637,23 @@ details.grp[open] > summary svg.i { transform: rotate(90deg); }
   .ft-n b { font-size: 18px; line-height: 22px; text-align: left; }
   .ft-a { margin-left: 0; flex: 1 1 100%; flex-wrap: wrap; }
   .ft-a .btn { flex: 1 1 auto; }
-  .total { padding: 10px 14px; font-size: 14px; line-height: 20px; margin-bottom: 16px; }
-  .total b { font-size: 22px; line-height: 26px; }
-  .note-a { margin-left: 0; }
+  .main { padding-top: calc(var(--hh) + 12px); }
+  .count { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 14px 12px 10px; border-radius: 20px; }
+  .cnt-n { grid-row: auto; display: flex; align-items: baseline; gap: 10px; padding: 0 4px; }
+  .cnt-ann { grid-column: 1; padding: 4px 0 2px; }
+  .cnt-ann .ann { width: 100%; min-height: 44px; }
+  .cnt-b { font-size: 56px; line-height: 1; }
+  .cnt-l { font-size: 15px; white-space: normal; }
+  .cnt-bar { gap: 4px; }
+  .cb { min-width: 72px; gap: 6px; padding: 6px 6px 4px; min-height: 52px; }
+  .cb-tr { height: 10px; }
+  .cb-t { gap: 5px; font-size: 13px; }
+  .cb-t b { font-size: 20px; line-height: 22px; }
+  .cb .l { display: none; }
+  .cb .s { display: inline; }
+  .list { margin-top: 24px; }
+  .note-l { grid-template-columns: auto minmax(0, 1fr); padding: 8px 14px 2px; }
+  .note-a { grid-column: 2; margin-left: 0; }
   .ways .btn { flex: 1 1 30%; min-width: 0; }
   .sh-f .lk { flex: 1 1 100%; }
   .ft-l { text-align: left; font-size: 13px; line-height: 18px; max-width: none; }
