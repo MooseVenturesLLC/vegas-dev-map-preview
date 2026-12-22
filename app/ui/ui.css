@@ -111,7 +111,23 @@ html .vdm-total.is-min .vdm-total-x { inset: 0; width: 100%; height: 100%; borde
 .vdm-search-x[hidden] { display: none; }
 
 /* Reset View (Show All Projects was taken off, the partner's review, 2026-12-22) */
-.vdm-actions { display: grid; gap: 8px; margin: 0 0 16px; }
+/* the menu's buttons (owner, 2026-12-22: too big, and not alike): two to a row, all the same size and glass, words centred */
+.vdm-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 16px; }
+.vdm-tools .vdm-btn, .vdm-tools > .vdm-dash, .vdm-tools > .vdm-appr { position: relative; display: flex; align-items: center; justify-content: center; width: 100%; height: 36px; min-height: 0; margin: 0; padding: 0 8px; text-align: center;
+  border-radius: 12px; background: var(--g-ctl, var(--aa-bg-2)); box-shadow: inset 0 0 0 1px var(--g-ctl-edge, var(--aa-edge)), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  font: 500 14px/1 var(--f-body); color: #fff; text-decoration: none; white-space: nowrap; }
+.vdm-tools .vdm-btn:active, .vdm-tools > .vdm-dash:active, .vdm-tools > .vdm-appr:active { transform: scale(0.97); background: rgba(91, 167, 39, 0.45); }
+.vdm-tools > .vdm-dash { background: linear-gradient(160deg, rgba(91, 167, 39, 0.46), rgba(60, 90, 25, 0.5)); box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.22), inset 0 0 0 1px rgba(91, 167, 39, 0.85); }   /* the total's green: it leads somewhere */
+/* the two dev mode buttons (only the team sees them): dark, a sunset edge, their own marks */
+#vdm-ui .vdm-tools > .vdm-appr { gap: 8px; border: 1px solid transparent; background: linear-gradient(#1b1a20, #1b1a20) padding-box, linear-gradient(100deg, #ffc061, #ff7a59 55%, #b57bff) border-box; box-shadow: 0 0 14px rgba(255, 138, 76, 0.22); color: #ffe9d2; text-align: center; }
+#vdm-ui .vdm-tools > .vdm-appr::before { content: ""; flex: none; width: 16px; height: 16px; background: linear-gradient(135deg, #ffc061, #ff7a59); -webkit-mask: var(--mk) center / 16px no-repeat; mask: var(--mk) center / 16px no-repeat;
+  --mk: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4l4 4-4 4M8.5 12.5h5'/%3E%3C/svg%3E"); }
+#vdm-ui .vdm-tools > .vdm-appr.sc-open-b::before { --mk: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M1.5 4.5h7M12.5 4.5h2M1.5 11.5h2M7.5 11.5h7'/%3E%3Ccircle cx='10.5' cy='4.5' r='1.9'/%3E%3Ccircle cx='5.5' cy='11.5' r='1.9'/%3E%3C/svg%3E"); }
+#vdm-ui .vdm-tools > .vdm-appr[aria-expanded="true"], #vdm-ui .vdm-tools > .vdm-appr:active { background: linear-gradient(#4a2f28, #4a2f28) padding-box, linear-gradient(100deg, #ffc061, #ff7a59 55%, #b57bff) border-box; }
+#vdm-ui .vdm-tools .vdm-appr-n { background: #ffb45c; color: #1b1a20; }
+.vdm-actions.sc-none + .vdm-dash, .vdm-actions:has(+ .vdm-dash.sc-off) { grid-column: 1 / -1; }   /* one of the two hidden in Site controls: the other takes the row */
+.vdm-tools .vdm-appr-n { position: absolute; right: 6px; top: 50%; margin-top: -9px; min-width: 18px; height: 18px; padding: 0 5px; }
+.vdm-actions { display: grid; }
 .vdm-btn { display: inline-flex; align-items: center; justify-content: center; height: 36px; padding: 0 12px; border: 0; border-radius: var(--r-m); background: transparent; box-shadow: inset 0 0 0 1px rgba(255,255,255,.72);
   font: 500 14px/1 var(--f-body); color: #fff; white-space: nowrap; transition: background-color var(--t-fast) ease, box-shadow var(--t-fast) ease, transform var(--t-press) var(--ease); }
 .vdm-btn:active { transform: scale(0.97); background: var(--aa-green-dk); }
@@ -121,13 +137,14 @@ html .vdm-total.is-min .vdm-total-x { inset: 0; width: 100%; height: 100%; borde
 /* the status switch over the categories: under construction, planned or both */
 .vdm-showbar { position: sticky; top: -15px /* the list's own top padding, which sticky counts from, less the panel's 1 px light edge */; z-index: 2; margin: -8px calc(1px - var(--pad)) 8px; padding: 8px calc(var(--pad) - 1px); border-radius: var(--g-r, 0) var(--g-r, 0) 0 0; }
 .vdm-showbar.is-stuck { background: #38343a; box-shadow: 0 1px 0 rgba(255, 255, 255, 0.14), 0 6px 12px rgba(0, 0, 0, 0.18); }
-.vdm-list .vdm-scroll { scroll-padding-top: 64px; }
-.vdm-show { display: flex; gap: 2px; margin: 0; padding: 3px; border-radius: 12px; background: var(--g-ctl, var(--aa-bg-2)); box-shadow: inset 0 0 0 1px var(--g-ctl-edge, var(--aa-edge)); --c: #fff; }
-.vdm-show .vdm-g { width: 8px; height: 8px; box-shadow: none; }
-.vdm-show .vdm-g.is-planned { background: transparent; box-shadow: inset 0 0 0 2px var(--c); }
-.vdm-show button { flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 34px; padding: 0 8px; border: 0; border-radius: 9px; background: transparent; font: 500 14px/1 var(--f-body); color: var(--g-dim, var(--aa-tx-2)); white-space: nowrap; cursor: pointer; transition: background-color var(--t-fast) ease, color var(--t-fast) ease; }
-.vdm-show button[aria-pressed="true"] { background: rgba(255, 255, 255, 0.2); color: #fff; }
+.vdm-list .vdm-scroll { scroll-padding-top: 68px; }
+/* one joined control, soft glass (owner's pick, 2026-12-22, over a green, a white, a counted, an icon and an underlined one):
+   a dark round track, the chosen one a light glass pill. Neutral on purpose: the green belongs to the total and the dashboard */
+.vdm-show { display: flex; margin: 0; padding: 3px; border-radius: 999px; background: rgba(10, 11, 16, 0.42); box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.14); }
+.vdm-show button { flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; height: 34px; padding: 0 10px; border: 0; border-radius: 999px; background: transparent; font: 500 14px/1 var(--f-body); color: rgba(255, 255, 255, 0.74); white-space: nowrap; cursor: pointer; transition: color var(--t-fast) ease; }
+.vdm-show button[aria-pressed="true"] { color: #fff; background: linear-gradient(180deg, rgba(255, 255, 255, 0.30), rgba(255, 255, 255, 0.14)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.22), 0 2px 8px rgba(0, 0, 0, 0.35); }
 .vdm-show button:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+@media (hover: hover) { .vdm-show button:hover { color: #fff; } }
 .vdm-none { margin: 4px 0 12px; font-size: 14px; color: var(--g-dim, var(--aa-tx-3)); }
 .vdm-empty .vdm-btn { display: flex; margin-top: 12px; }
 .vdm-cats { border-top: 1px solid var(--aa-line); }
@@ -343,7 +360,8 @@ html .vdm-total.is-min .vdm-total-x { inset: 0; width: 100%; height: 100%; borde
   .vdm-search { height: 44px; margin-bottom: 16px; }
   .vdm-search input { font-size: 16px; }   /* 16 px so iOS does not zoom */
   .vdm-search-x { width: 40px; height: 40px; right: 2px; }
-  .vdm-actions { margin-bottom: 12px; }
+  .vdm-tools { margin-bottom: 12px; }
+  .vdm-tools .vdm-btn, .vdm-tools > .vdm-dash, .vdm-tools > .vdm-appr { height: 44px; }
   .vdm-btn { height: 44px; }
   .vdm-jumps-m { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0 0 16px; }
   .vdm-jumps-m .vdm-btn { padding: 0 4px; font-size: 14px; box-shadow: inset 0 0 0 1px var(--aa-edge); color: var(--aa-tx-2); }
@@ -585,34 +603,11 @@ html.vdm-list-lines .vdm-items > li:has(> .is-hot, > .is-sel)::before, html.vdm-
   html.vdm-list-lines .vdm-items > li:has(> .vdm-item:hover)::before, html.vdm-list-lines .vdm-items > li:has(> .vdm-item:hover) + li::before { opacity: 0; }
 }
 
-/* the way into the dashboard (2026-12-19): a quiet text link under the total, the long version of that figure. It sits
-   outside the total box, so it stays when the box is closed, and above the search, so the phone sheet shows it at peek. */
-.vdm-dash { display: flex; align-items: center; gap: 6px; width: max-content; min-height: 28px; margin: -8px 0 8px -8px; padding: 4px 8px; border-radius: var(--r-m);
-  font: 500 14px/20px var(--f-body); color: #fff; text-decoration: none; white-space: nowrap; transition: background-color var(--t-fast) ease, transform var(--t-press) var(--ease); }
-.vdm-dash svg.i { color: var(--g-dim, var(--aa-tx-2)); transition: transform var(--t-fast) var(--ease); }
-.vdm-dash:active { transform: scale(0.97); }
+/* Project Dashboard and the dev mode buttons share .vdm-tools (above); what they do under a mouse */
+.vdm-dash, .vdm-appr { transition: background-color var(--t-fast) ease, box-shadow var(--t-fast) ease, transform var(--t-press) var(--ease); }
 @media (hover: hover) and (pointer: fine) {
-  .vdm-dash:hover { background: var(--g-ctl, var(--aa-bg-2)); }
-  .vdm-dash:hover svg.i { transform: translateX(2px); color: #fff; }
-}
-@media (max-width: 767px) {
-  .vdm-dash { min-height: 44px; margin: -12px 0 4px -8px; }
-}
-@media (prefers-reduced-motion: reduce) { .vdm-dash:hover svg.i { transform: none; } }
-/* Project Dashboard as its own long button under Reset View (owner, 2026-12-21: "It should be its own
-   little button, maybe under show all products and reset view. Like one long button the size of like the search would be
-   great"): the full width of the search field, the same glass and type as the two buttons above it so the three read as one
-   set, a green edge and a faint green fill because it leads somewhere, the arrow at its right end. */
-.vdm-actions + .vdm-dash { display: flex; justify-content: space-between; width: auto; height: 40px; min-height: 0; margin: -8px 0 16px; padding: 0 14px 0 16px;
-  border-radius: 12px; background: rgba(91, 167, 39, 0.20); box-shadow: inset 0 0 0 1px rgba(91, 167, 39, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.12);
-  font: 500 14px/1 var(--f-body); color: #fff; }
-.vdm-actions + .vdm-dash svg.i { color: #fff; }
-.vdm-actions + .vdm-dash:active { transform: scale(0.98); background: rgba(91, 167, 39, 0.45); }
-@media (hover: hover) and (pointer: fine) {
-  .vdm-actions + .vdm-dash:hover { background: rgba(91, 167, 39, 0.35); box-shadow: inset 0 0 0 1px rgba(91, 167, 39, 1), inset 0 1px 0 rgba(255, 255, 255, 0.12); }
-}
-@media (max-width: 767px) {
-  .vdm-actions + .vdm-dash { height: 44px; margin: -4px 0 12px; }
+  .vdm-tools > .vdm-dash:hover { background: rgba(91, 167, 39, 0.55); box-shadow: inset 0 0 0 1px rgba(111, 194, 51, 1); }
+  #vdm-ui .vdm-tools > .vdm-appr:hover { box-shadow: 0 0 20px rgba(255, 138, 76, 0.42); color: #fff; }
 }
 
 /* ======================================================= the project dots (quiet is the standard, owner 2026-12-21)
@@ -760,21 +755,9 @@ html.vdm-shot .vdm-ringw.is-on .vdm-ring { opacity: 1; }
    This hides the door; it does not lock it (see ui.js). Nothing here shows unless dev mode is on, except touch-action on
    the logos, which only stops a quick run of taps from zooming the page on a phone and changes nothing to the eye. */
 .vdm-brand img, .vdm-mbrand img { touch-action: manipulation; }
-/* "Approvals": the long shape of the Project Dashboard button above it, the plain glass of Reset View (no green: a
-   tool, not a place for visitors), a small count at its right end when one is known */
-.vdm-appr { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 40px; margin: -8px 0 16px; padding: 0 10px 0 16px;
-  border-radius: var(--r-m); background: transparent; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.72);
-  font: 500 14px/1 var(--f-body); color: #fff; text-decoration: none; white-space: nowrap;
-  transition: background-color var(--t-fast) ease, box-shadow var(--t-fast) ease, transform var(--t-press) var(--ease); }
-html.vdm-glass .vdm-appr { border-radius: 12px; background: var(--g-ctl); box-shadow: inset 0 0 0 1px var(--g-ctl-edge), inset 0 1px 0 rgba(255, 255, 255, 0.12); }
-.vdm-appr:active { transform: scale(0.98); }
-.vdm-appr-n { min-width: 22px; height: 22px; padding: 0 7px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center;
+.vdm-appr-n { border-radius: 999px; display: inline-flex; align-items: center; justify-content: center;
   background: rgba(255, 255, 255, 0.16); font: 600 12px/1 var(--f-body); color: #fff; font-variant-numeric: tabular-nums; }
 .vdm-appr-n[hidden] { display: none; }
-@media (hover: hover) and (pointer: fine) {
-  .vdm-appr:hover { background: var(--g-ctl-hi, rgba(255, 255, 255, 0.13)); }
-}
-@media (max-width: 767px) { .vdm-appr { height: 44px; margin: -4px 0 12px; } }
 /* the one line that says the door flipped: menu type on the menu's dark glass, fades after 2 s */
 .vdm-devnote { position: fixed; z-index: 950; left: 50%; top: 16px; transform: translateX(-50%); padding: 8px 14px; border-radius: 12px;
   background: rgba(11, 15, 20, 0.86); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14), 0 8px 24px rgba(0, 0, 0, 0.35);

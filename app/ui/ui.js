@@ -123,12 +123,13 @@
           '<div class="vdm-search" role="search">' + ic('search') + '<label class="vdm-sr" for="vdm-q">Search projects</label>' +
             '<input id="vdm-q" type="search" placeholder="Search projects..." autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search">' +
             '<button type="button" class="vdm-search-x" aria-label="Clear project search" hidden>' + ic('x') + '</button></div>' +
-          '<div class="vdm-actions"><button type="button" class="vdm-btn" data-jump="home">Reset View</button></div>' +
-          '<a class="vdm-dash" href="' + DASH + '"><span>Project\u00a0Dashboard</span>' + ic('arrow') + '</a>' +
+          /* the menu's buttons, one look, two to a row; dev mode adds its own two after them (owner, 2026-12-22) */
+          '<div class="vdm-tools"><div class="vdm-actions"><button type="button" class="vdm-btn" data-jump="home">Reset View</button></div>' +
+          '<a class="vdm-dash" href="' + DASH + '"><span>Project\u00a0Dashboard</span></a></div>' +
           '<nav class="vdm-jumps-m" aria-label="Places">' + jumpBtns('vdm-btn', true) + '</nav>' +
           /* one switch for the whole list and the map, above the categories (the partner's review, 2026-12-22) */
           '<div class="vdm-showbar"><div class="vdm-show" role="group" aria-label="Which projects to show">' + [['construction', D.STATUSES.construction.label], ['planned', D.STATUSES.planned.label], ['both', 'Both']].map(function (o) {
-            return '<button type="button" data-show="' + o[0] + '" aria-pressed="' + (o[0] === S.show) + '">' + (o[0] === 'both' ? '' : glyph({ status: o[0] })) + o[1] + '</button>'; }).join('') + '</div></div>' +
+            return '<button type="button" data-show="' + o[0] + '" aria-pressed="' + (o[0] === S.show) + '">' + o[1] + '</button>'; }).join('') + '</div></div>' +
           '<div class="vdm-cats"></div>' +
         '</div></div>' +
         '<div class="vdm-view vdm-detail" hidden></div>' +
@@ -540,7 +541,7 @@
     var sr = sc.getBoundingClientRect(), rr = row.getBoundingClientRect(); if (!sr.height) return;
     var room = Math.min(sr.bottom, window.innerHeight) - rr.bottom - GROUP_PX;
     if (room >= 4 * CARD_PX) return;
-    scrollList(rr.top - sr.top + sc.scrollTop - barH());
+    scrollList(rr.top - sr.top + sc.scrollTop - barH() - 6);
   }
   /* a short scroll of the list (about 250 ms on the sheet curve); instant in pictures and with reduced motion */
   var scrollAnim = 0;
@@ -562,7 +563,7 @@
     var sc = $('.vdm-scroll', listV), was = stuck(sc);
     renderCats(); filtersChanged();
     /* chosen from the pinned switch: the new list is read from its top (the open category's row, else the first one) */
-    if (was) { var row = S.active && !S.q.trim() && catsEl.querySelector('.vdm-cat[data-cat="' + S.active + '"]'); sc.scrollTop = catsEl.offsetTop - barH() + (row ? row.getBoundingClientRect().top - catsEl.getBoundingClientRect().top : 0); edge(sc); thumbsSoon(); }
+    if (was) { var row = S.active && !S.q.trim() && catsEl.querySelector('.vdm-cat[data-cat="' + S.active + '"]'); sc.scrollTop = catsEl.offsetTop - barH() + (row ? row.getBoundingClientRect().top - catsEl.getBoundingClientRect().top - 6 : 0); edge(sc); thumbsSoon(); }
   }
   function setQuery(v) { var had = !!S.q.trim(); S.q = v; if (had && !v.trim() && !S.sel) setTimeout(function () { scrollList(0); }, 0); if (qIn.value !== v) qIn.value = v; qX.hidden = !v; renderCats(); markClasses(); relayout(); }
 
@@ -1375,10 +1376,8 @@
      value). Dev mode is remembered in this browser (localStorage 'vdm-dev' = '1'), <html> carries the class vdm-dev while
      it is on, and each flip by the door or the address sends window event 'vdm-dev' with detail { on: true | false }
      (after the class and the stored value are set).
-     In dev mode only, one more button, "Dev mode" (the owner, 2026-12-22; it said "Approvals"), sits under "Project Dashboard" (out of dev mode it does not exist in
-     the page). Its number: from window.VDMApprovals.waiting, the window event 'vdm-approvals' { detail: { waiting: n } },
-     the approvals page's own { vdmApprove: 'count', waiting: n } message, and, whenever dev mode comes on, the answer of
-     /api/approve/index on this origin (the sum of runs[].waiting when ok is true; any failure shows no number, quietly).
+     In dev mode only, one more button, "Dev mode" (the owner, 2026-12-22; it said "Approvals"), sits beside Site controls, under Reset View and Project Dashboard (out of dev mode it does not exist in
+     the page). It carries no number (the owner, 2026-12-22): the approvals page shows it.
      The button opens the approvals page (app/approve/index.html?layer=1) as a layer over the map, the dashboard layer's
      twin: built once on the first open and kept (hidden by visibility, never display: none), the same glass and timings,
      the map paused and the menu eased away through the same classes on <html> (vdm-dash-on, vdm-dash-back), #approve in
@@ -1391,10 +1390,10 @@
      vdm-dev, no Approvals button is made, #approve and ?dev= are ignored, nothing is ever asked of /api/, and no "Added"
      mark shows. Without the flag (this Mac) everything below works as built. */
   /* One exception (owner, 2026-12-22): a published copy made WITH the approvals page also sets window.VDM_APPROVE = true.
-     The door then works there too, and the count is read from that copy's own files; nothing is asked of /api/. */
+     The door then works there too; nothing is asked of /api/. */
   var PUBLIC = window.VDM_PUBLIC === true && window.VDM_APPROVE !== true;
-  var DEV_KEY = 'vdm-dev', DEV = false, devTaps = [], devNoteEl = null, devNoteT = 0, apprA = null, apprN = null;
-  var APPR = new URL('../../approve/', ASSETS).href, APPR_COUNT = window.VDM_PUBLIC === true ? APPR + 'data/index.json' : '/api/approve/index';
+  var DEV_KEY = 'vdm-dev', DEV = false, devTaps = [], devNoteEl = null, devNoteT = 0, apprA = null;
+  var APPR = new URL('../../approve/', ASSETS).href;
   var APR = { el: null, fr: null, open: false, pushed: false, ready: false, paused: false, told: false, tm: 0, tm2: 0 };
   function devStored() { try { return localStorage.getItem(DEV_KEY) === '1'; } catch (e) { return false; } }
   function devStore(on) { try { if (on) localStorage.setItem(DEV_KEY, '1'); else localStorage.removeItem(DEV_KEY); } catch (e) { /* storage blocked: this visit only */ } }
@@ -1406,7 +1405,6 @@
     if (on !== was) addedPills();
     if (how === 'door') devNote(on ? 'Dev mode on' : 'Dev mode off');
     if (how) { try { window.dispatchEvent(new CustomEvent('vdm-dev', { detail: { on: on } })); } catch (e) { /* very old browser */ } }
-    if (on && !was) apprFetch();
   }
   /* the projects that were not on the partner's original list (owner, 2026-12-21 night: so he can approve what he wants
      on there): in dev mode they wear a quiet pill, "Added, awaiting approval", on their row or card and at the top of their
@@ -1439,35 +1437,17 @@
     devTaps = devTaps.filter(function (t) { return now - t < 2000; }); devTaps.push(now);
     if (devTaps.length >= 5) { devTaps = []; devSet(!DEV, 'door'); }
   }
-  /* the count */
-  function apprValid(n) { return typeof n === 'number' && isFinite(n) && n >= 0; }
-  function apprCount() { if (apprValid(apprN)) return apprN; var v = window.VDMApprovals; return v && apprValid(v.waiting) ? v.waiting : null; }
-  function apprSetN(n) { n = +n; if (!apprValid(n)) return; apprN = n; apprShowN(); }
-  function apprShowN() {
-    if (!apprA) return; var b = apprA.querySelector('.vdm-appr-n'), n = apprCount();
-    b.hidden = n == null; b.textContent = n == null ? '' : String(Math.round(n));
-    apprA.setAttribute('aria-label', n == null ? 'Dev mode' : 'Dev mode, ' + Math.round(n) + ' waiting for approval');
-  }
-  function apprFetch() {
-    if (!window.fetch) return;
-    fetch(APPR_COUNT, { cache: 'no-store', credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
-      if (!d || d.ok !== true || !Array.isArray(d.runs)) return;
-      if (apprValid(d.waiting_total)) { if (!apprValid(apprN)) apprSetN(d.waiting_total); return; }   // the one total, each thing counted once
-      var n = 0; d.runs.forEach(function (r) { var w = r ? +r.waiting : 0; if (isFinite(w) && w > 0) n += w; });
-      apprSetN(n);
-    }).catch(function () { /* no count service (tonight there is none): no number, nothing printed */ });
-  }
   /* the button */
   function apprButton() {
     if (apprA || !root) return; var dash = root.querySelector('.vdm-dash'); if (!dash) return;
     var a = document.createElement('a'); a.className = 'vdm-appr'; a.href = APPR;
-    a.innerHTML = '<span>Dev mode</span><span class="vdm-appr-n" aria-hidden="true" hidden></span>';
+    a.innerHTML = '<span>Dev mode</span>';   // no number on it (owner, 2026-12-22): the approvals page shows it
     a.addEventListener('pointerenter', apprBuild); a.addEventListener('focus', apprBuild);
     a.addEventListener('click', function (e) {
       if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       e.preventDefault(); apprOpen(false);
     });
-    dash.parentNode.insertBefore(a, dash.nextSibling); apprA = a; apprShowN();
+    dash.parentNode.insertBefore(a, dash.nextSibling); apprA = a;
   }
   function apprRemove() { if (apprA) { apprA.remove(); apprA = null; } }
   /* the layer */
@@ -1546,13 +1526,11 @@
       if (e.code !== 'KeyD' || !e.shiftKey || !e.altKey || e.ctrlKey || e.metaKey || e.repeat) return;
       e.preventDefault(); devSet(!DEV, 'door');
     });
-    window.addEventListener('vdm-approvals', function (e) { if (e && e.detail) apprSetN(e.detail.waiting); });
     window.addEventListener('message', function (e) {
       if (e.origin !== location.origin || !APR.fr || e.source !== APR.fr.contentWindow || !e.data) return;
       var t = e.data.vdmApprove;
       if (t === 'ready') { APR.ready = true; APR.el.classList.remove('is-loading'); if (APR.open) { APR.told = false; apprShown(); } }
       else if (t === 'close') apprClose();
-      else if (t === 'count') apprSetN(e.data.waiting);
     });
     window.addEventListener('popstate', function () {
       if (location.hash === '#approve') { if (!APR.open && DEV) apprOpen(true); }

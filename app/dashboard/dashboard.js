@@ -249,7 +249,7 @@
   function overview() {
     var P = shown(), n = P.length, cs = costed(P), total = sum(cs), H = D.history, F = H[0], L = H[H.length - 1];
     $('ov-date').textContent = L ? 'As of ' + dateText(L.t).replace('\u00a0', ' ') : '';
-    $('ov-lead').textContent = (S.cat ? int(n) + ' ' + catLabel(S.cat) + ' projects' : int(n) + ' projects across Southern Nevada') + ', planned or under construction.';
+    $('ov-lead').textContent = (S.cat ? int(n) + ' ' + catLabel(S.cat) + ' projects' : int(n) + ' projects across Southern Nevada') + ', under construction or planned.';
 
     // the hero: the total disclosed cost, its change since the first reading and its line; with a category, its share
     var chg = '', note = '', N = D.now, two = F && hasChange();

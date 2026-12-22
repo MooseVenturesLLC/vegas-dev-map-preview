@@ -505,22 +505,11 @@
   function onFull() { if (open) renderSec('tools'); }
   function onSize() { if (open) dock(); }
   var settle = 0;
-  /* the number on Dev mode, online: what waits, less what has been answered since the page was published */
-  function countLeft() {
-    if (window.VDM_PUBLIC !== true || !window.VDM_ANSWERS_URL) return;
-    var J = function (u) { return fetch(u, { cache: 'no-store', credentials: 'omit' }).then(function (r) { return r.ok ? r.json() : null; }); };
-    Promise.all([J(new URL('../approve/data/index.json', HERE).href), J(String(window.VDM_ANSWERS_URL).replace(/\/+$/, '') + '/map')]).then(function (a) {
-      if (!a[0] || !Array.isArray(a[0].waiting_ids) || !a[1] || !Array.isArray(a[1].answers)) return;
-      var done = {}; a[1].answers.forEach(function (x) { if (x && x.answer) done[x.key + '|' + x.item] = true; });
-      window.dispatchEvent(new CustomEvent('vdm-approvals', { detail: { waiting: a[0].waiting_ids.filter(function (k) { return !done[k]; }).length } }));
-    }).catch(function () { /* the published number stands */ });
-  }
   function start() {
     if (on || !VS.dev()) return;
     var dash = document.querySelector('#vdm-ui .vdm-dash'); if (!dash) return;
     on = true; ctx = S.ctx;
-    countLeft();
-    if (!link) { link = document.createElement('link'); link.rel = 'stylesheet'; link.href = new URL('controls.css?v=1222100631', HERE).href; }
+    if (!link) { link = document.createElement('link'); link.rel = 'stylesheet'; link.href = new URL('controls.css?v=1222103107', HERE).href; }
     document.head.appendChild(link);
     btn = document.createElement('button'); btn.type = 'button'; btn.className = 'vdm-appr sc-open-b'; btn.setAttribute('aria-expanded', 'false'); btn.innerHTML = '<span>Site controls</span><span class="vdm-appr-n" aria-hidden="true" hidden></span>';
     btn.addEventListener('click', function () { if (open) hide(); else show(); });
