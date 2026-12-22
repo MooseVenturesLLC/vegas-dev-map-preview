@@ -367,6 +367,19 @@
     var z = phone() ? 15.7 : 16.1; S.flyAt = { at: at, zoom: z };
     move({ center: at, zoom: z, pitch: 60, bearing: close ? m.getBearing() : PROJECT_BEARING, padding: padding(true) });
   }
+  /* a project opened before its model is built (from a ?sel= link, or the first click far away) is aimed at the place the
+     list gives; the model then reports where it really stands (setAnchor), which can be tens of metres away on a large
+     site. The camera follows to that place, so a project sits in the same spot however it was opened. Not when the
+     visitor has taken the map in hand since (a gesture marks S.flyAt.hand), and not for a difference under 8 m. */
+  function reaim(id, at) {
+    var m = S.ctx && S.ctx.map, f = S.flyAt, p = S.sel;
+    if (!m || !f || f.hand || !p || String(p.id) !== String(id) || metres(f.at, at) < 8) return;
+    if (!m.isMoving() && movedByHand()) return;
+    if (m.isMoving()) { flyTo(p); return; }   // still on its way: one flight, to the right place
+    f.at = at;
+    var cam = { center: at, zoom: f.zoom, pitch: 60, bearing: m.getBearing(), padding: padding(true) };
+    if (SHOT || RM.matches) m.jumpTo(cam); else m.easeTo(Object.assign({ duration: 700, essential: true }, cam));
+  }
   /* closing a project takes the map back to where the visitor was before opening one (owner, 2026-12-21: "Back to where
      I was"). S.back is the camera from just before the first project opened (stepping to another project keeps it; a
      project opened from a ?sel= link remembers 'home'). It is taken as it is at that moment, also in mid flight. The
@@ -1032,7 +1045,7 @@
     select: function (id) { select(id); },
     /* h: how tall the model is. lngLat (optional): where the model really stands, when that is away from the record's map point */
     setAnchor: function (id, h, lngLat) { id = String(id); S.anchors[id] = +h;
-      if (lngLat && S.ctx) { S.at = S.at || {}; S.at[id] = lngLat; var mk = S.marks && S.marks[id]; if (mk) { var w = S.ctx.geo.toWorld(lngLat[0], lngLat[1]); mk.wx = w.x; mk.wz = w.z; } }
+      if (lngLat && S.ctx) { S.at = S.at || {}; S.at[id] = lngLat; var mk = S.marks && S.marks[id]; if (mk) { var w = S.ctx.geo.toWorld(lngLat[0], lngLat[1]); mk.wx = w.x; mk.wz = w.z; } reaim(id, lngLat); }
       relayout(); },
     home: goHome,
     selected: function () { return S.sel; },
@@ -1352,6 +1365,7 @@
       ctx.on('pick', function (id) { if (id != null && S.byId[String(id)]) select(String(id)); });
       /* the Home key (and 0) go to the same opening view as Reset View; the engine sets its own handler just before 'ready' */
       ctx.on('ready', function () { if (window.VX) VX.onHome = goHome; });
+      try { ctx.map.on('movestart', function (e) { if (e && e.originalEvent && S.flyAt) S.flyAt.hand = true; }); } catch (e) { /* no such event: the distance rule still applies */ }
       if (phone()) { setSheet('peek');   // the map credit starts folded on a phone (it opens with its own button)
         Array.prototype.forEach.call(document.querySelectorAll('.maplibregl-compact-show'), function (el) { el.classList.remove('maplibregl-compact-show'); }); }
       if (!/[#&]v=/.test(location.hash) && !Q.get('sel')) { var h = phone() ? HOME_PHONE : HOME; ctx.map.jumpTo(Object.assign({}, h, { padding: homePadding() })); }
