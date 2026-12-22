@@ -377,13 +377,13 @@ html.is-play .sec-time > .card { animation-delay: 210ms; }
 .tip .big { display: block; color: var(--money); font: 600 20px/28px var(--f-title); }
 .tip .big.nd { color: var(--mute); font: 500 14px/24px var(--f-body); }
 .tip, .tip * { text-wrap: balance; }
-.tip .row { display: flex; justify-content: space-between; gap: 16px; line-height: 20px; }
+.tip .row { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; line-height: 20px; }
 /* a label keeps its own width (never squeezed word by word by a long value), up to all but 7em of the row */
-.tip .row span:first-child { display: inline-flex; align-items: center; gap: 6px; }
+.tip .row span:first-child { display: inline-flex; align-items: flex-start; gap: 6px; }   /* a label sits beside the first line of its value (partner's note 10) */
 .tip .row > span:first-child { flex: 0 1 auto; max-width: calc(100% - 7em); }
 .tip .row span:last-child { color: #fff; font-variant-numeric: tabular-nums; }
 .tip .row > span:last-child { flex: 1 1 0; text-align: right; }
-.tip .ti { width: 6px; height: 6px; border-radius: 50%; background: var(--acc); }
+.tip .ti { flex: none; width: 6px; height: 6px; margin-top: 7px; border-radius: 50%; background: var(--acc); }
 .tip .src, .tip .tip-a { display: block; margin-top: 6px; color: var(--tx-3); }
 .tip .big.is-n { color: #fff; }
 .tip .sh { display: block; margin: 0 0 6px; color: var(--tx-2); text-wrap: balance; }
