@@ -38,6 +38,8 @@
     if (n >= 1e3) return '$' + Math.round(n / 1e3) + ' K';
     return '$' + Math.round(n).toLocaleString('en-US');
   }
+  /* the menu's total: billions always with one decimal, "$28.0 B" (the partner's review, 2026-12-22), as the dashboard shows it */
+  function totalText(n) { return n >= 1e9 ? '$' + (n / 1e9).toFixed(1) + ' B' : money(n); }
 
   /* a picture's address: a full address is used as it is; a path that starts with "photos/" is one of OUR OWN files in
      app/photos/ (a picture found by the sweeps and approved, placed by the map's chat; never asked of the partner's site);
@@ -130,7 +132,7 @@
     if (window.VDMSite) list = VDMSite.projects(list, window.VDMData);
     var byId = {}; list.forEach(function (p) { byId[p.id] = p; });
     var sum = 0, count = 0; list.forEach(function (p) { if (p.cost !== null) { sum += p.cost; count++; } });
-    return { projects: list, byId: byId, total: { sum: sum, count: count, of: list.length, text: money(sum) } };
+    return { projects: list, byId: byId, total: { sum: sum, count: count, of: list.length, text: totalText(sum) } };
   }
 
   var cache = {}, raw = {}, seen = {}, pend = null;

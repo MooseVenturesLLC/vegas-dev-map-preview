@@ -38,10 +38,11 @@
   var DOTS = /^(plain|quiet|key|old)$/.test(Q.get('dots') || '') ? Q.get('dots') : 'quiet';
   var PLAIN = DOTS === 'plain' || DOTS === 'quiet';
 
-  /* the opening view: the live site's own numbers (owner, 2026-12-19): straight down, north up, the whole valley.
+  /* the opening view: straight down, north up, the live site's zoom (owner, 2026-12-19), centred on the whole valley, from
+     the top of the city to Boulder City (the partner's review, 2026-12-22: the live site's own centre, 36.1699, sat low).
      On a phone the same view, pulled back so the valley fits the narrow screen above the sheet. */
-  var HOME = { center: [-115.1398, 36.1699], zoom: 10, pitch: 0, bearing: 0 };
-  var HOME_PHONE = { center: [-115.1398, 36.1699], zoom: 9.1, pitch: 0, bearing: 0 };
+  var HOME = { center: [-115.1398, 36.105], zoom: 10, pitch: 0, bearing: 0 };
+  var HOME_PHONE = { center: [-115.1398, 36.12], zoom: 9.1, pitch: 0, bearing: 0 };
   /* the camera rig chooses the tilt from the distance, so the town jumps give no pitch (the Strip keeps its own view) */
   var JUMPS = [
     { id: 'home', label: 'Reset View' },

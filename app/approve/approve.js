@@ -196,6 +196,8 @@
     // ONE WORD FOR EVERY YES (the owner, 2026-12-22): "Approve", whatever an older copy of the data says
     var label = answer === 'yes' ? 'Approve' : String(L[answer] || ANSWER_FALLBACK[answer] || answer);
     var does = String(D[answer] || (answer === 'yes' && !item.answer_does ? item.on_yes || '' : ''));
+    // the online copy lays an answer over the map at once (ui/data.js): it says so
+    if (S.src === 'static') does = does.replace(/^The list takes the proposed value once we carry out your answers\.$/, 'It changes on the map right away.').replace(/^The list takes the value you type once we carry out your answers\.$/, 'The map shows what you type.');
     var low = label.toLowerCase();
     return { label: label, does: does, tally: TALLY[low] || low.replace(/^it /, '').replace(/,.*$/, '') };
   }
@@ -1202,7 +1204,7 @@
         (S.err[uid] ? '<p class="err" role="alert"><b>Not saved</b>' + T(S.err[uid]) + '</p>' : '') + '</div>';
     }
     var h = ['<header class="it-h">' + head + '</header>'];
-    var ours = str(it.ours), prop = str(it.proposed), R = readings(it), dd = diff(ours, prop);
+    var ours = str(it.ours), prop = str(it.proposed), R = readings(it), dd = /^(description|details)$/i.test(str(it.field)) ? [T(ours), T(prop)] : diff(ours, prop);   // two whole texts read better side by side, unmarked
     var now = '<div class="cmp-b"><p class="lbl">On the map now</p>' + (ours ? '<p>' + (prop ? dd[0] : T(ours)) + '</p>' : '<p class="is-empty">Nothing yet</p>') + '</div>';
     if (prop) h.push('<div class="cmp"><div class="cmp-g">' + now + '<div class="cmp-a">' + ICON.arrow + '</div><div class="cmp-b is-new"><p class="lbl">Proposed</p><p>' + dd[1] + '</p></div></div></div>');
     else h.push('<div class="cmp"><div class="cmp-g">' + now + '<div class="cmp-a">' + ICON.arrow + '</div><div class="cmp-b is-read"><p class="lbl">' + (R.length > 1 ? 'What the two readings say' : 'What the reading says') + '</p>' +
