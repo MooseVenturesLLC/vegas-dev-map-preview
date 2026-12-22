@@ -1,0 +1,340 @@
+/*
+ * resorts-centre.js - Bellagio, Caesars Palace and Paris Las Vegas, built with ResortKit (js/resortkit.js).
+ * These three are the worked examples for the other resort files: copy the pattern.
+ *
+ *   1. R = ResortKit.begin(ctx, {color})           the place colour is the facade light
+ *   2. find footprints by a point inside them        R.at(x, y)   (data space: x east, y north)
+ *   3. dress the signature buildings                 R.mass(fp, {...}), roofs, crowns, pools, signs
+ *   4. R.autoAll()                                    everything else gets sensible defaults
+ *   5. return R.finish()                              2 draw calls, world coordinates
+ *
+ * Every R.at() is guarded (if (fp) ...) so a change in the data never breaks the build.
+ */
+(function () {
+'use strict';
+var K = window.ResortKit; if (!K) return;
+var SR = window.StripResorts = window.StripResorts || { builders: {} };
+SR.builders = SR.builders || {};
+var C = K.C, PI = Math.PI;
+
+/* ------------------------------------------------------------------------------------------ */
+/*  BELLAGIO: three-wing curved cream tower, verdigris crown roofs, central cupola, Spa Tower,  */
+/*  Italianate lakeside village, Via Bellagio glass vault, conservatory, pool courtyard.        */
+/* ------------------------------------------------------------------------------------------ */
+SR.builders['bellagio'] = function (ctx) {
+  var R = K.begin(ctx, { color: '#ffd9a6' });                 // warm cream floodlight (photos), not cold white
+  // realism step 1 (owner, 2026-12-17: "make it as hyper realistic as possible"): the roof is a muted verdigris in the photos,
+  // not a bright cyan; the tower facades take the Bellagio style (style: 1 in js/resortkit.js, kStone): paired bays between piers,
+  // a cornice band two thirds up, arched windows on top, and fewer lit rooms (the photos show most rooms dark or dim)
+  var crownRoof = { type: 'slope', h: 6, inset: 5.5, color: C.verdigris, pattern: 1, uplight: .3, ridgeK: .05 };
+
+  // main tower: Y of three wings, the curved east wings face the lake
+  var main = R.at(-440, -210);
+  if (main) {
+    var info = R.mass(main, { facade: 'stone', style: 1, top: main.t - 6, crown: 9, cornice: { h: 1.3, out: .9 }, parapet: .3, lit: .17,
+      roof: crownRoof, clear: [[-346.5, -209.5, 16]] });
+    R.floods(main.o, 9.05, { off: 1.4 });
+    R.wallSign(main.o, main.t - 6 - 1.2, [1, .15], { h: 5.2 });
+  }
+  var cup = R.at(-346.5, -209.5);                                // central cupola on the tower roof
+  if (cup && cup !== main) { R.use(cup); R.cupola(-346.5, -209.5, 10, main ? main.t : 120, { drum: 13, dome: 9, color: '#ffe2b8' }); }
+
+  // Spa Tower (south)
+  var spa = R.at(-437, -450);
+  if (spa) { R.mass(spa, { facade: 'stone', style: 1, top: spa.t - 6, crown: 9, cornice: { h: 1.3, out: .9 }, parapet: .3, lit: .17, roof: crownRoof }); R.floods(spa.o, 9.05, { off: 1.4 }); }
+
+  // the casino podium; its hole is the pool courtyard
+  var casino = R.at(-560, -200);
+  if (casino) {
+    R.mass(casino, { facade: 'podium', plant: 1.1, skylights: 6, clear: [[-346, -209, 70], [-437, -450, 30], [-365, -332, 30]] });
+    casino.h.forEach(function (hole) {
+      R.deck(hole, [], .3, .01);
+      // formal garden beds along the courtyard edges, low hedges on the axis
+      var bb = K.obb(hole);
+      [[-.32, .38], [.32, .38], [-.32, -.38], [.32, -.38]].forEach(function (q) {
+        var c = Math.cos(bb.rot), s = Math.sin(bb.rot), u = q[0] * bb.w, v = q[1] * bb.d, x = bb.cx + u * c - v * s, y = bb.cy + u * s + v * c;
+        var bed = K.rect(x, y, bb.w * .18, bb.d * .14, bb.rot);
+        if (bed.every(function (p) { return K.inRing(p, hole); })) R.lawn(bed, [], .45);
+      });
+    });
+  }
+  // pools in the courtyard (real OSM pools)
+  poolsIn(R, ctx.data, casino && casino.h[0], .3, { loungers: true });
+  if (casino && casino.h[0]) { var hb = K.obb(casino.h[0]); R.cabanas(hb.cx - Math.cos(hb.rot) * hb.w * .42 + Math.sin(hb.rot) * hb.d * .4, hb.cy - Math.sin(hb.rot) * hb.w * .42 - Math.cos(hb.rot) * hb.d * .4, hb.rot, 6, .3); }
+
+  // Via Bellagio: glass barrel vault along the north of the lake
+  var via = R.at(-165, -106);
+  if (via && via.b > 5) {
+    R.use(via); var g = R.ground(via);
+    R.walls(via.o, g, via.b, R.facade('podium', { H: via.b - g }), g);
+    var glassTeal = R.L.glassRoof('#8fe8cc', .3);
+    R.barrel(-197.5, -112.5, 36, 9.5, Math.atan2(15, 35), via.b, 3.6, glassTeal, 12);
+    R.barrel(-150, -103.5, 62, 9.5, Math.atan2(8, 62), via.b, 3.6, glassTeal, 12);
+    R.cap(via.o, [], via.b, R.L.roof(.3));
+  }
+  // conservatory: glazed hip roof over the lobby garden
+  var cons = R.at(-365, -332);
+  if (cons) { var cg = R.ground(cons), ins = 9; R.use(cons);
+    R.walls(cons.o, cg, cons.b, R.facade('stone', { H: cons.b - cg, color: '#ffd9a6' }), cg);
+    var inner = R.slope(cons.o, cons.b, 4.5, ins, R.L.glassRoof('#b9f0c8', .34));
+    R.cap(inner, [], cons.b + 4.5, R.L.glassRoof('#b9f0c8', .34));
+    R.band(cons.o, K.offset(cons.o, .4), cons.b + .02, cons.b + .02, R.L.trim(.35));
+    R.glow(-365, -332, cons.b + 5, 26, 22, 0, '#a8f0c8', .06);
+  }
+  // porte-cochere at the north entrance
+  var pc = R.at(-232, -100);
+  if (pc && pc.b > 3) { R.use(pc); R.canopy(pc.o, pc.b, pc.t, { ground: 0, color: '#ffd9a6' }); }
+
+  // the Italianate village along the lake: stucco, arcades, terracotta hip roofs, small copper domes
+  [[-332, -200], [-262, -229], [-245, -183], [-247, -148], [-250, -332]].forEach(function (p) {
+    var f = R.at(p[0], p[1]); if (!f || R.used[f.i] || f.t > 30) return;
+    if (f.roof === 'dome') return; // domes are handled by autoAll
+    var g = R.ground(f), fb = K.obb(f.o), ins = Math.min(fb.d * .4, 7), rh = Math.max(1.6, ins * .55);
+    R.mass(f, { facade: 'stone', top: Math.max(g + 4, f.t - rh), crown: 0, parapet: 0, lit: .45,
+      roof: { type: 'slope', h: rh, inset: ins, color: C.terracotta, pattern: 2, uplight: .25, ridge: false }, plant: 0 });
+  });
+
+  // marquee pylon at the Boulevard, north-east corner by the lake
+  R.pylon(-63, -80, PI / 2, { h: 26, w: 10, name: 'Bellagio', color: '#ffd9a6' });
+
+  // parking garage, back-of-house, small domes and everything else
+  var park = R.at(-330, -410); if (park && park.kind === 'parking') R.parking(park);
+  R.autoAll();
+  return R.finish();
+};
+
+/* ------------------------------------------------------------------------------------------ */
+/*  CAESARS PALACE: warm-white towers with classical crowns and temple roofs, the Colosseum,   */
+/*  the Garden of the Gods pools, fountains and temple fronts toward the Boulevard.             */
+/* ------------------------------------------------------------------------------------------ */
+SR.builders['caesars-palace'] = function (ctx) {
+  var R = K.begin(ctx, { color: '#f6e6cc' });                 // warm white
+  var gold = '#ffd38a';
+
+  // towers: stone, lit crown, cornice, and a pale gable "temple" roof that reads from above
+  [[-400, 195], [-400, 40], [-260, 30], [-280, 270], [-282, 135], [-295, 205], [-240, 190]].forEach(function (p, k) {
+    var f = R.at(p[0], p[1]); if (!f || R.used[f.i] || f.kind !== 'hotel') return;
+    var tall = f.t > 60, bb = K.obb(f.o), rh = tall ? Math.min(6, bb.d * .2) : 0;
+    var info = R.mass(f, { facade: 'stone', crown: tall ? 8 : 5, cornice: { h: tall ? 1.4 : 1, out: tall ? 1 : .7 }, parapet: .9, lit: .3, plant: tall ? .5 : .8,
+      clear: tall ? [[bb.cx, bb.cy, Math.max(bb.w, bb.d)]] : [] });
+    R.floods(f.o, 10.05, { off: 1.2 });
+    if (tall && bb.w / bb.d > 2.2) {
+      // temple crown: pale gable along the slab with lit pediments at both ends
+      var y = f.t + .9;
+      var tl = bb.w * .5, tw = bb.d * .5;
+      R.box(bb.cx, bb.cy, y, tl, tw, 3, bb.rot, R.facade('stone', { H: 3, crown: 0, lit: 0, color: gold }), R.L.roof(.6));
+      R.gable(bb.cx, bb.cy, tl + 1, tw + 1, bb.rot, y + 3, Math.min(rh, tw * .3), R.L.tile('#8f8a80', 2, .1), { pediment: R.L.trim(.45, gold) }); // weathered pale metal: dim from the air, the lit pediments carry it
+    }
+  });
+  var aug = R.at(-400, 195); if (aug) R.wallSign(aug.o, aug.t - .2, [1, 0], { h: 4.5, name: 'Caesars Palace' });
+  var pal = R.at(-260, 30); if (pal) R.wallSign(pal.o, pal.t - .2, [0, -1], { h: 4.5, name: 'Caesars Palace' });
+
+  // the Colosseum: drum with columns and LED screens toward the entrance, ribbed shallow dome
+  var cx = -215.5, cy = 322.5, r = 38.2;
+  R.lathe(cx, cy, [[r, 0], [r, 24]], 40, R.facade('stone', { H: 24, crown: 5, lit: .1, color: '#fff0d8' }));
+  R.arcWall(cx, cy, r + .25, -.15, .95, 7, 19, R.L.led(0, '#fff', 1.1));
+  R.arcWall(cx, cy, r + .25, 2.2, 2.9, 7, 19, R.L.led(0, '#fff', 1.1));
+  R.lathe(cx, cy, [[r + .8, 23.2], [r + .8, 25.2]], 40, R.L.trim(.5, gold));
+  R.cap(K.circle(cx, cy, r + .8, 40), [], 25.2, R.L.trim(.2, '#e8dcc4'));
+  R.dome(cx, cy, r - 3, 25.2, 8, R.L.tile('#9aa0a8', 1, .2), 40, 6);
+  R.lathe(cx, cy, [[6, 33], [6, 34.2], [4.5, 34.2]], 24, R.L.light(gold, 1.2));
+  R.floods(K.circle(cx, cy, r, 40), 0, { off: 2 });
+  R.glow(cx, cy, .35, r + 18, r + 18, 0, '#fff0d8', .1);
+
+  // casino podium (the Colosseum circle and tower bases kept clear of plant)
+  var casino = R.at(-560, 200);
+  if (casino) R.mass(casino, { facade: 'podium', color: gold, plant: 1, skylights: 5, clear: [[cx, cy, r + 6], [-400, 195, 90], [-282, 190, 60]] });
+
+  // Garden of the Gods: deck, lawns, the real pools, cabanas
+  var gx0 = -512, gx1 = -346, gy0 = 60, gy1 = 176;
+  var deck = [[gx0, gy0], [gx1, gy0], [gx1, gy1], [gx0, gy1]];
+  R.deck(deck, [], .3, .01);
+  R.lawn(K.rect(-460, 132, 40, 14, 0), [], .45); R.lawn(K.rect(-365, 150, 26, 16, 0), [], .45); R.lawn(K.rect(-470, 74, 36, 10, 0), [], .45);
+  poolsIn(R, ctx.data, deck, .3, { loungers: true });
+  R.cabanas(-505, 168, 0, 7, .3); R.cabanas(-350, 66, PI / 2, 5, .3);
+  var tp = [-397, 107]; R.tholos(tp[0], tp[1], 3.5, .6, 4.2, { color: '#fff3e0' });        // island temple in the Temple Pool
+
+  // fountains and temple fronts toward the Boulevard
+  [[-93, 126, 7], [-151, 126, 3], [-66, -4, 5]].forEach(function (f) {
+    var w = fountainAt(ctx.data, f[0], f[1]); if (w) R.pool(w, .2, { color: '#5fc8ff', k: .75, halo: .08, coping: .9 });
+    R.jets(f[0], f[1], f[2], .6, f[2] > 4 ? 10 : 6, 5);
+  });
+  var tf = R.at(-71, 80); if (tf) { R.use(tf); var tb = K.obb(tf.o); R.temple(tb.cx, tb.cy, Math.max(tb.w, tb.d), Math.min(tb.w, tb.d), PI / 2, 0, 7.5, { cols: 10, k: .42, color: '#fff3e0' }); }
+  [[-160, 40], [-75, 290]].forEach(function (p) { var f = R.at(p[0], p[1]); if (!f || R.used[f.i]) return; R.use(f); var rr = Math.sqrt(f.area / PI); R.tholos(f.c[0], f.c[1], rr * .82, 0, Math.max(4.5, f.t - 3), { color: '#fff3e0' }); });
+
+  R.pylon(-70, 168, PI / 2, { h: 30, w: 11, name: 'Caesars Palace', color: gold });
+
+  [[-560, 300], [-400, 300], [-616, 460]].forEach(function (p) { var f = R.at(p[0], p[1]); if (f && f.kind === 'parking' && !R.used[f.i]) R.parking(f); });
+  R.autoAll();
+  return R.finish();
+};
+
+/* ------------------------------------------------------------------------------------------ */
+/*  PARIS LAS VEGAS: gold hotel X with a slate mansard and dormers, casino with opera and      */
+/*  Louvre-style pavilions, the Arc de Triomphe on the roundabout, the balloon sign, the pool  */
+/*  on the casino roof. The Eiffel Tower is a hero model: its footprint stays clear.           */
+/* ------------------------------------------------------------------------------------------ */
+SR.builders['paris'] = function (ctx) {
+  var R = K.begin(ctx, { color: '#f3b847' });
+  var eiffel = (ctx.special && ctx.special['eiffel-tower']) || { x: 29.8, y: -280.7, dims: { base: 56 } };
+  var clearE = [eiffel.x, eiffel.y, (eiffel.dims && eiffel.dims.base || 56) * .8];
+
+  // hotel tower: the X, gold floodlit, mansard with dormers
+  var tower = R.at(183, -282);
+  if (tower) {
+    R.mass(tower, { facade: 'stone', top: tower.t - 11, crown: 7, cornice: { h: 1.2, out: .8 }, parapet: .4, lit: .34,
+      roof: { type: 'mansard', h: 11, inset: 3.2, color: '#6f86a8', dormers: true, uplight: .4 } });
+    R.floods(tower.o, 9.05, { off: 1.3 });
+    R.wallSign(tower.o, tower.t - 11 - 1, [-.7, -.7], { h: 4.2, name: 'Paris' });
+  }
+
+  // casino podium, Eiffel legs and the pool deck kept clear
+  var casino = R.at(280, -250);
+  // the pool deck on the casino roof between the tower's west wings (the real OSM pool is there)
+  var deckRing = [[157, -282.5], [117, -242], [80, -258], [80, -307], [117, -323]];
+  if (casino) R.mass(casino, { facade: 'podium', plant: 1, skylights: 4, clear: [clearE, [183, -282, 62], [110, -282, 46], [82, -378, 32]] });
+  var dy = casino ? casino.t + .05 : 9.05;
+  R.deck(deckRing, [], dy, .015);
+  poolsIn(R, ctx.data, deckRing, dy, { loungers: true });
+  R.cabanas(124, -250, -PI / 4, 5, dy); R.cabanas(96, -312, PI / 4, 4, dy);
+  R.lawn(K.rect(140, -282, 12, 7, 0), [], dy + .1);
+
+  // Louvre-style pavilion on the casino's north front
+  R.box(92, -228, casino ? casino.t : 9, 36, 18, 11, 0, R.facade('stone', { H: 20, crown: 3, lit: .4 }), R.L.roof());
+  R.mansard(K.rect(92, -228, 36, 18, 0), 20, 5, 2, { color: C.slate, dormers: true, spacing: 3 });
+  R.cap(K.offset(K.rect(92, -228, 36, 18, 0), 2), [], 25, R.L.roof(.4));
+
+  // opera house: gold stone, green copper roof and dome, gilded statues
+  var op = R.at(29, -331);
+  if (op) { var ob = K.obb(op.o);
+    R.mass(op, { facade: 'stone', top: op.t - 6, crown: 3, cornice: { h: 1, out: .6 }, parapet: .5, lit: .5,
+      roof: { type: 'slope', h: 2.5, inset: 4, color: C.verdigris, pattern: 1, uplight: .3 }, plant: 0 });
+    R.dome(ob.cx + 2, ob.cy, 6.5, op.t - 3.5, 5, R.L.tile(C.verdigris, 1, .35), 20, 6);
+    K.rect(ob.cx, ob.cy, ob.w - 1, ob.d - 1, ob.rot).forEach(function (p) { R.box(p[0], p[1], op.t - 6 + .5, .8, .8, 2.2, 0, R.L.light('#ffcf6a', 1.4)); });
+  }
+
+  // Arc de Triomphe on the driveway roundabout
+  var pn = R.at(82, -368), ps = R.at(82, -389), sp = R.at(82, -378);
+  if (pn && ps) {
+    var Ls = R.facade('stone', { H: 23.1, crown: 4, lit: 'blank', color: '#ffcf80' });
+    [pn, ps].forEach(function (f) { R.use(f); R.walls(f.o, 0, f.t, Ls, 0); R.cap(f.o, [], f.t, R.L.trim(.3, '#ffcf80')); });
+    if (sp) { R.use(sp); R.walls(sp.o, sp.b, sp.t, Ls, 0); R.cap(sp.o, [], sp.b, R.L.light('#ffd9a0', 1.1), true); R.cap(sp.o, [], sp.t, R.L.trim(.3, '#ffcf80')); }
+    var ab = K.obb((sp || pn).o);
+    R.box(82.5, -378.5, 23.1, 30.6, 16.6, .9, PI / 2, R.L.trim(.55, '#ffcf80'), R.L.trim(.3, '#ffcf80'));     // cornice / attic cap
+    R.floods(K.rect(82.5, -378.5, 15, 30, PI / 2), 0, { off: 3, spacing: 7.5, k: 2 });
+    R.glow(82.5, -378.5, .4, 26, 26, 0, '#ffcf80', .2);
+  }
+
+  // the balloon sign by the Boulevard
+  var bl = R.at(-3, -399);
+  if (bl) { R.use(bl); balloon(R, bl.c[0], bl.c[1], bl.t); }
+
+  var park = R.at(370, -300); if (park && park.kind === 'parking') R.parking(park);
+  monAmiGabi(R);
+  R.autoAll();
+  return R.finish();
+};
+
+/* ------------------------------------------------------------------------------------------ */
+/*  MON AMI GABI, a trial of one restaurant front (owner, 2026-12-17: "it'd be cool if you      */
+/*  could actually see the 3D model of the actual restaurant front. Like Mon Ami Gabi").        */
+/*  From the credited photo (photos/mon-ami-gabi.jpg, Tomas Del Coro, CC BY-SA 2.0) and the     */
+/*  owner's night photo: a single-storey glass pavilion in green-painted ironwork against       */
+/*  Paris's cream front, a long coral-red sloped awning whose red band is lettered in gold,     */
+/*  a patio behind a green iron railing with red market umbrellas and green lamp posts, low     */
+/*  hedges and black and white bollards at the kerb. Where it stands is read from the night     */
+/*  photo (on the Boulevard just south of the Eiffel Tower's legs, before the opera house);     */
+/*  the sizes are estimated from the photo, not measured.                                       */
+/* ------------------------------------------------------------------------------------------ */
+// the map data has two plain blocks where the restaurant stands (a 9 m and a 6 m retail outline on the Boulevard front between
+// the Eiffel Tower's legs and the opera house); its own model takes their place (js/strip.js leaves plain blocks in this ring out)
+SR.replaces = (SR.replaces || []).concat([{ ring: K.rect(-2.6, -334, 12, 40, 0), why: 'Mon Ami Gabi' }]);
+function monAmiGabi(R) {
+  var FX = 6.4, Y0 = -352, Y1 = -315, cy = (Y0 + Y1) / 2, len = Y1 - Y0;   // Paris's front (x) and the pavilion's ends (y)
+  var px0 = FX - 10, iron = R.L.trim(.6, '#4aa894'), cream = R.L.trim(.4, '#e9dcc0');
+  // pavilion: floor, warm-lit glass walls, green mullions every 2.3 m, a transom bar, the cornice under the awning
+  R.deck(K.rect((px0 + FX) / 2, cy, FX - px0, len, 0), [], .3, .2, '#bfae92');
+  var glass = R.L.light('#f0a860', .32);                                                 // warm rooms seen through the glass
+  R.box(px0 + .05, cy, .3, .1, len, 4.3, 0, glass);                                     // the long front, toward the Boulevard
+  R.box((px0 + FX) / 2, Y0 + .05, .3, FX - px0, .1, 4.3, 0, glass);                       // the two ends
+  R.box((px0 + FX) / 2, Y1 - .05, .3, FX - px0, .1, 4.3, 0, glass);
+  for (var y = Y0; y <= Y1 + .01; y += len / 28) R.box(px0 - .05, y, .3, .2, .2, 4.3, 0, iron);  // green iron every 1.2 m
+  R.box(px0 - .05, cy, .3, .26, len + .3, .7, 0, iron);                                    // the green base under the glass
+  R.box(px0 - .05, cy, 3.0, .3, len + .3, .3, 0, iron); R.box(px0 - .05, cy, 3.75, .3, len + .3, .55, 0, iron);  // transom and frieze
+  R.box(px0 - .1, cy, 4.6, .5, len + .6, .35, 0, cream);
+  // awning: coral canvas sloping down toward the street, its red band lettered in gold
+  R.hip(px0 + 4.4, cy, len + 1.2, 10.2, PI / 2, 4.95, 2.2, R.L.canvas('#e07a68', .36));
+  R.box(px0 - .55, cy, 3.95, .14, len + 1.2, 1.0, 0, R.L.trim(.42, '#a8232c'));
+  var words = ['POISSON', 'FRUITS DE MER', 'PLAT DU JOUR', 'MON AMI GABI', 'VINS', 'MOULES', 'STEAK-FRITES', 'POISSON'];
+  var wsz = [1, 1.6, 1.6, 2.2, .7, 1.1, 1.7, 1], tot = wsz.reduce(function (a, b) { return a + b; }, 0), at = Y1 - .3;
+  words.forEach(function (w, i) {                                                        // north to south, as read from the pavement
+    var span = (len - .6) * wsz[i] / tot, c = at - span / 2; at -= span;
+    R.wallSign(K.rect(px0 - .62, c, .1, span, 0), 4.95, [-1, 0], { name: w, h: w === 'MON AMI GABI' ? .62 : .5, drop: .2, color: '#ffd27a', k: .9 });
+  });
+  // patio: pavers, the green railing with posts, tables under red umbrellas (some closed), lamp posts, warm light
+  var rx = px0 - 8.6;
+  R.deck(K.rect((rx + px0) / 2, cy, px0 - rx, len, 0), [], .12, .15, '#a99d88');
+  R.box(rx, cy, .12, .07, len, .95, 0, iron); R.box(rx, cy, 1.02, .12, len, .07, 0, iron);
+  for (y = Y0; y <= Y1 + .01; y += 2.6) R.box(rx, y, .12, .12, .12, 1.0, 0, iron);
+  var red = R.L.canvas('#c8302e', .32), white = R.L.trim(.4, '#e8e2d6'), n = 0;
+  for (var row = 0; row < 2; row++) for (y = Y0 + 2.6; y < Y1 - 1.5; y += 4.2) {
+    var ux = rx + 2.4 + row * 3.5, uy = y + row * 2.1, shut = ((n++ * 7) % 5) === 0;
+    R.cyl(ux, uy, .05, .12, shut ? 2.9 : 2.5, 5, white);
+    if (shut) R.cone(ux, uy, .28, 1.0, 2.0, red, 6);                                      // a furled umbrella
+    else { R.cone(ux, uy, 1.6, 2.2, .55, red, 10); R.cyl(ux, uy, .48, .12, .86, 8, white, white); }
+  }
+  for (y = Y0 + 1; y <= Y1 - .5; y += 6.6) {
+    R.cyl(rx + .35, y, .07, .12, 3.4, 6, iron);
+    R.box(rx + .35, y, 3.4, .32, .32, .45, 0, R.L.light('#ffdca0', 1.6));
+    R.glow(rx + 2, y, .2, 4.5, 4.5, 0, '#ffc98a', .12);
+  }
+  R.glow((rx + FX) / 2, cy, .25, (FX - rx) / 2 + 2, len / 2 + 2, 0, '#ffcf94', .08);
+  // the kerb side: low hedges in planters and black and white bollards
+  var leaf = R.L.lawn('#56844a');
+  [[Y0, cy - 3], [cy + 3, Y1]].forEach(function (q) { R.box(rx - 3.2, (q[0] + q[1]) / 2, .1, .9, q[1] - q[0], .8, 0, leaf, leaf); });
+  for (y = Y0; y <= Y1 + .01; y += 3.1) R.cyl(rx - 5.2, y, .16, 0, 1.0, 6, R.L.trim(.25, (Math.round((y - Y0) / 3.1) % 2) ? '#1a1a1c' : '#e8e8e4'), R.L.trim(.4, '#e8e8e4'));
+}
+
+/* ---------------- helpers shared by the three ---------------- */
+/* pools from data.water inside a region ring (or all small water within 400 m if no ring) */
+function poolsIn(R, data, region, y, o) {
+  o = o || {};
+  (data.water || []).forEach(function (w) {
+    var ring = K.clean(w.p); if (!ring) return; var A = K.area(ring); if (A > 4000 && !/pool/i.test(w.name || '')) return;
+    var c = K.centroid(ring); if (!region || !K.inRing(c, region)) return;
+    ring = K.orient(ring, true); R.pool(ring, y); if (o.loungers && A > 80) R.loungers(ring, y);
+  });
+}
+function fountainAt(data, x, y) {
+  var best = null, bd = 20;
+  (data.water || []).forEach(function (w) { var r = K.clean(w.p); if (!r) return; var c = K.centroid(r), d = Math.hypot(c[0] - x, c[1] - y); if (d < bd && K.area(r) < 3000) { bd = d; best = K.orient(r, true); } });
+  return best;
+}
+function roundRect(cx, cy, w, d, r) {
+  var o = [], hw = w / 2 - r, hd = d / 2 - r, cs = [[hw, hd, 0], [-hw, hd, PI / 2], [-hw, -hd, PI], [hw, -hd, 1.5 * PI]];
+  cs.forEach(function (q) { for (var i = 0; i <= 4; i++) { var a = q[2] + i / 4 * PI / 2; o.push([cx + q[0] + Math.cos(a) * r, cy + q[1] + Math.sin(a) * r]); } });
+  return o;
+}
+/* hot-air-balloon sign: plinth, marquee screens with the name, neon-gored LED balloon */
+function balloon(R, x, y, top) {
+  var gold = '#ffcf6a', Lp = R.L.trim(.25, gold);
+  R.cyl(x, y, 5.5, 0, 1.2, 16, Lp, R.L.trim(.2, gold));
+  R.box(x, y, 1.2, 13, 3, 8, PI / 2, R.L.led(0, '#fff', 1.1), R.L.light(gold, 1.2));
+  var uv = K.nameUV('Paris'), w = 9, h = w / uv.aspect;
+  R.box(x, y, 9.2, 10, 2.4, h + 1, PI / 2, R.look(K.KIND.LIGHT, '#0b0b10', .02), R.L.light(gold, 1.3));
+  signFace(R, x + 1.25, y, 9.7, w, h, PI / 2, uv); signFace(R, x - 1.25, y, 9.7, w, h, -PI / 2, uv);
+  R.cyl(x, y, .6, 10 + h, 20, 8, R.L.light(gold, 1.1));
+  R.box(x, y, 19.4, 3, 3, 2.2, 0, R.L.trim(.4, gold), R.L.trim(.4, gold));            // basket
+  var b0 = 22, prof = [[1.6, b0], [3.2, b0 + 2.2], [6.2, b0 + 6], [8.6, b0 + 10.5], [9.4, b0 + 14], [9.1, b0 + 17], [7.6, b0 + 20.5], [4.6, b0 + 23], [.2, top]];
+  R.lathe(x, y, prof, 24, R.L.led(1, '#2d55ff', 1.15), 0, 9.4);
+  for (var i = 0; i < 8; i++) { var a = i / 8 * Math.PI * 2; R.box(x + Math.cos(a) * 1.1, y + Math.sin(a) * 1.1, 21.4, .15, .15, 1.2, a, R.L.light(gold, 1)); }
+  R.glow(x, y, .4, 16, 16, 0, '#6d8cff', .18);
+}
+function signFace(R, x, y, y0, w, h, rot, uv) {
+  // a name panel quad facing the direction rot+PI/2 (right of rot)
+  var c = Math.cos(rot), s = Math.sin(rot), nx = s, ny = -c, L = R.L.sign('#fff4e0', 1.7), M = R.M, hw = w / 2;
+  var a = M.v(x - c * hw, y0, y - s * hw, nx, 0, -ny, uv.u0, uv.v0, L), b = M.v(x + c * hw, y0, y + s * hw, nx, 0, -ny, uv.u1, uv.v0, L),
+    e = M.v(x + c * hw, y0 + h, y + s * hw, nx, 0, -ny, uv.u1, uv.v1, L), f = M.v(x - c * hw, y0 + h, y - s * hw, nx, 0, -ny, uv.u0, uv.v1, L);
+  M.quad(a, b, e, f, nx, 0, -ny);
+}
+})();

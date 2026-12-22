@@ -1,0 +1,90 @@
+/* Dashboard chart part "share" (see share.js). No background of its own: the card gives it. */
+.vc-share {
+  container-type: inline-size;
+  color: var(--tx, #fff);
+  font-family: var(--f-body, "Roboto", "Helvetica Neue", Arial, sans-serif);
+  font-size: 14px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.vc-share .vc-take { margin: 0 0 20px; font-size: 16px; line-height: 24px; color: var(--tx-2, rgba(255, 255, 255, .82)); max-width: 72ch; }
+.vc-share .vc-note { margin: 16px 0 0; font-size: 12px; line-height: 16px; color: var(--tx-3, rgba(255, 255, 255, .62)); max-width: 80ch; }
+
+.vc-share-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
+@container (min-width: 820px) {
+  .vc-share-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); gap: 48px; align-items: center; }
+}
+
+/* the two split bars */
+.vc-share-bars { display: grid; gap: 20px; }
+.vc-share-bhead { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+.vc-share-blab { font-size: 12px; line-height: 16px; font-weight: 500; color: var(--tx-3, rgba(255, 255, 255, .62)); }
+.vc-share-btot { font-size: 12px; line-height: 16px; color: var(--tx-3, rgba(255, 255, 255, .62)); }
+.vc-share-btot b { font-family: var(--f-title, "Oswald Variable", "Oswald", "Arial Narrow", sans-serif); font-weight: 500; font-size: 16px; color: var(--tx, #fff); margin-right: 2px; }
+.vc-share-track { display: flex; gap: 2px; height: 36px; border-radius: var(--r-s, 6px); overflow: hidden; }
+.vc-share-track.is-empty { background: repeating-linear-gradient(135deg, rgba(255, 255, 255, .06) 0 6px, transparent 6px 12px); box-shadow: inset 0 0 0 1px var(--line, rgba(255, 255, 255, .08)); }
+.vc-share-seg {
+  position: relative; display: flex; align-items: center; justify-content: center; min-width: 2px;
+  background: var(--seg); cursor: pointer; transition: opacity 200ms ease;
+}
+.vc-share-seg.is-off { opacity: .28; }
+.vc-share-seg.is-on { box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .9); }
+.vc-share-segv { font-family: var(--f-title, "Oswald Variable", "Oswald", "Arial Narrow", sans-serif); font-weight: 500; font-size: 16px; line-height: 20px; white-space: nowrap; pointer-events: none; }
+.vc-share-k-nonTourism { --seg: var(--c-nonTourism, #1c40b4); --tint: var(--t-nonTourism, #8ea4f5); --on-seg: #fff; }
+.vc-share-k-tourism { --seg: var(--c-tourism, #5ba727); --tint: var(--t-tourism, #8fcf63); --on-seg: #0b0f14; }
+.vc-share-k-transportation { --seg: var(--c-transportation, #5de2ef); --tint: var(--t-transportation, #7fe8f2); --on-seg: #0b0f14; }
+.vc-share-segv { color: var(--on-seg, #fff); }
+
+/* the category list */
+.vc-share-list { display: grid; }
+.vc-share-hrow, .vc-share-row {
+  display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, .9fr) minmax(0, 1.2fr); column-gap: 16px; align-items: center;
+}
+.vc-share-hrow { padding: 0 12px 8px; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--tx-3, rgba(255, 255, 255, .62)); border-bottom: 1px solid var(--line, rgba(255, 255, 255, .08)); }
+.vc-share-row {
+  margin: 0; padding: 16px 12px; width: 100%; text-align: left; font: inherit; color: inherit; background: transparent;
+  border: 0; border-bottom: 1px solid var(--line, rgba(255, 255, 255, .08)); border-radius: 0; cursor: pointer;
+  position: relative; transition: background-color 150ms ease, opacity 200ms ease;
+}
+.vc-share-row:last-child { border-bottom: 0; }
+.vc-share-row.is-hot { background: rgba(255, 255, 255, .06); }
+@media (hover: hover) and (pointer: fine) { .vc-share-row:hover { background: rgba(255, 255, 255, .06); } .vc-share-seg:hover { filter: brightness(1.15); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .7); } }
+.vc-share-seg.is-hot { filter: brightness(1.15); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .7); }
+.vc-share-row:focus { outline: none; }
+.vc-share-row:focus-visible { outline: 2px solid var(--tx, #fff); outline-offset: -2px; border-radius: var(--r-s, 6px); }
+.vc-share-row.is-on { background: rgba(255, 255, 255, .08); border-radius: var(--r-s, 6px); }
+.vc-share-row.is-on::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 2px; background: var(--tint); }
+.vc-share-row.is-off { opacity: .55; }
+.vc-share-row.is-off:hover, .vc-share-row.is-off:focus-visible { opacity: 1; }
+
+.vc-share-name { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 16px; line-height: 20px; font-weight: 500; }
+.vc-share-name > span { overflow-wrap: anywhere; }
+.vc-share-dot { flex: none; width: 12px; height: 12px; border-radius: 3px; background: var(--seg); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .18); }
+.vc-share-cell { display: grid; gap: 0; min-width: 0; }
+.vc-share-fig { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.vc-share-fig b { font-family: var(--f-title, "Oswald Variable", "Oswald", "Arial Narrow", sans-serif); font-weight: 500; font-size: 24px; line-height: 28px; white-space: nowrap; }
+.vc-share-pct { font-size: 14px; line-height: 20px; color: var(--tx-2, rgba(255, 255, 255, .82)); }
+.vc-share-sub { font-size: 12px; line-height: 16px; color: var(--tx-3, rgba(255, 255, 255, .62)); }
+.vc-share .vc-share-money { color: var(--money, #8fcf63); }
+.vc-share .vc-share-mute { color: var(--mute, rgba(255, 255, 255, .45)); font-weight: 400; }
+.vc-share-fig b.vc-share-mute { font-family: var(--f-body, "Roboto", "Helvetica Neue", Arial, sans-serif); font-size: 14px; line-height: 28px; }
+
+/* wide cards: taller bars beside the list */
+@container (min-width: 820px) {
+  .vc-share-bars { gap: 28px; }
+  .vc-share-track { height: 44px; }
+  .vc-share-segv { font-size: 18px; }
+}
+
+/* narrow cards: the name takes its own line, the two figures share the next */
+@container (max-width: 460px) {
+  .vc-share-hrow { display: none; }
+  .vc-share-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); row-gap: 8px; padding: 12px 8px; }
+  .vc-share-name { grid-column: 1 / -1; }
+  .vc-share-track { height: 32px; }
+  .vc-share-fig b { font-size: 20px; line-height: 24px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vc-share-seg, .vc-share-row { transition: none; }
+}

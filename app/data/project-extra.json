@@ -1,0 +1,114 @@
+{
+ "_rule": "A project's square footage is the floor area of the whole project in square feet, as a published source states it. Parts, land and other measures are recorded in research/sizes-2026-12-21.md but not counted. A project with two different whole figures, or whose quote was not found word for word on its source page, is left out. The page always says for how many projects a size is published.",
+ "_approved": "Owner, 2026-12-21: \"you can show the 11 of the 109\". Gathered and quote-checked 2026-12-21.",
+ "1898": {
+  "sqft": {
+   "value": 705000,
+   "source": "https://www.8newsnow.com/news/local-news/las-vegas-planning-commission-votes-in-favor-of-station-casinos-resort-near-215-losee/amp/",
+   "date": "",
+   "measures": "The whole planned resort",
+   "quote": "705,000-square-foot resort",
+   "quote_check": "FOUND"
+  }
+ },
+ "2059": {
+  "sqft": {
+   "value": 80000,
+   "source": "https://coyotecountrylv.com/2025/03/05/mondays-dark-plans-50m-community-hub-for-vegas-entertainment-workers/",
+   "date": "2025-03-05",
+   "measures": "The facility",
+   "quote": "The facility will cover 80,000 square feet",
+   "quote_check": "FOUND"
+  }
+ },
+ "2074": {
+  "sqft": {
+   "value": 220000,
+   "source": "https://rebusinessonline.com/moonwater-capital-breaks-ground-on-220000-sf-halo-tower-in-southwest-las-vegas/",
+   "date": "2026-06-03",
+   "measures": "Office space in an eight-storey office building",
+   "quote": "220,000 square feet of office space",
+   "quote_check": "FOUND"
+  }
+ },
+ "2236": {
+  "sqft": {
+   "value": 275000,
+   "source": "https://cdcgaming.com/durango-casino-starts-385-million-expansion",
+   "date": "2026-01-06",
+   "measures": "Floor area the phase 2 expansion adds to the podium",
+   "quote": "add 275,000 additional square feet to the podium",
+   "quote_check": "FOUND"
+  }
+ },
+ "2237": {
+  "sqft": {
+   "value": 13300,
+   "source": "https://content.govdelivery.com/accounts/NVLASVEGAS/bulletins/3f90671",
+   "date": "2025-10-27",
+   "measures": "The substation building; the park beside it is land and is not counted",
+   "quote": "13,300-square-foot building",
+   "quote_check": "FOUND"
+  }
+ },
+ "2853": {
+  "sqft": {
+   "value": 17000,
+   "source": "https://www.fox5vegas.com/2026/01/26/city-henderson-expanding-access-preschool-early-childhood-education/?outputType=amp",
+   "date": "2026-01-26",
+   "measures": "The center",
+   "quote": "17,000 square-feet of space",
+   "quote_check": "FOUND"
+  }
+ },
+ "3604": {
+  "sqft": {
+   "value": 146000,
+   "source": "https://news3lv.com/news/local/146000-square-foot-black-mountain-commerce-center-goes-vertical-in-henderson",
+   "date": "2026-12-17",
+   "measures": "An industrial building with six for-sale units",
+   "quote": "146,000-square-foot",
+   "quote_check": "FOUND"
+  }
+ },
+ "3605": {
+  "sqft": {
+   "value": 30000,
+   "source": "https://nevadastate.edu/all-posts/nevada-state-university-north-las-vegas-campus-breaks-ground/",
+   "date": "2026-04-29",
+   "measures": "A three-storey academic building",
+   "quote": "a three-story, 30,000-square-foot academic building",
+   "quote_check": "FOUND"
+  }
+ },
+ "3811": {
+  "sqft": {
+   "value": 100000,
+   "source": "https://whatnow.com/las-vegas/restaurants/netflix-house-construction-underway-on-las-vegas-strip/",
+   "date": "2026-05-27",
+   "measures": "The Netflix House space inside the larger BLVD complex; the source says \"over 100,000\"",
+   "quote": "Spanning over 100,000 square feet",
+   "quote_check": "FOUND"
+  }
+ },
+ "3815": {
+  "sqft": {
+   "value": 84290,
+   "source": "https://www.fox5vegas.com/2026/11/21/roseman-university-breaks-ground-medical-simulation-building-summerlin/?outputType=amp",
+   "date": "2026-11-20",
+   "measures": "A three-storey building",
+   "quote": "84,290-square-foot",
+   "quote_check": "FOUND"
+  }
+ },
+ "3818": {
+  "sqft": {
+   "value": 1760000,
+   "source": "https://nevbex.com/2026/12/19/summit-house-summerlin-high-rise-condos-approved/",
+   "date": "2026-12-19",
+   "measures": "The whole proposal as approved",
+   "quote": "approved the 1.76MSF Summit House proposal",
+   "quote_check": "FOUND"
+  }
+ }
+}

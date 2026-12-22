@@ -1,0 +1,73 @@
+/* Vegas Dev Map dashboard chart part: how big the projects are (charts/bands.js). No background of its own. */
+.vc-bands {
+  container-type: inline-size;
+  color: var(--tx, #fff);
+  font-family: var(--f-body, "Roboto", "Helvetica Neue", Arial, sans-serif);
+  font-size: 14px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.vc-bands .vc-take { margin: 0 0 20px; font-size: 16px; line-height: 24px; color: var(--tx-2, rgba(255,255,255,.82)); max-width: 72ch; }
+.vc-bands .vc-note { margin: 16px 0 0; font-size: 12px; line-height: 16px; color: var(--tx-3, rgba(255,255,255,.62)); }
+
+.vc-bands-head, .vc-bands-row, .vc-bands-none {
+  display: grid;
+  grid-template-columns: minmax(200px, 1fr) minmax(0, 1.25fr) minmax(0, 1.25fr);
+  column-gap: 32px;
+  align-items: center;
+}
+.vc-bands-head { padding: 0 8px 8px; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--tx-3, rgba(255,255,255,.62)); }
+.vc-bands-row, .vc-bands-none { padding: 12px 8px; border-top: 1px solid var(--line, rgba(255,255,255,.08)); border-radius: 0; }
+.vc-bands-row, .vc-bands-none { outline: none; cursor: pointer; transition: background-color 180ms ease; }
+.vc-bands-row.is-empty { cursor: default; }
+/* the row under the pointer or the keyboard is lit; the band filtering the table is ringed */
+.vc-bands-row.is-hot, .vc-bands-none.is-hot { background: rgba(255,255,255,.06); }
+@media (hover: hover) and (pointer: fine) { .vc-bands-row:not(.is-empty):hover, .vc-bands-none:hover { background: rgba(255,255,255,.06); } }
+.vc-bands-row.is-hot .vc-bands-fill, .vc-bands-row:hover .vc-bands-fill { filter: brightness(1.2); }
+.vc-bands-row.is-f, .vc-bands-none.is-f { background: rgba(255,255,255,.08); box-shadow: inset 2px 0 0 var(--tx, #fff); }
+.vc-bands-row:focus-visible, .vc-bands-none:focus-visible { box-shadow: inset 0 0 0 2px var(--tx-2, rgba(255,255,255,.82)); border-radius: var(--r-s, 6px); }
+
+.vc-bands-k { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.vc-bands-name { font-size: 16px; line-height: 20px; font-weight: 500; color: var(--tx, #fff); }
+.vc-bands-lg { text-wrap: pretty; font-size: 12px; line-height: 16px; color: var(--tx-3, rgba(255,255,255,.62)); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+/* the same look as "Largest:" in By area: plain small text; underlined on hover, as a link */
+.vc-bands-lg a { color: inherit; text-decoration: none; }
+.vc-bands-lg a:hover { color: var(--tx, #fff); text-decoration: underline; text-underline-offset: 3px; }
+.vc-bands-lg a:focus-visible { outline: 2px solid var(--tx-2, rgba(255,255,255,.82)); outline-offset: 2px; border-radius: 2px; }
+
+.vc-bands-c { display: grid; grid-template-columns: auto 1fr; grid-template-areas: "fig fig" "bar bar"; row-gap: 8px; min-width: 0; }
+.vc-bands-m { display: none; }
+.vc-bands-fig { grid-area: fig; display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
+.vc-bands-fig b { font-family: var(--f-title, "Oswald Variable", "Oswald", "Arial Narrow", sans-serif); font-weight: 500; font-size: 24px; line-height: 28px; color: var(--tx, #fff); }
+.vc-bands-fig b.vc-bands-money, .vc-bands .vc-take .vc-bands-money { color: var(--money, #8fcf63); }
+.vc-bands-fig i { font-style: normal; font-size: 14px; color: var(--tx-2, rgba(255,255,255,.82)); }
+.vc-bands-track { grid-area: bar; display: block; height: 8px; border-radius: 4px; background: var(--grid, rgba(255,255,255,.07)); overflow: hidden; }
+.vc-bands-fill { display: block; height: 100%; border-radius: 4px; }
+.vc-bands-fill.is-count { background: rgba(255,255,255,.42); }
+.vc-bands-fill.is-money { background: rgba(255,255,255,.9); }
+
+/* the band holding the most money: its figures a step larger */
+.vc-bands-row.is-top .vc-bands-fig b { font-size: 32px; line-height: 36px; }
+.vc-bands-row.is-empty .vc-bands-fig b { color: var(--mute, rgba(255,255,255,.45)); }
+
+/* no disclosed cost: an absence, muted, no bars */
+.vc-bands-none { border-top-style: dashed; }
+.vc-bands-none .vc-bands-name, .vc-bands-none .vc-bands-fig b, .vc-bands-none .vc-bands-fig i { color: var(--mute, rgba(255,255,255,.45)); }
+.vc-bands-none .vc-bands-name { font-weight: 400; }
+.vc-bands-none .vc-bands-c:last-child .vc-bands-fig b { font-family: var(--f-body, "Roboto", "Helvetica Neue", Arial, sans-serif); font-size: 14px; font-weight: 400; }
+
+/* narrow: the band name on its own line, the two measures side by side under it, each named */
+@container (max-width: 640px) {
+  .vc-bands-head { display: none; }
+  .vc-bands-row, .vc-bands-none { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 16px; row-gap: 8px; padding: 12px 4px; }
+  .vc-bands-k { grid-column: 1 / -1; }
+  .vc-bands-none { align-items: start; }
+  .vc-bands-m { display: block; grid-area: m; font-size: 12px; line-height: 16px; color: var(--tx-3, rgba(255,255,255,.62)); }
+  .vc-bands-c { grid-template-areas: "m m" "fig fig" "bar bar"; row-gap: 4px; }
+  .vc-bands-fig { flex-wrap: wrap; column-gap: 8px; row-gap: 0; white-space: normal; }
+  .vc-bands-fig b { font-size: 20px; line-height: 24px; }
+  .vc-bands-row.is-top .vc-bands-fig b { font-size: 24px; line-height: 28px; }
+  .vc-bands-fig i { font-size: 12px; }
+  .vc-bands-none .vc-bands-c:last-child .vc-bands-fig b { font-size: 14px; }
+}
+@media (prefers-reduced-motion: reduce) { .vc-bands-row, .vc-bands-none { transition: none; } }

@@ -1,0 +1,37 @@
+/* The Guide's map styles that the base keeps: the canvas, and its own resort names (off unless VDM.boot({ guideLabels: true })).
+   Copied from the Guide's index.html (lines 44-46, 114-129, 152, 380, 481-492; commit in COPIED-FROM.txt). */
+:root{--white:#fff;--g2:rgba(255,255,255,.72)}
+html,body{height:100%;margin:0;overflow:hidden;background:#000;color:#fff;font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;font-size:14px;-webkit-font-smoothing:antialiased}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;outline:none}
+#gl.drag{cursor:grabbing}
+#gl.point{cursor:pointer}
+#labels{position:fixed;inset:0;z-index:6;pointer-events:none;overflow:hidden}
+body.venue #labels{display:none}
+.lbl{position:absolute;left:0;top:0;display:block;pointer-events:none;opacity:0;transition:opacity 200ms ease;will-change:transform,opacity}
+.lbl.on{opacity:1}
+/* the opening: names wait until the camera has nearly settled, then come up north to south */
+body.arriving .lbl.on,body.arriving #leaders,body.arriving #blvd{opacity:0!important;transition:none}#leaders{transition:opacity 700ms ease 150ms}.s-explore{transition:opacity 400ms ease}body.arriving .s-explore{opacity:0}
+.lbl .stem{position:absolute;left:-.5px;bottom:0;width:1px;height:var(--stem,18px);background:var(--white);opacity:0}
+.lbl .dot{position:absolute;left:-2.5px;bottom:-2.5px;width:5px;height:5px;border-radius:50%;background:var(--white);opacity:0}
+.lbl.hot .stem{opacity:.9}.lbl.hot .dot{opacity:1}
+.lbl .tx{position:absolute;left:0;bottom:var(--stem,18px);transform:translate(-50%,-2px);white-space:nowrap;pointer-events:auto;cursor:pointer;
+  font-size:12px;font-weight:500;letter-spacing:0;color:#fff;text-shadow:0 1px 1px rgba(0,0,0,.9),0 0 3px rgba(0,0,0,.75),0 0 10px rgba(0,0,0,.35);padding:4px 0}
+.lbl.r1 .tx{font-size:14px}
+.lbl.hot .tx{text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
+.street{position:absolute;left:0;top:0;pointer-events:none;white-space:nowrap;font-size:12px;font-weight:400;letter-spacing:0;color:var(--g2);
+  text-shadow:0 1px 2px rgba(0,0,0,.8),0 0 10px rgba(0,0,0,.7);opacity:0;transition:opacity 300ms ease}
+.street.on{opacity:1}
+#gl.spin{cursor:grab}#gl.spin.drag{cursor:grabbing}
+body.test *{transition:none!important}
+body.wide .lbl .tx{text-align:center;line-height:1.05}body.wide .lbl.r1 .tx,body.wide .lbl.r2 .tx,body.wide .lbl.r3 .tx{font-size:13px;font-weight:600}body.wide .lbl.hot .tx{font-size:15px}#leaders circle.quiet{opacity:.75}
+#blvd{position:absolute;left:0;top:0;white-space:nowrap;font-size:22px;font-weight:500;letter-spacing:.06em;color:#fff;opacity:0;pointer-events:none;
+  text-shadow:0 1px 2px rgba(0,0,0,.9),0 0 12px rgba(0,0,0,.6);transition:opacity 200ms ease;transform-origin:50% 50%}
+#blvd.on{opacity:.95}
+.lbl.r1 .tx{font-size:19px}
+.lbl .stem,.lbl .dot{display:none}
+.lbl .tx{color:#fff}.lbl.r1 .tx{font-size:17px;font-weight:500}.lbl.r2 .tx,.lbl.r3 .tx{font-size:14px;font-weight:500}
+.lbl.hot .tx{font-size:19px;font-weight:500}
+#leaders{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+#leaders line{stroke:#fff;stroke-width:1;opacity:.55}
+#leaders circle{fill:#fff;opacity:.85}#leaders circle.pin{opacity:1;stroke:#111;stroke-width:1.5}
+#perf{position:fixed;right:10px;top:60px;color:#fff;z-index:60;font:12px/1.4 ui-monospace,monospace;background:rgba(0,0,0,.7);padding:8px 10px;white-space:pre;display:none}

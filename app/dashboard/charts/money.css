@@ -1,0 +1,181 @@
+/* Vegas Dev Map dashboard chart part: where the money sits (charts/money.js). No background of its own. */
+.vc-money {
+  container-type: inline-size;
+  color: var(--tx, #fff);
+  font-family: var(--f-body, "Roboto", "Helvetica Neue", Arial, sans-serif);
+  font-size: 14px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.vc-money .vc-take { margin: 0 0 24px; font-size: 16px; line-height: 24px; color: var(--tx-2, rgba(255,255,255,.82)); max-width: 72ch; text-wrap: pretty; }
+.vc-money .vc-take:last-child { margin-bottom: 0; }
+.vc-money .vc-note { margin: 16px 0 0; font-size: 12px; line-height: 16px; color: var(--tx-3, rgba(255,255,255,.62)); }
+.vc-money .vc-money-mny { color: var(--money, #8fcf63); white-space: nowrap; }
+.vc-money .k-nonTourism { --cat: var(--c-nonTourism, #1c40b4); --cat-t: var(--t-nonTourism, #8ea4f5); --cat-ink: #fff; }
+.vc-money .k-tourism { --cat: var(--c-tourism, #5ba727); --cat-t: var(--t-tourism, #8fcf63); --cat-ink: #fff; }
+.vc-money .k-transportation { --cat: var(--c-transportation, #5de2ef); --cat-t: var(--t-transportation, #7fe8f2); --cat-ink: #06222a; }
+
+/* 1. the headline: a large figure and a few words */
+.vc-money .vc-money-hl { display: flex; align-items: center; gap: 4px 20px; max-width: none; margin-bottom: 24px; }
+.vc-money-big { flex: none; font-family: var(--f-title, "Oswald Variable", "Oswald", "Arial Narrow", sans-serif); font-weight: 600; font-size: 72px; line-height: 72px; letter-spacing: -.01em; color: var(--tx, #fff); }
+.vc-money-hw { min-width: 0; max-width: 30ch; font-size: 20px; line-height: 28px; color: var(--tx-2, rgba(255,255,255,.82)); text-wrap: balance; }
+
+/* the one bar of the whole total */
+.vc-money-bar { position: relative; --segh: 48px; }
+.vc-money-bar.has-cum { padding-top: 28px; }
+.vc-money-segs { display: flex; gap: 2px; height: var(--segh); }
+.vc-money-seg {
+  flex: 1 1 0; min-width: 3px;
+  display: flex; align-items: center; justify-content: flex-start;
+  padding: 0 8px; box-sizing: border-box; overflow: hidden;
+  border: 0; border-radius: 4px; margin: 0;
+  background: var(--cat); color: var(--cat-ink, #fff);
+  font: 500 16px/1 var(--f-title, "Oswald Variable", "Oswald", "Arial Narrow", sans-serif);
+  text-decoration: none; white-space: nowrap; cursor: pointer;
+  transition: filter 150ms ease, box-shadow 150ms ease;
+}
+.vc-money-segs > :first-child { border-radius: 8px 4px 4px 8px; }
+.vc-money-segs > :last-child { border-radius: 4px 8px 8px 4px; }
+.vc-money-segs > :only-child { border-radius: 8px; }
+.vc-money-seg.is-bare { padding: 0; }
+.vc-money-v { display: inline-flex; align-items: baseline; gap: 6px; }
+.vc-money-v b { font-weight: 500; font-size: 12px; opacity: .78; font-family: var(--f-body, "Roboto", "Helvetica Neue", Arial, sans-serif); }
+.vc-money-seg.is-rest { justify-content: flex-end; background: rgba(255,255,255,.1); color: var(--tx-2, rgba(255,255,255,.82)); font: 400 14px/1 var(--f-body, "Roboto", "Helvetica Neue", Arial, sans-serif); }
+.vc-money-seg.is-rest b { font: 500 16px/1 var(--f-title, "Oswald Variable", "Oswald", "Arial Narrow", sans-serif); opacity: 1; color: var(--tx, #fff); }
+.vc-money-seg:hover, .vc-money-seg.is-hot { filter: brightness(1.18); box-shadow: inset 0 0 0 2px rgba(255,255,255,.85); }
+.vc-money-seg.is-rest:hover, .vc-money-seg.is-rest.is-hot { filter: none; background: rgba(255,255,255,.16); }
+.vc-money-seg:focus-visible { outline: 2px solid var(--tx, #fff); outline-offset: 2px; }
+
+/* the cumulative marker: a thin line through the bar and its words above */
+.vc-money-cum { position: absolute; top: 0; bottom: 0; left: var(--x); width: 0; pointer-events: none; z-index: 1; }
+.vc-money-cum::after { content: ""; position: absolute; top: 0; bottom: calc(var(--segh) - 6px); left: -1px; width: 2px; border-radius: 1px; background: rgba(255,255,255,.7); }
+.vc-money-cuml { position: absolute; top: 0; right: -1px; font-size: 12px; line-height: 16px; color: var(--tx-3, rgba(255,255,255,.62)); white-space: nowrap; padding-right: 8px; }
+.vc-money-cum.is-flip .vc-money-cuml { right: auto; left: 1px; padding: 0 0 0 8px; }
+.vc-money-cuml b { font-weight: 500; color: var(--tx, #fff); }
+
+/* the label row: the named few, each linked to its segment by rank and colour */
+.vc-money-five { list-style: none; margin: 12px 0 40px; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
+.vc-money-fv {
+  display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; column-gap: 8px; align-items: baseline;
+  padding: 8px 8px 8px 0; border-bottom: 1px solid var(--line, rgba(255,255,255,.08)); border-radius: 4px;
+  transition: background-color 150ms ease;
+}
+.vc-money-fr { display: inline-grid; place-items: center; align-self: center; width: 20px; height: 20px; border-radius: 4px; background: var(--cat); color: var(--cat-ink, #fff); font-size: 12px; line-height: 1; font-weight: 500; }
+.vc-money-fn { min-width: 0; color: var(--tx, #fff); text-decoration: none; font-size: 14px; line-height: 20px; text-wrap: pretty; overflow-wrap: anywhere; border-radius: 2px; }
+.vc-money-fn:hover { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(255,255,255,.5); }
+.vc-money-fn:focus-visible { outline: 2px solid var(--tx-2, rgba(255,255,255,.82)); outline-offset: 2px; }
+.vc-money-ff { display: inline-flex; align-items: baseline; gap: 8px; white-space: nowrap; }
+.vc-money-ff b { font-family: var(--f-title, "Oswald Variable", "Oswald", "Arial Narrow", sans-serif); font-weight: 500; font-size: 16px; line-height: 20px; color: var(--money, #8fcf63); }
+.vc-money-ff em { font-style: normal; font-size: 12px; line-height: 16px; color: var(--tx-3, rgba(255,255,255,.62)); }
+.vc-money-fv.is-hot { background: rgba(255,255,255,.05); }
+
+/* 2. the ranked list */
+.vc-money-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px 24px; padding: 0 0 8px; border-bottom: 1px solid var(--line, rgba(255,255,255,.08)); }
+.vc-money-ht { font-size: 12px; line-height: 16px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; color: var(--tx-3, rgba(255,255,255,.62)); text-wrap: balance; }
+.vc-money-lgs { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; line-height: 16px; color: var(--tx-3, rgba(255,255,255,.62)); }
+.vc-money-lg { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.vc-money-lg i { width: 12px; height: 4px; border-radius: 2px; background: var(--cat-t); }
+
+.vc-money-list { list-style: none; margin: 0; padding: 0; }
+.vc-money-row {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  grid-template-areas: "rank name fig" ". bar bar";
+  column-gap: 12px; row-gap: 6px;
+  align-items: baseline;
+  align-content: start;
+  padding: 12px 8px 12px 0;
+  border-bottom: 1px solid var(--line, rgba(255,255,255,.08));
+  border-radius: 4px;
+  transition: background-color 150ms ease;
+}
+.vc-money-row:hover, .vc-money-row.is-hot { background: rgba(255,255,255,.05); }
+.vc-money-row:hover .vc-money-fill, .vc-money-row.is-hot .vc-money-fill { filter: brightness(1.25); }
+.vc-money-rank { grid-area: rank; font-size: 12px; line-height: 20px; color: var(--tx-3, rgba(255,255,255,.62)); text-align: right; }
+.vc-money-name { grid-area: name; min-width: 0; font-size: 14px; line-height: 20px; text-wrap: pretty; overflow-wrap: anywhere; }
+.vc-money-name a { color: var(--tx, #fff); text-decoration: none; border-radius: 2px; }
+.vc-money-name a:hover { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(255,255,255,.5); }
+.vc-money-name a:focus-visible { outline: 2px solid var(--tx-2, rgba(255,255,255,.82)); outline-offset: 2px; }
+.vc-money-fig { grid-area: fig; font-family: var(--f-title, "Oswald Variable", "Oswald", "Arial Narrow", sans-serif); font-weight: 500; font-size: 16px; line-height: 20px; color: var(--money, #8fcf63); white-space: nowrap; text-align: right; }
+.vc-money-track { grid-area: bar; display: block; height: 6px; border-radius: 3px; background: var(--grid, rgba(255,255,255,.07)); overflow: hidden; }
+.vc-money-fill { display: block; height: 100%; min-width: 2px; border-radius: 3px; background: var(--cat-t, rgba(255,255,255,.6)); }
+.vc-money-list.is-more { margin-top: 16px; border-top: 1px solid var(--line, rgba(255,255,255,.08)); }
+
+/* the projects with no disclosed cost: muted, names only */
+.vc-money-nc { margin-top: 32px; }
+.vc-money-nch { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0; padding: 0 0 8px; border-bottom: 1px solid var(--line, rgba(255,255,255,.08)); font-size: 12px; line-height: 16px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; color: var(--tx-3, rgba(255,255,255,.62)); }
+.vc-money-nch span { font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--mute, rgba(255,255,255,.45)); }
+.vc-money-ncl { list-style: none; margin: 0; padding: 8px 0 0; columns: 3 220px; column-gap: 32px; }
+.vc-money-ncl li { break-inside: avoid; padding: 4px 0; font-size: 14px; line-height: 20px; text-wrap: pretty; }
+.vc-money-ncl a { color: var(--tx-3, rgba(255,255,255,.62)); text-decoration: none; border-radius: 2px; }
+.vc-money-ncl a:hover { color: var(--tx, #fff); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(255,255,255,.5); }
+.vc-money-ncl a:focus-visible { outline: 2px solid var(--tx-2, rgba(255,255,255,.82)); outline-offset: 2px; }
+
+/* the show more control: full width, quiet, says what it opens */
+.vc-money-more {
+  display: block; width: 100%; margin-top: 16px; box-sizing: border-box;
+  font: inherit; font-size: 14px; line-height: 20px; font-weight: 500; text-wrap: balance;
+  color: var(--tx, #fff);
+  background: rgba(255,255,255,.05);
+  border: 1px solid rgba(255,255,255,.14);
+  border-radius: var(--r-s, 6px);
+  padding: 10px 16px;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+.vc-money-more:hover { background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.26); }
+.vc-money-more:focus-visible { outline: 2px solid var(--tx-2, rgba(255,255,255,.82)); outline-offset: 2px; }
+
+/* wide card: the ranked list in two columns read down the left then the right; from 1000 the five named side by side */
+@container (min-width: 760px) {
+  .vc-money-list.is-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(var(--rows, 8), auto); grid-auto-flow: column; column-gap: 48px; }
+}
+@container (min-width: 760px) {
+  .vc-money-five.n5 { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 16px; row-gap: 8px; }
+  .vc-money-five.n4 { grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 16px; }
+  .vc-money-five.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 16px; }
+  .vc-money-five.n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; }
+  .vc-money-five:not(.n1) .vc-money-fv { grid-template-columns: 20px minmax(0, 1fr); grid-template-areas: "r n" ". f"; row-gap: 4px; align-content: start; padding: 12px 8px 12px 0; border-bottom: 0; border-top: 3px solid var(--cat-t); border-radius: 0 0 4px 4px; }
+  .vc-money-five:not(.n1) .vc-money-fr { grid-area: r; }
+  .vc-money-five:not(.n1) .vc-money-fn { grid-area: n; }
+  .vc-money-five:not(.n1) .vc-money-ff { grid-area: f; }
+  .vc-money-five:not(.n1) .vc-money-ff b { font-size: 20px; line-height: 24px; }
+}
+@container (min-width: 1000px) {
+  .vc-money-five.n5 { grid-template-columns: repeat(5, minmax(0, 1fr)); column-gap: 16px; }
+  .vc-money-five.n4 { grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 16px; }
+  .vc-money-five.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 16px; }
+  .vc-money-five.n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; }
+  .vc-money-five:not(.n1) .vc-money-fv { grid-template-columns: 20px minmax(0, 1fr); grid-template-areas: "r n" ". f"; row-gap: 4px; align-content: start; padding: 12px 8px 12px 0; border-bottom: 0; border-top: 3px solid var(--cat-t); border-radius: 0 0 4px 4px; }
+  .vc-money-five:not(.n1) .vc-money-fr { grid-area: r; }
+  .vc-money-five:not(.n1) .vc-money-fn { grid-area: n; }
+  .vc-money-five:not(.n1) .vc-money-ff { grid-area: f; }
+  .vc-money-five:not(.n1) .vc-money-ff b { font-size: 20px; line-height: 24px; }
+}
+@container (min-width: 1100px) {
+  .vc-money-list.is-cols { column-gap: 64px; }
+  .vc-money-big { font-size: 88px; line-height: 88px; }
+  .vc-money-hw { font-size: 24px; line-height: 32px; }
+}
+
+/* narrow */
+@container (max-width: 520px) {
+  .vc-money .vc-money-hl { gap: 4px 16px; }
+  .vc-money-big { font-size: 56px; line-height: 60px; }
+  .vc-money-hw { font-size: 16px; line-height: 24px; }
+  .vc-money-bar { --segh: 40px; }
+  .vc-money-seg { padding: 0 6px; font-size: 14px; }
+  .vc-money-five { margin-bottom: 32px; }
+  .vc-money-row { grid-template-columns: 20px minmax(0, 1fr) auto; column-gap: 8px; }
+}
+@container (max-width: 380px) {
+  .vc-money .vc-money-hl { flex-direction: column; align-items: flex-start; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vc-money-seg, .vc-money-fv, .vc-money-row, .vc-money-more { transition: none; }
+}
+
+/* from the list of projects with no disclosed cost to the same projects in the table */
+.vc-money-see { all: unset; box-sizing: border-box; margin-left: auto; display: inline-flex; align-items: center; min-height: 28px; padding: 0 12px; border-radius: 999px; font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--tx, #fff); cursor: pointer; box-shadow: inset 0 0 0 1px rgba(255,255,255,.22); }
+.vc-money-see:focus-visible { outline: 2px solid var(--tx, #fff); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) { .vc-money-see:hover { background: rgba(255,255,255,.08); } }

@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en" class="vdm-glass">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Project Dashboard | Southern Nevada Community Developments</title>
+<meta name="description" content="A one-page summary of every development project on the Southern Nevada map: how the list has changed, where the projects are, what they cost and when they are expected to finish.">
+<link rel="icon" href="../ui/assets/icon-tourism.svg">
+<link rel="preload" as="image" href="assets/valley-800.jpg">
+<link rel="stylesheet" href="dashboard.css">
+<link rel="stylesheet" href="charts/when.css">
+<link rel="stylesheet" href="charts/bands.css">
+<link rel="stylesheet" href="charts/share.css">
+<link rel="stylesheet" href="charts/sizes.css">
+<link rel="stylesheet" href="charts/money.css">
+</head>
+<body>
+<a class="skip" href="#body">Skip to the summary</a>
+<div class="backdrop" aria-hidden="true"></div>
+
+<!-- the one top header, in the map menu's own glass: the brand at the left, the sections in the centre, the way back at the right -->
+<header class="hdr" id="hdr">
+  <div class="hbw">
+    <a class="hb" href="../site/" data-back aria-label="Applied Analysis, Southern Nevada Community Developments, back to the map">
+      <img src="../ui/assets/appliedAnalysis-logo.png" alt="" width="1800" height="564"><span class="hb-t">Southern Nevada Community Developments</span>
+    </a>
+  </div>
+  <nav class="toc" id="toc" aria-label="Sections">
+    <div class="toc-in" id="toc-in">
+      <a href="#overview">Overview</a><a href="#time">Over time</a><a href="#where">Where</a><a href="#what">What</a><a href="#when">When</a><a href="#money">Money</a><a href="#all">All projects</a>
+    </div>
+  </nav>
+  <div class="hr">
+    <button type="button" class="catchip" id="catchip" hidden></button>
+    <a class="back" href="../site/" data-back id="back"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg><span>Back to the map</span></a>
+  </div>
+</header>
+
+<main class="main" id="body" aria-busy="true" hidden>
+  <div class="testbar" id="testbar" hidden></div>
+
+  <!-- 1. the opening: the title, the category choice and one band of headline figures -->
+  <section class="sec" id="overview" aria-labelledby="ov-h">
+    <div class="opening">
+      <header class="top-h">
+        <p class="eyebrow" id="ov-date"></p>
+        <h1 id="ov-h" class="big-h">Project Dashboard</h1>
+        <p class="lead" id="ov-lead"></p>
+      </header>
+      <div class="cats" id="cats" role="group" aria-label="Show one category"></div>
+    </div>
+    <div class="band">
+      <div class="hero" id="total"></div>
+      <div class="kpis" id="kpis"></div>
+    </div>
+  </section>
+
+  <!-- 2. the element the owner asked for by name: count, square footage and total cost over time -->
+  <section class="sec sec-time" aria-labelledby="time-h">
+    <header class="sec-h"><p class="eyebrow">Over time</p><h2 id="time-h">How the portfolio has changed</h2></header>
+    <div class="card time" id="time">
+      <div class="time-h">
+        <p class="card-sub" id="time-sub"></p>
+      </div>
+      <div class="mtabs" id="mtabs" role="tablist" aria-label="Measure"></div>
+      <p class="fnote" id="time-filter" hidden>History is kept for every project together, not by category.</p>
+      <div class="time-body" role="tabpanel" id="time-panel">
+        <div class="plot">
+          <div class="charts" id="charts"></div>
+          <div class="sizes-w" id="time-sizes" hidden></div>
+        </div>
+        <aside class="chg-side" id="chg"></aside>
+      </div>
+      <details class="tv" id="time-table"></details>
+    </div>
+  </section>
+
+  <!-- 3. where -->
+  <section class="sec" id="where" aria-labelledby="where-h">
+    <header class="sec-h"><p class="eyebrow">Where</p><h2 id="where-h">Where the projects are</h2></header>
+    <div class="row where-row">
+      <div class="card mapc" id="map">
+        <div class="frame" id="frame">
+          <div class="stage" id="stage">
+            <img class="valley" src="assets/valley.jpg" srcset="assets/valley-800.jpg 800w, assets/valley.jpg 1600w" sizes="(min-width: 1200px) 70vw, 180vw" alt="" width="1600" height="1000">
+            <div class="dots" id="dots" role="group" aria-label="Every project at its place in the valley"></div>
+          </div>
+        </div>
+        <nav class="jumps" id="jumps" aria-label="Open the map at a place"></nav>
+        <div class="map-cap"><p id="map-sub"></p><p class="outside" id="outside"></p></div>
+        <p class="mkey" id="mkey" aria-hidden="true"></p>
+        <p class="credit">Our map, drawn from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> data via OpenFreeMap. Terrain: Mapzen, USGS 3DEP.</p>
+      </div>
+      <div class="card area" id="area">
+        <h3 class="card-t">By area</h3>
+        <p class="card-sub" id="area-sub"></p>
+        <div class="bars" id="area-body"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. what -->
+  <section class="sec" id="what" aria-labelledby="what-h">
+    <header class="sec-h"><p class="eyebrow">What</p><h2 id="what-h">What is being built</h2></header>
+    <div class="row two">
+      <div class="card bycat" id="bycat">
+        <h3 class="card-t">By category</h3>
+        <div class="part" id="cat-body"></div>
+      </div>
+      <div class="card bystatus" id="bystatus">
+        <h3 class="card-t">By status</h3>
+        <div class="part" id="status-body"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. when -->
+  <section class="sec" id="when" aria-labelledby="when-h">
+    <header class="sec-h"><p class="eyebrow">When</p><h2 id="when-h">When they are expected to finish</h2></header>
+    <div class="card done" id="tl">
+      <h3 class="card-t">Disclosed cost by expected finish year</h3>
+      <div class="part" id="tl-cols"></div>
+    </div>
+  </section>
+
+  <!-- 6. money: the money part (charts/money.*), then how big the projects are (charts/bands.*) -->
+  <section class="sec" id="money" aria-labelledby="money-h">
+    <header class="sec-h"><p class="eyebrow">Money</p><h2 id="money-h">Where the money sits</h2></header>
+    <div class="card moneyc" id="moneyc">
+      <h3 class="card-t">The largest by disclosed cost</h3>
+      <div class="part" id="money-body"></div>
+    </div>
+    <div class="card bands" id="bands">
+      <h3 class="card-t">How big the projects are</h3>
+      <div class="part" id="bands-body"></div>
+    </div>
+  </section>
+
+  <!-- 7. every project -->
+  <section class="sec" id="all" aria-labelledby="all-h">
+    <header class="sec-h"><p class="eyebrow">All projects</p><h2 id="all-h">Every project on the map</h2></header>
+    <div class="card all">
+      <div class="tbar">
+        <div class="seg" id="stabs" role="group" aria-label="Status"></div>
+        <button type="button" class="qf" id="qf-nocost" aria-pressed="false">Cost not disclosed</button>
+        <label class="search">
+          <span class="sr">Search projects</span>
+          <svg class="i" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg>
+          <input id="q" type="search" placeholder="Search projects or places..." autocomplete="off" spellcheck="false">
+        </label>
+      </div>
+      <div class="fchips" id="fchips" role="group" aria-label="Filters on the table" hidden></div>
+      <p class="card-sub" id="all-n" aria-live="polite" tabindex="-1"></p>
+      <label class="sortm">
+        <span>Sort by</span>
+        <select id="sortm">
+          <option value="name:asc">Name, A to Z</option>
+          <option value="cost:desc">Cost, largest first</option>
+          <option value="cost:asc">Cost, smallest first</option>
+          <option value="done:asc">Expected finish, soonest first</option>
+          <option value="cat:asc">Category</option>
+          <option value="status:asc">Status</option>
+          <option value="area:asc">Area</option>
+        </select>
+      </label>
+      <table class="tbl" id="tbl">
+        <caption class="sr">Every project on the map. Select a column heading to sort. Select a row to open its details; select a project's name to open it on the map.</caption>
+        <thead><tr>
+          <th scope="col" data-k="name"><button type="button">Project</button></th>
+          <th scope="col" data-k="cat"><button type="button">Category</button></th>
+          <th scope="col" data-k="status"><button type="button">Status</button></th>
+          <th scope="col" data-k="cost" class="num"><button type="button">Cost</button></th>
+          <th scope="col" data-k="done"><button type="button">Expected finish</button></th>
+          <th scope="col" data-k="area"><button type="button">Location</button></th>
+          <th scope="col" class="xh"><span class="sr">Details</span></th>
+        </tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <p class="empty" id="empty" hidden>No project matches.</p>
+    </div>
+  </section>
+
+  <footer class="foot" id="foot">
+    <details class="how foot-how" id="how">
+      <summary><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>How this is counted</summary>
+      <div class="how-b" id="how-b"></div>
+    </details>
+  </footer>
+</main>
+
+<div class="tip" id="tip" role="tooltip" hidden></div>
+
+<script>window.VDM_PUBLIC = true;</script>
+<script src="../ui/data.js"></script>
+<script src="charts/when.js"></script>
+<script src="charts/bands.js"></script>
+<script src="charts/share.js"></script>
+<script src="charts/sizes.js"></script>
+<script src="charts/money.js"></script>
+<script src="dashboard.js"></script>
+</body>
+</html>

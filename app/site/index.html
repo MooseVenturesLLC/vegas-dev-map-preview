@@ -1,0 +1,51 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Southern Nevada Community Developments</title>
+<link href="../base/base.css" rel="stylesheet">
+<style>#hud{position:fixed;right:10px;bottom:34px;color:#cfd8f0;font:11px/1.4 Menlo,monospace;z-index:50;white-space:pre;pointer-events:none;text-shadow:0 1px 2px #000;text-align:right}</style></head>
+<body>
+<canvas id="gl" tabindex="0" aria-label="3D map of Southern Nevada. Drag to pan, scroll or pinch to zoom, right-drag to turn."></canvas>
+<div id="labels" aria-hidden="true"></div><div id="perf"></div><div id="hud"></div>
+<script>window.VDM_PUBLIC = true;</script>
+<script src="../modules/intro.js"></script><!-- the opening: a loading card, the Strip first, one pull-out to the normal view (&intro=0 off, &intro=1 forces it) -->
+<script>/* test aid only: ?raf=timer keeps the page drawing in a browser tab that is not on screen */
+if (/[?&]raf=timer/.test(location.search)) { window.requestAnimationFrame = function (cb) { return setTimeout(function () { cb(performance.now()); }, 16); }; window.cancelAnimationFrame = clearTimeout; }
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="../base/js/landmarks.js"></script>
+<script src="../base/js/resortkit.js"></script>
+<script src="../base/js/resorts-centre.js"></script>
+<script src="../base/js/resorts-south.js"></script>
+<script src="../base/js/resorts-mid.js"></script>
+<script src="../base/js/resorts-north.js"></script>
+<script src="../base/js/landscape.js"></script>
+<script src="../base/js/core.js"></script>
+<script src="../base/js/strip.js"></script>
+<script src="../base/js/app.js"></script>
+<script src="../engine/core-guide.js"></script>
+<script src="../engine/tiles.js"></script>
+<script src="../models/kit/devkit.js"></script>
+<script src="../modules/devmodels.js"></script>
+<script src="../modules/landmarks.js"></script><!-- hand-built landmarks that are not projects (models/landmarks.json; &landmarks=0 off) -->
+<script>
+/* switches: &city=buildings,nature,farview,ground chooses the real layers (default buildings,nature,farview; roads are a stand-in until the ground layer is ready);
+   &ui=0 hides the interface; &models=0 no development models; &hud=1 numbers; &sel=<id> opens a project (the interface reads it) */
+var Qa = new URLSearchParams(location.search), CITY = (Qa.get('city') == null ? 'buildings,nature,farview,ground' : Qa.get('city')).split(',').filter(Boolean);   /* default: every real layer that is ready; &city= (empty) gives the plain stand-ins */
+function has(n) { return CITY.indexOf(n) >= 0 || CITY.indexOf('all') >= 0; }
+window.VDM_DEBUG = { terrain: false, buildings: !has('buildings'), roads: !has('ground'), look: 'guide', range: 2500 };
+document.write('<script src="../modules/_debug-tiles.js"><\/script>');
+['farview', 'ground', 'buildings', 'nature'].forEach(function (n) { if (has(n)) document.write('<script src="../modules/' + n + '.js"><\/script>'); });
+if (Qa.get('ui') !== '0') document.write('<link href="../ui/ui.css" rel="stylesheet"><script src="../base/ui-shim.js"><\/script><script src="../ui/data.js"><\/script><script src="../ui/ui.js"><\/script>');
+document.write('<script src="../modules/beacon.js"><\/script>');
+</script>
+<script src="../modules/labels.js"></script><!-- place names, street names and freeway shields over the map (&names=0 off) -->
+<script>
+if (Qa.get('models') === '0') VDM.modules = VDM.modules.filter(function (m) { return m.id !== 'devmodels'; });
+if (Qa.get('hud') === '1') VDM.use({ id: 'hud', frame: function (ctx) { var V = ctx.view, D = VDM.devmodels || {};
+  document.getElementById('hud').textContent = 'calls ' + ctx.stats.calls + '  tris ' + ctx.stats.tris + '  dist ' + Math.round(V.dist) + ' m  zoom ' + V.zoom.toFixed(2) + '\nmodels built ' + (D.built || 0) + '  sites cleared in the Guide box ' + (VDM.devSitesCleared || 0) + '  tiles busy ' + ctx.tiles.busy(); } });
+/* &at=<project id>[&z=16.6][&p=58]: look at that development (for checking a model in the real scene) */
+if (Qa.get('at') && VDM.devmodels) VDM.use({ id: 'at', init: function (ctx) { var it = VDM.devmodels.items[Qa.get('at')]; if (!it) { console.error('all.html: no model for id ' + Qa.get('at')); return; }
+  ctx.map.jumpTo({ center: [it.m.clng != null ? it.m.clng : it.m.lng, it.m.clat != null ? it.m.clat : it.m.lat],   /* where the model stands (map point plus its offset) */ zoom: +(Qa.get('z') || 16.6), pitch: +(Qa.get('p') || 58) }); VDM.devmodels.want(it, true); ctx.requestFrame(); } });
+VDM.boot({ guideLabels: false, turn: Qa.get('turn') || 'guide', topView: true });   /* the live site's kind of view: opens straight down on the whole valley, north up; the tilt comes in with the zoom */
+</script></body></html>

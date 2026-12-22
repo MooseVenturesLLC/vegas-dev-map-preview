@@ -1,0 +1,782 @@
+/* Vegas Dev Map interface: the left menu, the project panel, the map buttons, the project marks over the 3D, the phone sheet.
+   The live site's own parts, order, colours and logo (Applied Analysis: menu #0b0f14, Oswald headings, Roboto text, the green
+   total box, Tourism #5ba727, Non-Tourism #1c40b4, Transportation #5de2ef).
+
+   One set of scales for everything below:
+     space   4 8 12 16 20 24 32 (px)
+     type    Roboto 12 / 14 / 16; Oswald 24 / 30 / 34 (headings), 40 (the total); the same scale as the dashboard.
+             Like text reads alike on both pages: a project name in a list 14/500 on an 18 px line (16/22 on a phone), its
+             small line 12/400 on 16 (14/20 on a phone), small capital headings 12/500 on 16 with 0.06em spacing
+     radius  4 small marks and tick boxes, 6 controls, 8 pictures, cards and the total box
+     lines   one hairline weight (1 px): white at 10 % for rules, 15 % for field and button edges
+     motion  enter cubic-bezier(.23,1,.32,1); sheet cubic-bezier(.32,.72,0,1); colour changes ease; press 160 ms
+   The menu sits on one grid: a 32 px marker column (category badge, tick box) and a text column 12 px after it. */
+@import url("https://cdn.jsdelivr.net/npm/@fontsource-variable/oswald@5/index.css");
+@import url("https://cdn.jsdelivr.net/npm/@fontsource/roboto@5/400.css");
+@import url("https://cdn.jsdelivr.net/npm/@fontsource/roboto@5/500.css");
+@import url("https://cdn.jsdelivr.net/npm/@fontsource/roboto@5/700.css");
+@import url("https://cdn.jsdelivr.net/npm/@fontsource/roboto@5/400-italic.css");
+
+:root {
+  --aa-bg: #0b0f14;            /* the live menu */
+  --aa-bg-2: #121820;          /* one raised step: fields, hovered rows */
+  --aa-bg-3: #18202a;          /* pressed */
+  --aa-line: rgba(255, 255, 255, 0.10);
+  --aa-edge: rgba(255, 255, 255, 0.15);
+  --aa-edge-2: rgba(255, 255, 255, 0.32);
+  --aa-tx: #fff;
+  --aa-tx-2: rgba(255, 255, 255, 0.82);
+  --aa-tx-3: rgba(255, 255, 255, 0.60);
+  --aa-green: #5ba727;         /* brand accent */
+  --aa-green-dk: #3c5a19;      /* brand primary */
+  --c-nonTourism: #1c40b4; --t-nonTourism: #8ea4f5;   /* t-: a lighter tint of the same hue for thin lines and small text on dark */
+  --c-tourism: #5ba727;    --t-tourism: #8fcf63;
+  --c-transportation: #5de2ef; --t-transportation: #7fe8f2;
+  --f-title: "Oswald Variable", "Oswald", "Arial Narrow", sans-serif;
+  --f-body: "Roboto", "Helvetica Neue", Arial, sans-serif;
+  --ease: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+  --t-press: 160ms; --t-fast: 150ms; --t-mid: 200ms;
+  --r-s: 4px; --r-m: 6px; --r-l: 8px;
+  --side-w: 360px;
+  --pad: 20px;
+  --mark-col: 32px; --col-gap: 12px;   /* the menu grid */
+  --z-marks: 10; --z-credit: 5; --z-ctrl: 20; --z-card: 25; --z-side: 30;
+  --sheet-h: 0px;
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-t: env(safe-area-inset-top, 0px);
+}
+html.vdm-shot *, html.vdm-shot *::before, html.vdm-shot *::after { transition: none !important; animation: none !important; }
+/* reduced motion: fades and colour changes stay, slides and scales go */
+@media (prefers-reduced-motion: reduce) {
+  #vdm-ui *, #vdm-ui *::before, #vdm-ui *::after { animation: none !important; }
+  #vdm-ui button:active { transform: none !important; }
+  .vdm-side { transition-property: none !important; }
+  .vdm-chev { transition: none !important; }
+}
+
+#vdm-ui { font-family: var(--f-body); font-size: 16px; line-height: 1.5; color: var(--aa-tx); -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+#vdm-ui *, #vdm-ui *::before, #vdm-ui *::after { box-sizing: border-box; }
+:where(#vdm-ui) button { font: inherit; color: inherit; margin: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+#vdm-ui :focus { outline: none; }
+#vdm-ui :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+#vdm-ui svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.vdm-sr { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ======================================================= the menu (laptop: the left column) */
+.vdm-side { position: fixed; z-index: var(--z-side); left: 0; top: 0; bottom: 0; width: var(--side-w); background: var(--aa-bg); border-right: 1px solid var(--aa-line); display: flex; flex-direction: column; overflow: hidden; }
+.vdm-grip { display: none; }
+.vdm-view { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; transition: opacity var(--t-mid) ease; }
+.vdm-view[hidden] { display: none; }
+.vdm-view.is-pre { opacity: 0; transition: none; }
+.vdm-scroll { position: relative; flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.18) transparent; }
+.vdm-scroll::-webkit-scrollbar { width: 8px; }
+.vdm-scroll::-webkit-scrollbar-thumb { background: rgba(255,255,255,.16); border-radius: 8px; border: 2px solid var(--aa-bg); }
+.vdm-list .vdm-scroll { padding: 16px var(--pad) 32px; }
+
+/* brand: the logo and the title at the live site's size */
+.vdm-brand { margin: 0 0 16px; }
+.vdm-brand img { display: block; height: 72px; width: auto; margin: 0 0 8px; }
+.vdm-brand h1 { margin: 0; font: 600 28px/1.1 var(--f-title); letter-spacing: 0.004em; color: #fff; text-wrap: balance; }
+
+/* the total: the live site's green box, lighter in weight */
+.vdm-total { position: relative; margin: 0 0 16px; padding: 12px 40px 12px 16px; border-radius: var(--r-l);
+  background: color-mix(in srgb, var(--aa-green-dk) 62%, var(--aa-bg)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--aa-green) 70%, transparent); }
+.vdm-total[hidden] { display: none; }
+.vdm-total-v { display: block; font: 600 40px/1.05 var(--f-title); letter-spacing: 0.005em; font-variant-numeric: tabular-nums; color: #fff; }
+.vdm-total-l { display: block; margin-top: 4px; font-size: 14px; line-height: 1.4; color: rgba(255,255,255,.92); text-wrap: balance; }
+.vdm-total-n { display: block; margin-top: 4px; font-size: 12px; line-height: 1.4; font-style: italic; color: rgba(255,255,255,.72); text-wrap: balance; }
+.vdm-total-x { position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; display: grid; place-items: center; border: 0; border-radius: var(--r-m); background: transparent; color: rgba(255,255,255,.72); transition: background-color var(--t-fast) ease, color var(--t-fast) ease, transform var(--t-press) var(--ease); }
+.vdm-total-x::before { content: ""; position: absolute; inset: -6px; }
+.vdm-total-x:active { transform: scale(0.95); }
+
+/* search */
+.vdm-search { position: relative; display: flex; align-items: center; height: 40px; margin: 0 0 8px; border-radius: var(--r-m); background: var(--aa-bg-2); box-shadow: inset 0 0 0 1px var(--aa-edge); transition: box-shadow var(--t-fast) ease; }
+.vdm-search:focus-within { box-shadow: inset 0 0 0 1px var(--aa-green), 0 0 0 3px rgba(91,167,39,.24); }
+.vdm-search > svg.i { position: absolute; left: 12px; color: var(--aa-tx-3); pointer-events: none; }
+.vdm-search input { flex: 1; min-width: 0; height: 100%; padding: 0 40px 0 40px; border: 0; background: transparent; color: #fff; font: 400 14px/1 var(--f-body); outline: none; border-radius: var(--r-m); -webkit-appearance: none; appearance: none; }
+.vdm-search input::placeholder { color: var(--aa-tx-3); }
+.vdm-search input::-webkit-search-cancel-button { display: none; }
+.vdm-search-x { position: absolute; right: 4px; width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: var(--r-s); background: transparent; color: var(--aa-tx-2); transition: background-color var(--t-fast) ease, color var(--t-fast) ease, transform var(--t-press) var(--ease); }
+.vdm-search-x:active { transform: scale(0.95); }
+.vdm-search-x[hidden] { display: none; }
+
+/* Show All Projects / Reset View */
+.vdm-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 16px; }
+.vdm-btn { display: inline-flex; align-items: center; justify-content: center; height: 36px; padding: 0 12px; border: 0; border-radius: var(--r-m); background: transparent; box-shadow: inset 0 0 0 1px rgba(255,255,255,.72);
+  font: 500 14px/1 var(--f-body); color: #fff; white-space: nowrap; transition: background-color var(--t-fast) ease, box-shadow var(--t-fast) ease, transform var(--t-press) var(--ease); }
+.vdm-btn:active { transform: scale(0.97); background: var(--aa-green-dk); }
+.vdm-jumps-m { display: none; }
+
+/* the categories */
+.vdm-cats { border-top: 1px solid var(--aa-line); }
+.vdm-cat { border-bottom: 1px solid var(--aa-line); }
+.vdm-cat-row { display: grid; grid-template-columns: var(--mark-col) 1fr auto 16px; align-items: center; column-gap: var(--col-gap); width: calc(100% + 16px); margin: 4px -8px; min-height: 48px; padding: 4px 8px; border: 0; border-radius: var(--r-m); background: transparent; text-align: left; transition: background-color var(--t-fast) ease; }
+.vdm-cat.is-active .vdm-cat-row { background: rgba(255,255,255,.06); }
+.vdm-cat-mark { width: 32px; height: 32px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 2px #fff; display: grid; place-items: center; transition: filter var(--t-fast) ease, opacity var(--t-fast) ease; }
+.vdm-cat-mark img { width: 16px; height: 16px; display: block; }
+.vdm-cat-name { font: 500 24px/1.2 var(--f-title); letter-spacing: 0.01em; color: #fff; transition: opacity var(--t-fast) ease; }
+.vdm-cat-n { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--aa-tx-3); text-align: right; min-width: 2ch; }
+.vdm-chev { color: var(--aa-tx-3); transition: transform var(--t-mid) var(--ease); }
+[aria-expanded="true"] > .vdm-chev, [aria-expanded="true"] .vdm-chev { transform: rotate(180deg); }
+.vdm-cats.has-active .vdm-cat:not(.is-active) .vdm-cat-name { opacity: 0.5; }
+.vdm-cats.has-active .vdm-cat:not(.is-active) .vdm-cat-mark { filter: grayscale(1); opacity: 0.5; }
+.vdm-cat-body { padding: 0 0 12px; }
+.vdm-cat-body[hidden] { display: none; }
+
+/* a status inside a category: tick box (on the marker column), the map mark it stands for, name, count */
+.vdm-st + .vdm-st { margin-top: 4px; }
+.vdm-st-row { display: flex; align-items: center; margin: 0 -8px; padding: 0 8px; min-height: 32px; }
+.vdm-check { flex: 1 1 auto; display: flex; align-items: center; min-height: 32px; padding-left: 8px; cursor: pointer; font-size: 14px; font-weight: 500; color: var(--aa-tx); user-select: none; -webkit-user-select: none; }
+.vdm-check input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.vdm-box { flex: none; width: 16px; height: 16px; margin-right: calc(var(--mark-col) - 8px - 16px + var(--col-gap)); border-radius: var(--r-s); box-shadow: inset 0 0 0 1px var(--aa-edge-2); display: grid; place-items: center; transition: background-color var(--t-fast) ease, box-shadow var(--t-fast) ease; }
+.vdm-box svg { width: 12px; height: 12px; fill: none; stroke: #fff; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; opacity: 0; transition: opacity var(--t-fast) ease; }
+.vdm-check input:checked + .vdm-box { background: var(--c); box-shadow: inset 0 0 0 1px var(--c); }
+.vdm-check input:checked + .vdm-box svg { opacity: 1; }
+.vdm-cat[data-cat="transportation"] .vdm-check input:checked + .vdm-box svg { stroke: #0b0f14; }
+.vdm-check input:focus-visible + .vdm-box { outline: 2px solid #fff; outline-offset: 2px; }
+.vdm-st-t { display: inline-flex; align-items: center; gap: 8px; }
+.vdm-st-tog { flex: none; display: inline-flex; align-items: center; gap: var(--col-gap); height: 32px; padding: 0 0 0 12px; border: 0; background: transparent; color: var(--aa-tx-3); font-size: 12px; font-variant-numeric: tabular-nums; border-radius: var(--r-s); transition: color var(--t-fast) ease, transform var(--t-press) var(--ease); }
+/* a press shows on the category rows and the status count buttons too (they had a hover change only) */
+#vdm-ui .vdm-cat-row:active { background: rgba(255, 255, 255, 0.12); }
+.vdm-st-tog:active { transform: scale(0.95); color: #fff; }
+.vdm-st.is-off .vdm-check { color: var(--aa-tx-3); }
+.vdm-st.is-off .vdm-items { opacity: 0.5; }
+
+/* the mark legend glyph: solid = under construction, ring = planned (same drawing as on the map) */
+.vdm-g { display: inline-block; flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1px rgba(255,255,255,.9); }
+.vdm-g.is-planned { background: var(--aa-bg); box-shadow: inset 0 0 0 2.5px var(--c), 0 0 0 1px rgba(255,255,255,.9); }
+
+/* the project list: rows the full width of the menu, names on the text column */
+.vdm-items { list-style: none; margin: 0 0 4px; padding: 0; }
+.vdm-items[hidden] { display: none; }
+.vdm-item { position: relative; display: block; width: calc(100% + 16px); margin: 0 -8px; padding: 6px 8px 6px calc(8px + var(--mark-col) + var(--col-gap)); border: 0; border-radius: var(--r-m); background: transparent; text-align: left; font-size: 14px; line-height: 20px; color: var(--aa-tx-2); text-wrap: balance; transition: background-color var(--t-fast) ease, color var(--t-fast) ease; }
+.vdm-item.is-hot { background: var(--aa-bg-2); color: #fff; }
+.vdm-item:active { background: var(--aa-bg-3); }
+.vdm-item.is-sel { background: color-mix(in srgb, var(--c) 20%, var(--aa-bg)); color: #fff; }
+.vdm-item.is-sel::before { content: ""; position: absolute; left: calc(8px + var(--mark-col) / 2 - 3px); top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: var(--t); }
+.vdm-item mark { background: none; color: #fff; font-weight: 500; text-decoration: underline; text-decoration-color: var(--t); text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
+.vdm-empty { padding: 20px 0 8px; font-size: 14px; color: var(--aa-tx-3); text-wrap: balance; }
+.vdm-empty b { display: block; margin-bottom: 4px; font-size: 16px; font-weight: 500; color: var(--aa-tx); }
+
+/* hover changes: only where there is a real pointer */
+@media (hover: hover) and (pointer: fine) {
+  .vdm-total-x:hover { background: rgba(0,0,0,.24); color: #fff; }
+  .vdm-search:hover:not(:focus-within) { box-shadow: inset 0 0 0 1px var(--aa-edge-2); }
+  .vdm-search-x:hover { background: rgba(255,255,255,.10); color: #fff; }
+  .vdm-btn:hover { background: var(--aa-green-dk); box-shadow: inset 0 0 0 1px var(--aa-green); }
+  .vdm-cat-row:hover { background: rgba(255,255,255,.05); }
+  .vdm-cat.is-active .vdm-cat-row:hover { background: rgba(255,255,255,.08); }
+  .vdm-check:hover .vdm-box { box-shadow: inset 0 0 0 1px #fff; }
+  .vdm-check:hover input:checked + .vdm-box { box-shadow: inset 0 0 0 1px var(--c), 0 0 0 1px rgba(255,255,255,.5); }
+  .vdm-st-tog:hover { color: #fff; }
+  .vdm-item:hover { background: var(--aa-bg-2); color: #fff; }
+  .vdm-item.is-sel:hover { background: color-mix(in srgb, var(--c) 26%, var(--aa-bg)); }
+  .vdm-hb:hover:not(:disabled) { background: rgba(255,255,255,.16); }
+  .vdm-thumb:hover { opacity: 1; }
+  .vdm-zb:hover, .vdm-jb:hover { background: var(--aa-bg-2); }
+  .vdm-jb:hover { box-shadow: inset 0 0 0 1px var(--aa-edge-2), 0 2px 8px rgba(0,0,0,.3); }
+  .vdm-cl > button:hover { background: var(--aa-bg-3); box-shadow: 0 0 0 2px #fff, 0 1px 5px rgba(0,0,0,.6); }
+}
+
+/* ======================================================= the project panel */
+.vdm-dh { position: relative; flex: none; display: grid; grid-template-columns: auto 1fr auto; align-items: center; column-gap: 8px; min-height: 64px; padding: 12px var(--pad); background: color-mix(in srgb, var(--c) 58%, #000); color: #fff; }
+.vdm-hb { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 4px; height: 32px; min-width: 32px; padding: 0; border: 0; border-radius: var(--r-m); background: rgba(0,0,0,.2); box-shadow: inset 0 0 0 1px rgba(255,255,255,.26); color: #fff; transition: background-color var(--t-fast) ease, transform var(--t-press) var(--ease); }
+.vdm-hb:active:not(:disabled) { transform: scale(0.97); background: rgba(0,0,0,.32); }
+.vdm-hb:disabled { opacity: 0.38; cursor: default; }
+.vdm-hb.is-back { padding: 0 12px 0 8px; font-size: 14px; font-weight: 500; }
+.vdm-dh-mid { min-width: 0; text-align: center; line-height: 1.25; }
+.vdm-dh-t { font-size: 14px; font-weight: 700; }
+.vdm-dh-t i { display: block; font-size: 12px; font-weight: 400; white-space: nowrap; color: rgba(255,255,255,.9); }
+.vdm-dh-n { margin-top: 2px; font-size: 12px; color: rgba(255,255,255,.82); font-variant-numeric: tabular-nums; }
+.vdm-dh-nav { display: inline-flex; gap: 4px; }
+.vdm-detail .vdm-scroll { padding: 16px var(--pad) 32px; }
+
+.vdm-photo { position: relative; margin: 0; aspect-ratio: 16 / 10; border-radius: var(--r-l); overflow: hidden; background: var(--aa-bg-2); box-shadow: inset 0 0 0 1px var(--aa-line); }
+.vdm-photo a { position: absolute; inset: 0; display: block; cursor: zoom-in; }
+.vdm-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity var(--t-mid) ease; }
+.vdm-photo[data-state="ready"] img { opacity: 1; }
+.vdm-photo-msg { position: absolute; inset: 0; display: grid; place-items: center; font-size: 12px; line-height: 16px; color: var(--aa-tx-3); }
+.vdm-photo[data-state="ready"] .vdm-photo-msg, .vdm-photo[data-state="loading"] .vdm-photo-msg { display: none; }
+.vdm-photo[data-state="none"], .vdm-photo[data-state="error"] { aspect-ratio: auto; height: 80px; background: rgba(255,255,255,.03); box-shadow: inset 0 0 0 1px var(--aa-line); }
+.vdm-thumbs { display: flex; gap: 8px; margin: 8px 0 0; }
+.vdm-thumb { position: relative; width: 64px; height: 40px; padding: 0; border: 0; border-radius: var(--r-m); overflow: hidden; background: var(--aa-bg-2); opacity: .7; transition: opacity var(--t-fast) ease, transform var(--t-press) var(--ease); }
+.vdm-thumb:active { transform: scale(0.97); }
+.vdm-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.vdm-thumb::after { content: ""; position: absolute; inset: 0; border-radius: var(--r-m); box-shadow: inset 0 0 0 1px var(--aa-line); transition: box-shadow var(--t-fast) ease; }
+.vdm-thumb.is-on { opacity: 1; }
+.vdm-thumb.is-on::after { box-shadow: inset 0 0 0 2px var(--t); }
+/* a picture whose shape is far from its frame's (a logo, a tall rendering) shows whole, centred on the frame's own fill,
+   in the big frame and in the small photo buttons alike (ui.js sets data-fit once it has loaded: wide or tall). The
+   picture keeps its own box, so a see-through picture (.png and the like: is-clear) gets a quiet light backing exactly
+   behind itself; an ordinary photo covers its backing and looks the same as before. The pictures come from another site,
+   so the page cannot look inside them to tell a dark mark from a white one: the backing is a mid light (white at 48 %
+   over the glass), on which a black mark (Rio, 3813), a navy one (CSN, 2036) and a white one (AREA15, 2048) all read. */
+.vdm-photo[data-fit] img, .vdm-thumb[data-fit] img { position: absolute; inset: 0; margin: auto; object-fit: contain; }
+.vdm-photo[data-fit="wide"] img, .vdm-thumb[data-fit="wide"] img { width: 100%; height: auto; }
+.vdm-photo[data-fit="tall"] img, .vdm-thumb[data-fit="tall"] img { width: auto; height: 100%; }
+.vdm-photo img.is-clear, .vdm-thumb img.is-clear { background: rgba(255, 255, 255, 0.48); }
+/* the photo link sits inside a frame that clips: its keyboard ring is drawn inside the frame, on the frame's curve */
+.vdm-photo a { border-radius: inherit; }
+#vdm-ui .vdm-photo a:focus-visible { outline-offset: -4px; }
+/* a scroll area with more below gets a soft fade at its lower edge, gone at the end (ui.js sets is-more on scroll and
+   when its content or size changes; never per frame). Not on the phone sheet's lowest stop, where the list is cut on purpose. */
+.vdm-scroll.is-more { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 56px), rgba(0, 0, 0, 0.08)); mask-image: linear-gradient(to bottom, #000 calc(100% - 56px), rgba(0, 0, 0, 0.08)); }
+@media (max-width: 767px) { .vdm-side[data-sheet="peek"] .vdm-list .vdm-scroll.is-more { -webkit-mask-image: none; mask-image: none; } }
+.vdm-dt { margin: 20px 0 12px; font: 600 30px/1.15 var(--f-title); letter-spacing: 0.005em; color: #fff; text-wrap: balance; overflow-wrap: break-word; }
+.vdm-facts { margin: 0; border-top: 1px solid var(--aa-line); }
+.vdm-facts > div { display: grid; grid-template-columns: 112px 1fr; column-gap: 12px; align-items: baseline; padding: 12px 0; border-bottom: 1px solid var(--aa-line); min-width: 0; }
+.vdm-facts dt { margin: 0; font-size: 12px; line-height: 16px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--aa-tx-3); }
+.vdm-facts dd { margin: 0; min-width: 0; font-size: 16px; line-height: 1.4; font-weight: 500; color: #fff; font-variant-numeric: tabular-nums; display: flex; align-items: baseline; gap: 8px; }
+.vdm-facts dd .vdm-g { align-self: center; }
+.vdm-facts dd.is-quiet { color: var(--aa-tx-2); font-weight: 400; }
+.vdm-facts dd { text-wrap: balance; }
+.vdm-desc { margin: 16px 0 0; font-size: 16px; line-height: 1.6; color: var(--aa-tx-2); max-width: 62ch; text-wrap: pretty; }
+
+/* ======================================================= map buttons (laptop: top right, as on the live site) */
+.vdm-ctrl { position: fixed; z-index: var(--z-ctrl); top: 16px; right: 16px; display: flex; flex-direction: column; align-items: flex-end; gap: 12px; }
+.vdm-zoom { display: flex; flex-direction: column; border-radius: var(--r-m); background: var(--aa-bg); box-shadow: inset 0 0 0 1px var(--aa-edge), 0 2px 8px rgba(0,0,0,.3); overflow: hidden; }
+.vdm-zb { position: relative; width: 36px; height: 36px; display: grid; place-items: center; border: 0; background: transparent; color: #fff; transition: background-color var(--t-fast) ease; }
+.vdm-zb + .vdm-zb::before { content: ""; position: absolute; left: 8px; right: 8px; top: 0; height: 1px; background: var(--aa-line); }
+.vdm-zb:active { background: var(--aa-bg-3); }
+.vdm-zb:active > svg { transform: scale(0.95); }
+.vdm-needle { width: 20px; height: 20px; }
+.vdm-jumps { display: flex; flex-direction: column; align-items: stretch; gap: 4px; min-width: 112px; }
+.vdm-jb { height: 32px; padding: 0 12px; border: 0; border-radius: var(--r-m); background: var(--aa-bg); box-shadow: inset 0 0 0 1px var(--aa-edge), 0 2px 8px rgba(0,0,0,.3); font: 500 14px/1 var(--f-body); color: #fff; text-align: center; white-space: nowrap; transition: background-color var(--t-fast) ease, box-shadow var(--t-fast) ease, transform var(--t-press) var(--ease); }
+.vdm-jb:active { transform: scale(0.97); background: var(--aa-bg-3); }
+.vdm-mbrand { display: none; }
+
+/* ======================================================= the hover card (the live site's card: colour bar, name, status, category) */
+.vdm-card { position: fixed; z-index: var(--z-card); left: 0; top: 0; width: max-content; max-width: 260px; padding: 0; border-radius: var(--r-l); background: #fff; color: #111827; box-shadow: 0 8px 24px rgba(0,0,0,.35); pointer-events: none; opacity: 0; transition: opacity var(--t-fast) ease; overflow: hidden; font-family: var(--f-body); }
+.vdm-card.is-on { opacity: 1; }
+.vdm-card::before { content: ""; display: block; height: 4px; background: var(--c); }
+.vdm-card-in { padding: 8px 12px 12px; }
+.vdm-card-t { font: 600 16px/1.25 var(--f-title); letter-spacing: 0.005em; color: #111827; text-wrap: balance; }
+.vdm-card-s { margin-top: 4px; font-size: 12px; line-height: 16px; color: #4b5563; display: flex; align-items: center; gap: 6px; }
+.vdm-card-s .vdm-g { box-shadow: none; width: 8px; height: 8px; }
+.vdm-card-s .vdm-g.is-planned { background: #fff; box-shadow: inset 0 0 0 2px var(--c); }
+.vdm-card-c { display: inline-block; margin-top: 8px; padding: 2px 8px; border-radius: var(--r-s); background: color-mix(in srgb, var(--c) 14%, #fff); color: color-mix(in srgb, var(--c) 70%, #000); font-size: 12px; font-weight: 700; line-height: 16px; }
+/* the light cyan of Transportation made its tag 2.9 to 1 on the white card: a deeper shade of the same hue, 5.6 to 1 */
+.vdm-card[data-cat="transportation"] .vdm-card-c { color: color-mix(in srgb, var(--c) 48%, #000); }
+
+/* ======================================================= project marks over the 3D */
+.vdm-marks { position: fixed; inset: 0; z-index: var(--z-marks); pointer-events: none; overflow: hidden; contain: strict; }
+.vdm-m, .vdm-cl { position: absolute; left: 0; top: 0; will-change: transform; }
+.vdm-m[hidden], .vdm-cl[hidden] { display: none; }
+/* a finger that starts on a mark and moves drags the map (ui.js hands the drag to the canvas), never the page */
+#vdm-ui .vdm-dot, #vdm-ui .vdm-lab, #vdm-ui .vdm-cl > button { touch-action: none; }
+.vdm-dot { position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; padding: 0; border: 0; border-radius: 50%; pointer-events: auto; background: var(--c);
+  box-shadow: 0 0 0 1.5px #fff, 0 1px 4px rgba(0,0,0,.6); transition: transform var(--t-fast) var(--ease); }
+.vdm-dot::before { content: ""; position: absolute; inset: -8px; border-radius: 50%; }   /* a larger target than the drawing */
+.vdm-m.is-planned .vdm-dot { background: rgba(11,15,20,.82); box-shadow: inset 0 0 0 3px var(--c), 0 0 0 1.5px #fff, 0 1px 4px rgba(0,0,0,.6); }
+.vdm-m.is-hot .vdm-dot { transform: scale(1.3); }
+.vdm-m.is-sel .vdm-dot { transform: scale(1.4); }
+.vdm-m.is-sel::before { content: ""; position: absolute; left: -16px; top: -16px; width: 32px; height: 32px; border-radius: 50%; box-shadow: 0 0 0 2px var(--t); opacity: .9; }
+.vdm-m.is-dim { opacity: 0.28; }
+.vdm-m.is-dim .vdm-dot { pointer-events: none; }
+/* close in: a small label that floats at the model, a thin leader down to its mark */
+.vdm-lab { position: absolute; left: 0; bottom: 22px; transform: translateX(-50%); width: max-content; max-width: 220px; padding: 6px 10px 8px; border-radius: var(--r-m); background: rgba(11,15,20,.9); box-shadow: inset 3px 0 0 var(--c), inset 0 0 0 1px var(--aa-line), 0 4px 12px rgba(0,0,0,.45);
+  pointer-events: auto; cursor: pointer; visibility: hidden; opacity: 0; transition: opacity var(--t-fast) ease, visibility 0s linear var(--t-fast); text-align: left; }
+.vdm-lab::after { content: ""; position: absolute; left: 50%; top: 100%; width: 1px; height: 15px; margin-left: -0.5px; background: rgba(255,255,255,.75); }
+.vdm-lab b { display: block; font-size: 14px; line-height: 18px; font-weight: 500; color: #fff; text-wrap: balance; }
+.vdm-lab span { display: flex; width: max-content; align-items: center; gap: 6px; margin-top: 2px; font-size: 12px; line-height: 16px; color: var(--aa-tx-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.vdm-lab .vdm-g { width: 8px; height: 8px; box-shadow: none; }
+.vdm-lab .vdm-g.is-planned { box-shadow: inset 0 0 0 2px var(--c); }
+.vdm-m.is-lab .vdm-lab { visibility: visible; opacity: 1; transition: opacity var(--t-fast) ease, visibility 0s; }
+.vdm-m.is-lab.is-hot .vdm-lab, .vdm-m.is-lab.is-sel .vdm-lab { background: #0b0f14; box-shadow: inset 3px 0 0 var(--c), inset 0 0 0 1px var(--t), 0 4px 12px rgba(0,0,0,.5); }
+.vdm-m.is-lab.is-sel::before { display: none; }
+.vdm-marks.measuring .vdm-m { display: block !important; transform: none !important; }
+.vdm-marks.measuring .vdm-lab { visibility: hidden; opacity: 0; transition: none; }
+/* a pile of marks merged into a count */
+.vdm-cl > button { position: absolute; left: -13px; top: -13px; min-width: 26px; height: 26px; padding: 0 7px; border: 0; border-radius: 13px; background: var(--aa-bg); box-shadow: 0 0 0 1.5px #fff, 0 1px 5px rgba(0,0,0,.6);
+  font: 700 12px/26px var(--f-body); color: #fff; font-variant-numeric: tabular-nums; text-align: center; pointer-events: auto; transition: background-color var(--t-fast) ease, box-shadow var(--t-fast) ease; }
+.vdm-cl > button::before { content: ""; position: absolute; inset: -6px; border-radius: 50%; }
+.vdm-cl.is-wide > button { left: -15px; min-width: 30px; }
+.vdm-cl.is-dim { opacity: .35; }
+
+/* ======================================================= phone: the map leads, the menu is a sheet at the bottom */
+@media (max-width: 767px) {
+  :root { --pad: 16px; }
+  .vdm-side { top: auto; right: 0; width: auto; height: var(--sheet-h, 200px); max-height: calc(100dvh - 48px); border-right: 0; border-radius: 12px 12px 0 0; box-shadow: 0 -1px 0 var(--aa-line), 0 -8px 24px rgba(0,0,0,.4);
+    transition: height 400ms var(--ease-sheet); padding-bottom: 0; }
+  .vdm-side.is-dragging { transition: none; }
+  .vdm-grip { display: block; position: relative; flex: none; width: 100%; height: 24px; padding: 0; border: 0; background: transparent; cursor: grab; touch-action: none; }
+  .vdm-grip::before { content: ""; position: absolute; left: 0; right: 0; top: -12px; bottom: -8px; }
+  .vdm-grip::after { content: ""; position: absolute; left: 50%; top: 10px; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: rgba(255,255,255,.36); transition: background-color var(--t-fast) ease; }
+  .vdm-grip:active::after { background: rgba(255,255,255,.6); }
+  #vdm-ui .vdm-grip:focus-visible { outline-offset: -4px; border-radius: inherit; }   /* the sheet clips its top edge: the ring is drawn inside */
+  .vdm-side[data-view="detail"] .vdm-grip { background: color-mix(in srgb, var(--c) 58%, #000); }
+  .vdm-side[data-view="detail"] .vdm-grip::after { background: rgba(255,255,255,.5); }
+  .vdm-list .vdm-scroll { padding: 4px var(--pad) calc(24px + var(--safe-b)); }
+  .vdm-detail .vdm-scroll { padding: 16px var(--pad) calc(24px + var(--safe-b)); }
+  .vdm-side[data-sheet="peek"] .vdm-scroll { overflow: hidden; }
+  .vdm-brand { display: none; }
+  .vdm-total { display: grid; grid-template-columns: auto 1fr; column-gap: 12px; align-items: center; margin: 0 0 12px; padding: 12px 40px 12px 12px; }
+  .vdm-total-v { font-size: 34px; }
+  .vdm-total-l { margin: 0; font-size: 14px; line-height: 1.3; }
+  .vdm-total-n { grid-column: 1 / -1; margin-top: 4px; }
+  .vdm-total-x { top: 6px; right: 6px; width: 32px; height: 32px; }
+  .vdm-search { height: 44px; margin-bottom: 16px; }
+  .vdm-search input { font-size: 16px; }   /* 16 px so iOS does not zoom */
+  .vdm-search-x { width: 40px; height: 40px; right: 2px; }
+  .vdm-actions { margin-bottom: 12px; }
+  .vdm-btn { height: 44px; }
+  .vdm-jumps-m { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0 0 16px; }
+  .vdm-jumps-m .vdm-btn { padding: 0 4px; font-size: 14px; box-shadow: inset 0 0 0 1px var(--aa-edge); color: var(--aa-tx-2); }
+  .vdm-cat-row { min-height: 52px; }
+  .vdm-st-row, .vdm-check, .vdm-st-tog { min-height: 44px; }
+  .vdm-item { padding-top: 12px; padding-bottom: 12px; font-size: 16px; line-height: 20px; }
+  .vdm-dh { min-height: 56px; padding: 4px var(--pad) 12px; }   /* the head's buttons on the sheet's text edge */
+  .vdm-hb { height: 44px; min-width: 44px; }
+  .vdm-hb.is-back { padding: 0 12px 0 8px; }
+  .vdm-dt { font-size: 30px; margin: 16px 0 12px; }
+  .vdm-thumb { width: 72px; height: 44px; }
+  .vdm-ctrl { top: calc(12px + var(--safe-t)); right: 12px; }
+  .vdm-zb { width: 44px; height: 44px; }
+  .vdm-jumps { display: none; }
+  .vdm-card { display: none; }
+  .vdm-mbrand { position: fixed; z-index: var(--z-ctrl); left: 12px; top: calc(12px + var(--safe-t)); display: flex; align-items: center; gap: 12px; max-width: calc(100% - 80px); min-height: 44px; padding: 8px 12px; border-radius: var(--r-l); background: rgba(11,15,20,.92); box-shadow: inset 0 0 0 1px var(--aa-edge), 0 2px 8px rgba(0,0,0,.3); }
+  .vdm-mbrand img { height: 24px; width: auto; display: block; }
+  .vdm-mbrand span { padding-left: 12px; border-left: 1px solid var(--aa-edge); font: 600 14px/1.15 var(--f-title); letter-spacing: 0.01em; color: #fff; }
+  .maplibregl-ctrl-bottom-right { bottom: var(--sheet-h, 0px) !important; transition: bottom 400ms var(--ease-sheet); }
+  .vdm-lab { max-width: 180px; }
+}
+
+/* ======================================================= the glass look: the page's standard look (owner, 2026-12-19: "glass looks good")
+   On whenever the address names no other look (ui.js puts vdm-glass on <html> before the menu is built, and these rules
+   load with ui.css, so the first paint is already glass). &look=clean gives the solid menu above.
+   Cost: only two surfaces blur what is behind them: the menu (or the phone sheet) and the zoom group. The blur sits
+   on a layer of fixed size under the menu's content, so the phone sheet changing height never resizes a blurred layer.
+   Everything on the glass is a plain translucent fill. Solid where backdrop-filter is missing or transparency is
+   turned down. Measured contrast of the dim text is in the round-three report (white at 80 % or more everywhere). */
+html.vdm-glass {
+  --g-tint: linear-gradient(180deg, rgba(16, 22, 32, 0.56), rgba(11, 15, 20, 0.66));   /* the menu dark, a touch cooler than the desert under it */
+  --g-blur: blur(16px) saturate(0.8) brightness(1.35);
+  --g-shadow: 0 24px 64px rgba(0, 0, 0, 0.45), 0 4px 16px rgba(0, 0, 0, 0.25);
+  --g-rim: inset 1px 1px 0 rgba(255, 255, 255, 0.55), inset -1px -1px 0 rgba(255, 255, 255, 0.16), inset 0 0 0 1px rgba(255, 255, 255, 0.22), inset 0 0 28px rgba(255, 255, 255, 0.05);
+  --g-ctl: rgba(255, 255, 255, 0.08);
+  --g-ctl-hi: rgba(255, 255, 255, 0.13);
+  --g-ctl-edge: rgba(255, 255, 255, 0.18);
+  --g-dim: rgba(255, 255, 255, 0.86);       /* counts, chevrons, labels: held at 4.5 to 1 over the brightest map measured */
+  --g-r: 24px;
+}
+html.vdm-glass .vdm-side { background: transparent; border: 0; box-shadow: var(--g-shadow); }
+html.vdm-glass .vdm-side::before { content: ""; position: absolute; z-index: 0; left: 0; right: 0; top: 0; bottom: 0; border-radius: inherit; pointer-events: none;
+  background: var(--g-tint); -webkit-backdrop-filter: var(--g-blur); backdrop-filter: var(--g-blur); }
+html.vdm-glass .vdm-side::after { content: ""; position: absolute; z-index: 0; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: var(--g-rim);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.03) 64px, rgba(255, 255, 255, 0) 240px), linear-gradient(115deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0) 38%); }
+html.vdm-glass .vdm-side > * { position: relative; z-index: 1; }
+
+/* the map buttons: the zoom group is real glass (small); the place buttons are a translucent fill with the same rim */
+html.vdm-glass .vdm-zoom { border-radius: 16px; background: var(--g-tint); -webkit-backdrop-filter: var(--g-blur); backdrop-filter: var(--g-blur); box-shadow: var(--g-rim), 0 8px 24px rgba(0, 0, 0, 0.35); }
+html.vdm-glass .vdm-zb { width: 40px; height: 40px; }
+html.vdm-glass .vdm-zb + .vdm-zb::before { background: rgba(255, 255, 255, 0.14); }
+html.vdm-glass .vdm-jumps { gap: 6px; }
+html.vdm-glass .vdm-jb { height: 34px; padding: 0 16px; border-radius: 999px; background: rgba(11, 15, 20, 0.82); box-shadow: var(--g-rim), 0 6px 18px rgba(0, 0, 0, 0.3); }
+html.vdm-glass .vdm-jb:active { background: rgba(60, 90, 25, 0.9); }
+
+/* where the glass cannot be drawn, or the visitor asks for less transparency: solid */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  html.vdm-glass .vdm-side::before, html.vdm-glass .vdm-zoom { background: var(--aa-bg); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  html.vdm-glass .vdm-side::before, html.vdm-glass .vdm-zoom { background: var(--aa-bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  html.vdm-glass .vdm-jb, html.vdm-glass .vdm-mbrand { background: var(--aa-bg); }
+}
+
+@media (min-width: 768px) {
+  html.vdm-glass .vdm-side { left: 16px; top: 16px; bottom: 16px; width: 344px; border-radius: var(--g-r); }
+  html.vdm-glass .vdm-list .vdm-scroll { padding: 16px 20px 24px; }
+  html.vdm-glass .vdm-scroll::-webkit-scrollbar-thumb { border-color: transparent; background-clip: padding-box; }
+}
+
+/* the total: green glass on the glass */
+html.vdm-glass .vdm-total { border-radius: 16px; background: linear-gradient(160deg, rgba(91, 167, 39, 0.36), rgba(60, 90, 25, 0.42)); box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.3), inset 0 0 0 1px rgba(91, 167, 39, 0.7); }
+html.vdm-glass .vdm-total-l { color: #fff; }
+html.vdm-glass .vdm-total-n { color: rgba(255, 255, 255, 0.88); }
+html.vdm-glass .vdm-total-x { border-radius: 999px; color: rgba(255, 255, 255, 0.88); }
+
+/* search and buttons: lighter glass, no blur of their own */
+html.vdm-glass .vdm-search { border-radius: 12px; background: var(--g-ctl); box-shadow: inset 0 0 0 1px var(--g-ctl-edge), inset 0 1px 0 rgba(255, 255, 255, 0.1); }
+html.vdm-glass .vdm-search:focus-within { background: var(--g-ctl-hi); box-shadow: inset 0 0 0 1px var(--aa-green), 0 0 0 3px rgba(91, 167, 39, 0.28); }
+html.vdm-glass .vdm-search input { border-radius: 12px; }
+html.vdm-glass .vdm-search input::placeholder { color: var(--g-dim); }
+html.vdm-glass .vdm-search > svg.i { color: var(--g-dim); }
+html.vdm-glass .vdm-btn { border-radius: 12px; background: var(--g-ctl); box-shadow: inset 0 0 0 1px var(--g-ctl-edge), inset 0 1px 0 rgba(255, 255, 255, 0.12); }
+html.vdm-glass .vdm-btn:active { background: rgba(91, 167, 39, 0.45); }
+
+/* categories and rows */
+html.vdm-glass .vdm-cats { border-top-color: rgba(255, 255, 255, 0.14); }
+html.vdm-glass .vdm-cat { border-bottom-color: rgba(255, 255, 255, 0.14); }
+html.vdm-glass .vdm-cat-row { border-radius: 14px; }
+html.vdm-glass .vdm-cat.is-active .vdm-cat-row { background: var(--g-ctl); box-shadow: inset 0 0 0 1px var(--g-ctl-edge), inset 0 1px 0 rgba(255, 255, 255, 0.1); }
+html.vdm-glass .vdm-cat-mark { box-shadow: inset 0 0 0 2px #fff, 0 2px 8px rgba(0, 0, 0, 0.3); }
+html.vdm-glass .vdm-cats.has-active .vdm-cat:not(.is-active) .vdm-cat-name { opacity: 0.62; }
+html.vdm-glass .vdm-cat-n, html.vdm-glass .vdm-st-tog, html.vdm-glass .vdm-chev { color: var(--g-dim); }
+html.vdm-glass .vdm-st.is-off .vdm-check { color: var(--g-dim); }
+html.vdm-glass .vdm-box { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.6); }
+html.vdm-glass .vdm-item { border-radius: 10px; color: rgba(255, 255, 255, 0.92); }
+html.vdm-glass .vdm-item.is-hot { background: var(--g-ctl-hi); }
+html.vdm-glass .vdm-item.is-sel { background: color-mix(in srgb, var(--c) 30%, transparent); }
+html.vdm-glass .vdm-empty { color: var(--g-dim); }
+@media (hover: hover) and (pointer: fine) {
+  html.vdm-glass .vdm-cat-row:hover { background: var(--g-ctl); }
+  html.vdm-glass .vdm-item:hover { background: var(--g-ctl-hi); }
+  html.vdm-glass .vdm-btn:hover { background: rgba(91, 167, 39, 0.35); box-shadow: inset 0 0 0 1px rgba(91, 167, 39, 0.9); }
+  html.vdm-glass .vdm-zb:hover { background: rgba(255, 255, 255, 0.1); }
+  html.vdm-glass .vdm-jb:hover { background: rgba(24, 32, 42, 0.9); }
+}
+
+/* the project panel: a green glass head, the rest on the glass */
+html.vdm-glass .vdm-dh { background: linear-gradient(160deg, color-mix(in srgb, var(--c) 62%, transparent), color-mix(in srgb, var(--c) 40%, transparent)); box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.16); }
+html.vdm-glass .vdm-hb { border-radius: 999px; background: rgba(255, 255, 255, 0.1); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.18); }
+html.vdm-glass .vdm-hb.is-back { padding: 0 14px 0 10px; }
+html.vdm-glass .vdm-photo { border-radius: 16px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14), 0 8px 24px rgba(0, 0, 0, 0.25);
+  background: var(--g-ctl); }   /* a picture that does not fill the frame (a logo, a tall rendering) sits on the panel's own soft glass, not on black bands */
+html.vdm-glass .vdm-photo[data-state="none"], html.vdm-glass .vdm-photo[data-state="error"] { background: var(--g-ctl); }
+/* a project with no photo shows no photo area at all (owner, 2026-12-21: "where it says no photo yet, we shouldn't have a
+   placeholder for it. We should just not have the photo there and just the text information"): the frame and its row of
+   small photo buttons are gone and the title starts where the photo would have, under the same top spacing; the same when
+   a photo fails to load. Projects with a photo are unchanged. */
+.vdm-photo[data-state="none"], .vdm-photo[data-state="error"] { display: none !important; }
+.vdm-photo[data-state="none"] ~ .vdm-dt, .vdm-photo[data-state="error"] ~ .vdm-dt { margin-top: 0; }
+html.vdm-glass .vdm-photo-msg { color: var(--g-dim); }
+html.vdm-glass .vdm-thumb, html.vdm-glass .vdm-thumb::after { border-radius: 10px; }
+html.vdm-glass .vdm-thumb { background: var(--g-ctl); }   /* the same soft glass as the big frame behind a picture shown whole */
+html.vdm-glass .vdm-facts, html.vdm-glass .vdm-facts > div { border-color: rgba(255, 255, 255, 0.14); }
+html.vdm-glass .vdm-facts dt { color: var(--g-dim); }
+html.vdm-glass .vdm-facts dd.is-quiet { color: rgba(255, 255, 255, 0.9); }
+html.vdm-glass .vdm-desc { color: rgba(255, 255, 255, 0.92); }
+html.vdm-glass .vdm-card { border-radius: 14px; }
+
+/* phone: the sheet is glass too, inset from the sides; its blur layer is screen tall and only moves, never resizes */
+@media (max-width: 767px) {
+  html.vdm-glass .vdm-side { left: 8px; right: 8px; bottom: calc(8px + var(--safe-b)); border-radius: var(--g-r); }
+  html.vdm-glass .vdm-side::before { bottom: auto; height: 100dvh; border-radius: var(--g-r) var(--g-r) 0 0; }
+  html.vdm-glass .vdm-side[data-view="detail"] .vdm-grip { background: color-mix(in srgb, var(--c) 62%, transparent); }
+  html.vdm-glass .vdm-mbrand { border-radius: 16px; background: rgba(11, 15, 20, 0.86); box-shadow: var(--g-rim), 0 8px 24px rgba(0, 0, 0, 0.35); }
+  html.vdm-glass .vdm-zoom { border-radius: 16px; }
+  html.vdm-glass .vdm-zb { width: 44px; height: 44px; }
+  html.vdm-glass .vdm-jumps-m .vdm-btn { color: #fff; }
+}
+
+/* test aid (&uiprobe=1): the menu without its text and pictures, to measure the bare glass behind the text in a picture */
+html.vdm-probe .vdm-side * { color: transparent !important; text-decoration-color: transparent !important; }
+html.vdm-probe .vdm-side img, html.vdm-probe .vdm-side svg, html.vdm-probe .vdm-side input::placeholder, html.vdm-probe .vdm-side .vdm-g { visibility: hidden; }
+html.vdm-probe .vdm-side input::placeholder { color: transparent; }
+/* the map credit (the engine's element) on a phone: clear of the floating glass sheet, its two lines balanced */
+@media (max-width: 767px) {
+  html.vdm-glass .maplibregl-ctrl-bottom-right { bottom: min(calc(var(--sheet-h, 0px) + 14px + var(--safe-b)), calc(100dvh - 150px)) !important; left: 8px; text-align: right; text-wrap: balance; }
+  /* under the tallest sheet there is no map left to credit and the line would climb behind the brand bar: it never rises
+     past the bar (the min above) and fades out while the sheet is at its tallest stop; it is back at every other stop */
+  .maplibregl-ctrl-bottom-right { transition: bottom 400ms var(--ease-sheet), opacity 200ms ease, visibility 200ms; }
+  html[data-sheet="full"] .maplibregl-ctrl-bottom-right { opacity: 0; visibility: hidden; }
+  /* with a project open the map above the sheet belongs to that project (its tag, its dot and its ring sit just above
+     the sheet), and the credit ran across the ring: at that stop it is tucked under the title bar, at the left edge,
+     clear of the map buttons on the right, and given a soft shadow so it reads on a light map */
+  html[data-sheet="project"] .maplibregl-ctrl-bottom-right { top: calc(68px + var(--safe-t)); bottom: auto !important; left: 12px; right: 72px !important; text-align: left; color: rgba(255, 255, 255, 0.82) !important; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8); transition: opacity 200ms ease, visibility 200ms; }
+}
+/* the + and - buttons are hidden only where fingers do the zooming: a narrow window on a computer with a mouse keeps them */
+@media (max-width: 767px) and (pointer: coarse) {
+  .vdm-zoom .vdm-zb:not(.is-compass) { display: none; }
+}
+
+/* ======================================================= two versions of the project list (&list=lines, &list=cards; 2026-12-19)
+   For the owner to choose between; with no list in the address none of this applies. Drawn for the glass look, readable on
+   the solid one. Both: the row is one target, the name may take two lines and is never cut, the cost and the estimated
+   completion sit under it in tabular figures, "Not disclosed" and "TBD" in the quieter colour. No blur of their own. */
+html[class*="vdm-list-"] .vdm-item { text-wrap: wrap; }
+html[class*="vdm-list-"] .vdm-item.is-sel::before { display: none; }
+.vdm-ri-text { display: block; min-width: 0; }
+.vdm-ri-name { display: block; font-size: 14px; line-height: 20px; font-weight: 500; color: #fff; text-wrap: balance; overflow-wrap: break-word; }
+.vdm-ri-meta { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; margin-top: 2px; font-size: 12px; line-height: 16px; font-weight: 400; font-variant-numeric: tabular-nums; color: rgba(255, 255, 255, 0.95); }
+.vdm-ri-v { white-space: nowrap; }
+.vdm-ri-v.is-quiet { color: var(--g-dim, var(--aa-tx-2)); font-style: italic; }
+.vdm-ri-sep { display: block; flex: none; width: 3px; height: 3px; border-radius: 50%; background: rgba(255, 255, 255, 0.6); font-style: normal; }
+
+/* lines: the status mark on the marker column, a hairline from the text column between rows */
+html.vdm-list-lines .vdm-item.is-row { display: grid; grid-template-columns: var(--mark-col) 1fr; column-gap: var(--col-gap); align-items: start; padding: 8px; }
+html.vdm-list-lines .vdm-item.is-row > .vdm-g { justify-self: center; margin-top: 5px; }
+html.vdm-list-lines .vdm-items > li + li { position: relative; }
+html.vdm-list-lines .vdm-items > li + li::before { content: ""; position: absolute; top: 0; left: calc(var(--mark-col) + var(--col-gap)); right: 0; height: 1px; background: rgba(255, 255, 255, 0.10); pointer-events: none; }
+html.vdm-list-lines .vdm-items { margin-bottom: 8px; }
+
+/* cards: a 48 px picture at the left, the name and the facts beside it; a faint fill and rim so each card reads as one */
+html.vdm-list-cards .vdm-items { display: flex; flex-direction: column; gap: 4px; margin: 4px 0 12px; }
+html.vdm-list-cards .vdm-st + .vdm-st { margin-top: 0; }
+/* one steady rhythm: every card is 64 px (room for a two-line name and the facts); the rare longer name grows it */
+html.vdm-list-cards .vdm-item.is-card { display: grid; grid-template-columns: 44px 1fr; column-gap: 10px; align-items: center; width: calc(100% + 16px); margin: 0 -8px; min-height: 64px; padding: 6px 8px; border-radius: 14px;   /* the picture on the menu's left edge, with the category badge and the search */
+  background: rgba(255, 255, 255, 0.05); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.10); transition: background-color var(--t-fast) ease, box-shadow var(--t-fast) ease, transform var(--t-press) var(--ease); }
+html.vdm-list-cards .vdm-item.is-card:active { transform: scale(0.98); background: rgba(255, 255, 255, 0.16); }
+html.vdm-list-cards .vdm-item.is-card:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+/* the picture: a dark tile, the photo a little dimmed and flattened so a white site plan or logo sits as calmly as a
+   rendering, a soft dark edge inside and a thin light rim over all of them. It comes back to full strength on hover. */
+.vdm-ri-pic { position: relative; width: 44px; height: 44px; border-radius: 10px; overflow: hidden; display: grid; place-items: center; background: #1a212b; }
+.vdm-ri-pic[data-state="wait"], .vdm-ri-pic[data-state="none"] { background: color-mix(in srgb, var(--c) 34%, rgba(11, 15, 20, 0.5)); }
+.vdm-ri-icon { width: 20px; height: 20px; opacity: 0.6; visibility: hidden; }
+.vdm-ri-pic[data-state="none"] .vdm-ri-icon { visibility: visible; }
+.vdm-ri-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; visibility: hidden; filter: brightness(0.78) contrast(0.92) saturate(0.9); transition: filter var(--t-fast) ease; }
+.vdm-ri-pic[data-state="ready"] .vdm-ri-photo { visibility: visible; }
+.vdm-ri-pic::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16), inset 0 0 10px rgba(11, 15, 20, 0.55); }
+.vdm-item.is-hot .vdm-ri-photo, .vdm-item.is-sel .vdm-ri-photo { filter: none; }
+html.vdm-list-cards .vdm-ri-name { line-height: 18px; letter-spacing: -0.006em; }
+html.vdm-list-cards .vdm-ri-meta { margin-top: 2px; }
+html.vdm-list-cards .vdm-ri-meta .vdm-g { width: 8px; height: 8px; margin-right: 0; box-shadow: none; }
+html.vdm-list-cards .vdm-ri-meta .vdm-g.is-planned { background: transparent; box-shadow: inset 0 0 0 2px var(--c); }
+html.vdm-list-cards .vdm-cat[data-cat="nonTourism"] .vdm-ri-meta .vdm-g { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.7); }
+html.vdm-list-cards .vdm-cat[data-cat="nonTourism"] .vdm-ri-meta .vdm-g.is-planned { box-shadow: inset 0 0 0 2px var(--t); }
+
+/* hover and selected, on glass: hovered a step lighter with a brighter rim; selected in the category's colour with its tint as rim */
+html.vdm-list-lines .vdm-item.is-row.is-hot { background: rgba(255, 255, 255, 0.13); }
+html.vdm-list-lines .vdm-item.is-row.is-sel { background: color-mix(in srgb, var(--c) 32%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--t) 70%, transparent); }
+html.vdm-list-cards .vdm-item.is-card.is-hot { background: rgba(255, 255, 255, 0.13); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.32); }
+html.vdm-list-cards .vdm-item.is-card.is-sel { background: color-mix(in srgb, var(--c) 32%, transparent); box-shadow: inset 0 0 0 1px var(--t); }
+/* the project that was open, on coming back to the list: its category's rim, so the eye finds its place again */
+html.vdm-list-cards .vdm-item.is-card.is-last { background: color-mix(in srgb, var(--c) 18%, rgba(255, 255, 255, 0.04)); box-shadow: inset 0 0 0 1px var(--t); }
+html.vdm-list-lines .vdm-item.is-row.is-last { background: color-mix(in srgb, var(--c) 18%, transparent); }
+@media (hover: hover) and (pointer: fine) {
+  html.vdm-list-lines .vdm-item.is-row:hover { background: rgba(255, 255, 255, 0.13); }
+  html.vdm-list-cards .vdm-item.is-card:hover { background: rgba(255, 255, 255, 0.13); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.32); }
+  html.vdm-list-cards .vdm-item.is-card:hover .vdm-ri-photo { filter: none; }
+  html.vdm-list-lines .vdm-item.is-row.is-sel:hover, html.vdm-list-cards .vdm-item.is-card.is-sel:hover { background: color-mix(in srgb, var(--c) 40%, transparent); }
+}
+
+/* phone: bigger names, rows well over 44 px */
+@media (max-width: 767px) {
+  html[class*="vdm-list-"] .vdm-ri-name { font-size: 16px; line-height: 22px; }
+  html[class*="vdm-list-"] .vdm-ri-meta { font-size: 14px; line-height: 20px; }
+  html.vdm-list-lines .vdm-item.is-row { padding: 10px 8px; }
+  html.vdm-list-lines .vdm-item.is-row > .vdm-g { margin-top: 6px; }
+  html.vdm-list-cards .vdm-item.is-card { min-height: 76px; padding: 8px; grid-template-columns: 48px 1fr; }
+  html.vdm-list-cards .vdm-ri-pic { width: 48px; height: 48px; }
+}
+/* lines: the hairlines either side of a lit row step aside so the row reads as one shape */
+html.vdm-list-lines .vdm-items > li:has(> .is-hot, > .is-sel)::before, html.vdm-list-lines .vdm-items > li:has(> .is-hot, > .is-sel) + li::before { opacity: 0; }
+@media (hover: hover) and (pointer: fine) {
+  html.vdm-list-lines .vdm-items > li:has(> .vdm-item:hover)::before, html.vdm-list-lines .vdm-items > li:has(> .vdm-item:hover) + li::before { opacity: 0; }
+}
+
+/* the way into the dashboard (2026-12-19): a quiet text link under the total, the long version of that figure. It sits
+   outside the total box, so it stays when the box is closed, and above the search, so the phone sheet shows it at peek. */
+.vdm-dash { display: flex; align-items: center; gap: 6px; width: max-content; min-height: 28px; margin: -8px 0 8px -8px; padding: 4px 8px; border-radius: var(--r-m);
+  font: 500 14px/20px var(--f-body); color: #fff; text-decoration: none; white-space: nowrap; transition: background-color var(--t-fast) ease, transform var(--t-press) var(--ease); }
+.vdm-dash svg.i { color: var(--g-dim, var(--aa-tx-2)); transition: transform var(--t-fast) var(--ease); }
+.vdm-dash:active { transform: scale(0.97); }
+.vdm-total[hidden] + .vdm-dash { margin-top: 0; }
+@media (hover: hover) and (pointer: fine) {
+  .vdm-dash:hover { background: var(--g-ctl, var(--aa-bg-2)); }
+  .vdm-dash:hover svg.i { transform: translateX(2px); color: #fff; }
+}
+@media (max-width: 767px) {
+  .vdm-dash { min-height: 44px; margin: -12px 0 4px -8px; }
+  .vdm-total[hidden] + .vdm-dash { margin-top: -4px; }
+}
+@media (prefers-reduced-motion: reduce) { .vdm-dash:hover svg.i { transform: none; } }
+/* Project Dashboard as its own long button under Show All Projects / Reset View (owner, 2026-12-21: "It should be its own
+   little button, maybe under show all products and reset view. Like one long button the size of like the search would be
+   great"): the full width of the search field, the same glass and type as the two buttons above it so the three read as one
+   set, a green edge and a faint green fill because it leads somewhere, the arrow at its right end. */
+.vdm-actions + .vdm-dash { display: flex; justify-content: space-between; width: auto; height: 40px; min-height: 0; margin: -8px 0 16px; padding: 0 14px 0 16px;
+  border-radius: 12px; background: rgba(91, 167, 39, 0.20); box-shadow: inset 0 0 0 1px rgba(91, 167, 39, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  font: 500 14px/1 var(--f-body); color: #fff; }
+.vdm-actions + .vdm-dash svg.i { color: #fff; }
+.vdm-actions + .vdm-dash:active { transform: scale(0.98); background: rgba(91, 167, 39, 0.45); }
+@media (hover: hover) and (pointer: fine) {
+  .vdm-actions + .vdm-dash:hover { background: rgba(91, 167, 39, 0.35); box-shadow: inset 0 0 0 1px rgba(91, 167, 39, 1), inset 0 1px 0 rgba(255, 255, 255, 0.12); }
+}
+@media (max-width: 767px) {
+  .vdm-actions + .vdm-dash { height: 44px; margin: -4px 0 12px; }
+}
+
+/* ======================================================= the project dots (quiet is the standard, owner 2026-12-21)
+   vdm-dots-plain (on <html> unless the address says &dots=key or &dots=old): the live site's dots. One drawing per
+   category colour, 14 px on every screen, a 1.5 px white edge, no dark centre for planned, no groups.
+   vdm-dots-quiet on top of it (no switch, or &dots=quiet): the same dots drawn quieter. Hover (1.3) and the open project (1.4) grow a dot. */
+html.vdm-dots-plain .vdm-dot, html.vdm-dots-plain .vdm-m.is-planned .vdm-dot { left: -7px; top: -7px; width: 14px; height: 14px; background: var(--c); box-shadow: 0 0 0 1.5px #fff, 0 1px 3px rgba(0, 0, 0, 0.55); }
+html.vdm-dots-plain .vdm-dot::before { inset: -6px; }
+/* quiet: 10 px, a thinner ring, a softer shadow and a little less strength at rest; full strength and the full ring when
+   hovered, open, or when its category is open */
+/* --dz (ui.js) eases from 0 to 1 between zoom 11.5 and 12.5: closer in, every dot rests at full strength with the full ring */
+html.vdm-dots-quiet .vdm-dot, html.vdm-dots-quiet .vdm-m.is-planned .vdm-dot { left: -5px; top: -5px; width: 10px; height: 10px; opacity: calc(0.88 + 0.12 * var(--dz, 0));
+  box-shadow: 0 0 0 calc(1px + 0.5px * var(--dz, 0)) rgba(255, 255, 255, calc(0.85 + 0.15 * var(--dz, 0))), 0 1px calc(2px + 1px * var(--dz, 0)) rgba(0, 0, 0, calc(0.4 + 0.15 * var(--dz, 0))); transition: transform var(--t-fast) var(--ease), opacity var(--t-fast) ease, box-shadow var(--t-fast) ease; }
+html.vdm-dots-quiet .vdm-dot::before { inset: -8px; }
+html.vdm-dots-quiet .vdm-m.is-hot .vdm-dot, html.vdm-dots-quiet .vdm-m.is-sel .vdm-dot, html.vdm-dots-quiet .vdm-marks.has-cat .vdm-dot { opacity: 1; box-shadow: 0 0 0 1.5px #fff, 0 1px 3px rgba(0, 0, 0, 0.55); }
+html.vdm-dots-quiet .vdm-m.is-sel::before { left: -12px; top: -12px; width: 24px; height: 24px; }
+html.vdm-dots-quiet .vdm-lab::after { height: 17px; }   /* the leader reaches the smaller dot's edge */
+/* the hover card over a pile: every project under the pointer, its own colour and status mark, and how to choose */
+.vdm-card-h { font-size: 12px; line-height: 16px; font-weight: 500; letter-spacing: 0.02em; color: #4b5563; }
+.vdm-card-l { list-style: none; margin: 4px 0 0; padding: 0; }
+.vdm-card-l li { display: flex; align-items: flex-start; gap: 8px; padding: 3px 0; font-size: 14px; line-height: 18px; font-weight: 500; color: #111827; text-wrap: balance; }
+.vdm-card-l .vdm-g { width: 10px; height: 10px; margin-top: 4px; box-shadow: none; }   /* the same mark, the same size, as in the chooser */
+.vdm-card-l .vdm-g.is-planned { background: #fff; box-shadow: inset 0 0 0 2.5px var(--c); }
+.vdm-card-l li.is-more { padding-left: 18px; font-size: 12px; font-weight: 400; color: #4b5563; }
+.vdm-card-k { margin-top: 8px; padding-top: 8px; border-top: 1px solid #e5e7eb; font-size: 12px; line-height: 16px; color: #4b5563; }
+/* the chooser a click on a pile opens: a small list beside the pile in the glass family (a plain fill, no blur of its own) */
+.vdm-pick { position: fixed; z-index: var(--z-card); left: 0; top: 0; width: 272px; max-height: min(360px, 60dvh); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 6px;
+  border-radius: 16px; background: #0b0f14; box-shadow: var(--g-rim, inset 0 0 0 1px var(--aa-edge)), 0 12px 32px rgba(0, 0, 0, 0.45); transition: opacity var(--t-fast) ease; }
+.vdm-pick[hidden] { display: none; }
+.vdm-pick.is-pre { opacity: 0; transition: none; }
+.vdm-pick-h { padding: 6px 10px 4px; font-size: 12px; line-height: 16px; font-weight: 500; letter-spacing: 0.02em; color: var(--g-dim, var(--aa-tx-2)); }
+.vdm-pick ul { list-style: none; margin: 0; padding: 0; }
+.vdm-pick button { display: grid; grid-template-columns: 10px 1fr; column-gap: 10px; align-items: start; width: 100%; padding: 8px 10px; border: 0; border-radius: 10px; background: transparent; text-align: left; color: #fff;
+  transition: background-color var(--t-fast) ease, transform var(--t-press) var(--ease); }
+.vdm-pick button:active { transform: scale(0.98); background: rgba(255, 255, 255, 0.14); }
+.vdm-pick .vdm-g { margin-top: 4px; }
+.vdm-pick-t { display: block; min-width: 0; }
+.vdm-pick-t b { display: block; font-size: 14px; line-height: 18px; font-weight: 500; text-wrap: balance; overflow-wrap: break-word; }
+.vdm-pick-t span { display: block; margin-top: 2px; font-size: 12px; line-height: 16px; color: var(--g-dim, var(--aa-tx-2)); font-variant-numeric: tabular-nums; }
+@media (hover: hover) and (pointer: fine) { .vdm-pick button:hover { background: rgba(255, 255, 255, 0.1); } }
+@media (max-width: 767px) {
+  /* the drawing stays 14 px (quiet 10); the tap target is larger on a phone */
+  html.vdm-dots-plain .vdm-dot::before { inset: -11px; }
+  html.vdm-dots-quiet .vdm-dot::before { inset: -13px; }
+  .vdm-pick { width: min(300px, calc(100vw - 16px)); }
+  .vdm-pick button { min-height: 44px; padding: 10px; }
+  .vdm-pick-t b { font-size: 16px; line-height: 22px; }
+  .vdm-pick .vdm-g { margin-top: 6px; }
+}
+
+/* key: a group is the same dot grown to hold its number, in its category's colour, slate when the categories are mixed */
+html.vdm-dots-key .vdm-cl > button { left: -10px; top: -10px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--c, #4f5b6b);
+  box-shadow: 0 0 0 1.5px #fff, 0 1px 4px rgba(0, 0, 0, 0.6); font: 700 12px/20px var(--f-body); color: #fff; text-shadow: 0 1px 1px rgba(0, 0, 0, 0.35); }
+html.vdm-dots-key .vdm-cl.is-wide > button { left: -12px; min-width: 24px; }
+html.vdm-dots-key .vdm-cl[data-cat="mixed"] > button { box-shadow: 0 0 0 1.5px #fff, inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 1px 4px rgba(0, 0, 0, 0.6); }
+html.vdm-dots-key .vdm-cl[data-cat="transportation"] > button { color: #0b0f14; text-shadow: none; }
+html.vdm-dots-key .vdm-cl > button::before { inset: -8px; }
+@media (hover: hover) and (pointer: fine) {
+  html.vdm-dots-key .vdm-cl > button:hover { background: var(--c, #4f5b6b); filter: brightness(1.12); box-shadow: 0 0 0 2px #fff, 0 1px 5px rgba(0, 0, 0, 0.6); }
+}
+/* the key itself: one quiet pill on the map, bottom left beside the menu (ui.js sets its left edge); on a phone under the title */
+.vdm-key { position: fixed; z-index: var(--z-ctrl); left: 376px; bottom: 16px; display: flex; align-items: center; gap: 16px; height: 32px; padding: 0 14px; border-radius: 999px; pointer-events: none;
+  background: rgba(11, 15, 20, 0.82); box-shadow: var(--g-rim, inset 0 0 0 1px var(--aa-edge)), 0 6px 18px rgba(0, 0, 0, 0.3); font: 500 12px/1 var(--f-body); color: #fff; white-space: nowrap; }
+.vdm-key-i { display: inline-flex; align-items: center; gap: 6px; }
+.vdm-key-g { flex: none; width: 10px; height: 10px; border-radius: 50%; background: #b4bcc8; box-shadow: 0 0 0 1.5px #fff; font-style: normal; }
+.vdm-key-g.is-planned { background: #0b0f14; box-shadow: inset 0 0 0 2.5px #b4bcc8, 0 0 0 1.5px #fff; }
+.vdm-key-g.is-several { width: 18px; height: 18px; display: grid; place-items: center; background: #4f5b6b; box-shadow: 0 0 0 1.5px #fff, inset 0 1px 0 rgba(255, 255, 255, 0.22); font: 700 12px/1 var(--f-body); }
+@media (max-width: 767px) {
+  .vdm-key { left: 12px; top: calc(72px + var(--safe-t)); bottom: auto; height: 30px; gap: 12px; padding: 0 12px; }
+}
+@media (prefers-reduced-transparency: reduce) { .vdm-key, .vdm-pick { background: var(--aa-bg); } }
+
+/* ======================================================= places in the search (2026-12-19): matching place names in their own
+   short group above the projects, on the menu's grid (a pin on the marker column, the name on the text column, its kind
+   at the right edge where the counts sit) */
+.vdm-places { padding: 8px 0; border-bottom: 1px solid var(--aa-line); }
+html.vdm-glass .vdm-places { border-bottom-color: rgba(255, 255, 255, 0.14); }
+.vdm-places-h { margin: 4px 0; font: 500 12px/16px var(--f-body); letter-spacing: 0.06em; text-transform: uppercase; color: var(--g-dim, var(--aa-tx-3)); }
+.vdm-places ul { list-style: none; margin: 0; padding: 0; }
+.vdm-place { display: grid; grid-template-columns: var(--mark-col) 1fr auto; column-gap: var(--col-gap); align-items: center; width: calc(100% + 16px); margin: 0 -8px; min-height: 40px; padding: 6px 8px;
+  border: 0; border-radius: 10px; background: transparent; text-align: left; color: #fff; transition: background-color var(--t-fast) ease, transform var(--t-press) var(--ease); }
+.vdm-place:active { transform: scale(0.98); background: rgba(255, 255, 255, 0.16); }
+#vdm-ui .vdm-place svg.i { justify-self: center; color: var(--g-dim, var(--aa-tx-2)); }
+.vdm-place-n { min-width: 0; font-size: 14px; line-height: 18px; font-weight: 500; text-wrap: balance; overflow-wrap: break-word; }
+.vdm-place-k { font-size: 12px; line-height: 16px; color: var(--g-dim, var(--aa-tx-3)); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.vdm-place mark { background: none; color: #fff; text-decoration: underline; text-decoration-color: var(--t-tourism); text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
+/* the row lit by the arrow keys: the same as a hovered row */
+.vdm-place.is-kbd, .vdm-item.is-kbd { background: var(--g-ctl-hi, var(--aa-bg-2)); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.32); color: #fff; }
+html.vdm-list-cards .vdm-item.is-card.is-kbd { background: rgba(255, 255, 255, 0.13); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.32); }
+@media (hover: hover) and (pointer: fine) { .vdm-place:hover { background: var(--g-ctl-hi, var(--aa-bg-2)); } }
+@media (max-width: 767px) {
+  .vdm-place { min-height: 48px; }
+  .vdm-place-n { font-size: 16px; line-height: 22px; }
+  .vdm-place-k { font-size: 14px; line-height: 20px; }
+}
+/* the chosen place, marked once: a soft white ring that grows in, holds and fades (a still ring in pictures) */
+.vdm-ringw { position: absolute; left: 0; top: 0; will-change: transform; z-index: -1; }
+.vdm-ringw[hidden] { display: none; }
+/* large and soft, so it reads as "around here" rather than a target on one building */
+.vdm-ring { position: absolute; left: -60px; top: -60px; width: 120px; height: 120px; border-radius: 50%; opacity: 0;
+  background: radial-gradient(closest-side, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0.04) 70%, rgba(255, 255, 255, 0) 100%);
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.55), 0 0 0 10px rgba(255, 255, 255, 0.07), 0 0 40px 10px rgba(255, 255, 255, 0.16), inset 0 0 32px rgba(255, 255, 255, 0.14); }
+.vdm-ringw.is-on .vdm-ring { animation: vdm-ring 2600ms var(--ease) forwards; }
+@keyframes vdm-ring { 0% { opacity: 0; transform: scale(0.6); } 18% { opacity: 1; transform: scale(1); } 70% { opacity: 1; transform: scale(1.04); } 100% { opacity: 0; transform: scale(1.18); } }
+html.vdm-shot .vdm-ringw.is-on .vdm-ring { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .vdm-ring { transition: opacity 300ms ease; } .vdm-ringw.is-on .vdm-ring { opacity: 1; } }
+
+/* ---------- the Project Dashboard as a layer over the live map (app/ui/ui.js, dashOpen): one frame over the whole
+   window, above the menu and the map's names, below the opening card.
+   The move (2026-12-21): the glass comes in by opacity over 360 ms on the house ease-out and leaves in 220 ms; while it
+   is in (html.vdm-dash-on) the map's own interface eases away under it, and html.vdm-dash-back gives the way back the
+   same short timing, 40 ms behind the glass, once the words are nearly gone, so the glass and the menu cross with no bare map between them and no words over the menu. Opacity only, each piece on its own (never on #vdm-ui or .vdm-side itself in glass, which would
+   cut the menu's blur off mid-fade). Reduced motion: a plain short fade of the glass, the interface stays. */
+.vdm-dashlayer { position: fixed; inset: 0; z-index: 900; background: rgba(9, 12, 17, 0.5); -webkit-backdrop-filter: blur(12px) saturate(1.2); backdrop-filter: blur(12px) saturate(1.2); opacity: 0; transition: opacity 220ms var(--ease); will-change: opacity; }
+/* the dashboard is one glass sheet: the paused map shows through it, dark and soft. Where a browser cannot blur, the sheet is nearly solid so text stays readable. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .vdm-dashlayer { background: rgba(9, 12, 17, 0.94); } }
+.vdm-dashlayer.is-on { opacity: 1; transition-duration: 360ms; }
+/* hidden, the frame keeps its size and layout (visibility, not display), so opening never makes the dashboard lay
+   itself out and draw its charts again in the middle of the move */
+.vdm-dashlayer[hidden] { display: block; visibility: hidden; }
+.vdm-dashlayer iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: transparent; color-scheme: dark; transition: opacity 200ms var(--ease); }
+.vdm-dashlayer.is-loading iframe { opacity: 0; }
+/* closing, the dashboard's words leave first (90 ms, the house ease-out, nearly gone by 50 ms), ahead of the glass, so they never sit faintly over the returning menu */
+.vdm-dashlayer:not(.is-on) iframe { opacity: 0; transition: opacity 90ms var(--ease); }
+/* the waiting line shows only when the frame is slow (after 450 ms), and goes softly when the dashboard is ready */
+.vdm-dashlayer-wait { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; font: 500 14px/20px Roboto, "Helvetica Neue", Arial, sans-serif; color: rgba(255, 255, 255, 0.62); opacity: 0; transition: opacity 160ms ease; }
+.vdm-dashlayer.is-on.is-loading .vdm-dashlayer-wait { opacity: 1; transition: opacity 240ms ease 450ms; }
+@media (prefers-reduced-motion: no-preference) {
+  html.vdm-dash-on .vdm-side::before, html.vdm-dash-on .vdm-side::after, html.vdm-dash-on .vdm-side > *, html.vdm-dash-on:not(.vdm-glass) .vdm-side,
+  html.vdm-dash-on .vdm-marks, html.vdm-dash-on .vdm-ctrl > *, html.vdm-dash-on .vdm-mbrand, html.vdm-dash-on .vdm-key, html.vdm-dash-on .vdm-pick { opacity: 0; transition: opacity 200ms var(--ease); }
+  html.vdm-dash-back .vdm-side::before, html.vdm-dash-back .vdm-side::after, html.vdm-dash-back .vdm-side > *, html.vdm-dash-back:not(.vdm-glass) .vdm-side,
+  html.vdm-dash-back .vdm-marks, html.vdm-dash-back .vdm-ctrl > *, html.vdm-dash-back .vdm-mbrand, html.vdm-dash-back .vdm-key, html.vdm-dash-back .vdm-pick { transition: opacity 200ms var(--ease) 40ms; }
+  /* opened while the map's opening is still raising the interface (html.vdm-intro-ui, whose rules in app/modules/intro.js
+     carry !important): the same easing away, made to win there too, so no menu shows through the glass */
+  html:root.vdm-dash-on.vdm-intro-ui .vdm-side::before, html:root.vdm-dash-on.vdm-intro-ui .vdm-side::after, html:root.vdm-dash-on.vdm-intro-ui .vdm-side > *, html:root.vdm-dash-on.vdm-intro-ui:not(.vdm-glass) .vdm-side,
+  html:root.vdm-dash-on.vdm-intro-ui .vdm-marks, html:root.vdm-dash-on.vdm-intro-ui .vdm-ctrl > *, html:root.vdm-dash-on.vdm-intro-ui .vdm-mbrand, html:root.vdm-dash-on.vdm-intro-ui .vdm-key, html:root.vdm-dash-on.vdm-intro-ui .vdm-pick { opacity: 0 !important; transition: opacity 200ms var(--ease) !important; }
+  html:root.vdm-glass.vdm-dash-on.vdm-intro-ui .vdm-side { box-shadow: none !important; transition: box-shadow 200ms var(--ease) !important; }
+  /* the glass menu's own shadow leaves with it, so no dark halo stays under the sheet */
+  html.vdm-glass.vdm-dash-on .vdm-side { box-shadow: none; transition: box-shadow 200ms var(--ease); }
+  html.vdm-glass.vdm-dash-back .vdm-side { transition: box-shadow 200ms var(--ease) 40ms; }
+}
+@media (prefers-reduced-motion: reduce) { .vdm-dashlayer, .vdm-dashlayer.is-on { transition: opacity 160ms ease; } .vdm-dashlayer iframe { transition: opacity 160ms ease; } }
+
+/* ---------- dev mode (app/ui/ui.js, devInit): the hidden door, the Approvals button and its layer (2026-12-21 night)
+   This hides the door; it does not lock it (see ui.js). Nothing here shows unless dev mode is on, except touch-action on
+   the logos, which only stops a quick run of taps from zooming the page on a phone and changes nothing to the eye. */
+.vdm-brand img, .vdm-mbrand img { touch-action: manipulation; }
+/* "Approvals": the long shape of the Project Dashboard button above it, the plain glass of Show All Projects (no green: a
+   tool, not a place for visitors), a small count at its right end when one is known */
+.vdm-appr { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 40px; margin: -8px 0 16px; padding: 0 10px 0 16px;
+  border-radius: var(--r-m); background: transparent; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.72);
+  font: 500 14px/1 var(--f-body); color: #fff; text-decoration: none; white-space: nowrap;
+  transition: background-color var(--t-fast) ease, box-shadow var(--t-fast) ease, transform var(--t-press) var(--ease); }
+html.vdm-glass .vdm-appr { border-radius: 12px; background: var(--g-ctl); box-shadow: inset 0 0 0 1px var(--g-ctl-edge), inset 0 1px 0 rgba(255, 255, 255, 0.12); }
+.vdm-appr:active { transform: scale(0.98); }
+.vdm-appr-n { min-width: 22px; height: 22px; padding: 0 7px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center;
+  background: rgba(255, 255, 255, 0.16); font: 600 12px/1 var(--f-body); color: #fff; font-variant-numeric: tabular-nums; }
+.vdm-appr-n[hidden] { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .vdm-appr:hover { background: var(--g-ctl-hi, rgba(255, 255, 255, 0.13)); }
+}
+@media (max-width: 767px) { .vdm-appr { height: 44px; margin: -4px 0 12px; } }
+/* the one line that says the door flipped: menu type on the menu's dark glass, fades after 2 s */
+.vdm-devnote { position: fixed; z-index: 950; left: 50%; top: 16px; transform: translateX(-50%); padding: 8px 14px; border-radius: 12px;
+  background: rgba(11, 15, 20, 0.86); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14), 0 8px 24px rgba(0, 0, 0, 0.35);
+  font: 500 14px/20px var(--f-body); color: #fff; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 300ms ease; }
+.vdm-devnote.is-on { opacity: 1; transition-duration: 160ms; }
+@media (max-width: 767px) { .vdm-devnote { top: calc(68px + var(--safe-t, 0px)); } }
+/* the Approvals layer: the dashboard layer's twin, the same glass, timings and place in the stack; the map pauses and the
+   menu eases away through the dashboard's own classes on <html> (vdm-dash-on, vdm-dash-back), whose rules stay as they are */
+.vdm-approvelayer { position: fixed; inset: 0; z-index: 900; background: rgba(9, 12, 17, 0.5); -webkit-backdrop-filter: blur(12px) saturate(1.2); backdrop-filter: blur(12px) saturate(1.2); opacity: 0; transition: opacity 220ms var(--ease); will-change: opacity; }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .vdm-approvelayer { background: rgba(9, 12, 17, 0.94); } }
+.vdm-approvelayer.is-on { opacity: 1; transition-duration: 360ms; }
+/* hidden by visibility, never display: none, so the page in the frame keeps its layout */
+.vdm-approvelayer[hidden] { display: block; visibility: hidden; }
+.vdm-approvelayer iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: transparent; color-scheme: dark; transition: opacity 200ms var(--ease); }
+.vdm-approvelayer.is-loading iframe { opacity: 0; }
+.vdm-approvelayer:not(.is-on) iframe { opacity: 0; transition: opacity 90ms var(--ease); }
+.vdm-approvelayer-wait { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; font: 500 14px/20px Roboto, "Helvetica Neue", Arial, sans-serif; color: rgba(255, 255, 255, 0.62); opacity: 0; transition: opacity 160ms ease; }
+.vdm-approvelayer.is-on.is-loading .vdm-approvelayer-wait { opacity: 1; transition: opacity 240ms ease 450ms; }
+@media (prefers-reduced-motion: reduce) { .vdm-approvelayer, .vdm-approvelayer.is-on { transition: opacity 160ms ease; } .vdm-approvelayer iframe { transition: opacity 160ms ease; } .vdm-devnote { transition: none; } }
+/* dev mode: the projects added after the partner's original list (ui.js, isAdded). A quiet pill in the menu's small type,
+   the plain glass with a thin light edge, never wrapping; and a thin light ring round the dot, outside the dot's own ring,
+   so the dot keeps its size and its category colour */
+.vdm-added { display: inline-flex; align-items: center; align-self: flex-start; width: max-content; max-width: 100%; height: 20px; margin: 4px 0 0; padding: 0 8px; box-sizing: border-box;
+  border-radius: 999px; background: rgba(255, 255, 255, 0.08); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.34);
+  font: 500 12px/1 var(--f-body); letter-spacing: 0.01em; color: rgba(255, 255, 255, 0.9); white-space: nowrap; }
+.vdm-item > .vdm-added { display: flex; }
+.vdm-detail .vdm-scroll > .vdm-added { display: flex; margin: 0 0 12px; }
+html.vdm-dev .vdm-m.is-added .vdm-dot::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.85); pointer-events: none; }
+
+/* the credit of a picture that is not the partner's own (the list's optional photo_credit): one quiet line under the photo */
+.vdm-credit-line { margin: 6px 2px 0; font: 400 12px/16px var(--f-body); color: var(--g-dim, var(--aa-tx-2)); text-wrap: balance; }

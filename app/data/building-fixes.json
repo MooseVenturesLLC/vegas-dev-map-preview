@@ -1,0 +1,46 @@
+{
+  "about": "Sourced height corrections for buildings the open map data draws with no height. Read by modules/buildings.js (passed to buildings.worker.js applyFixes): the smallest footprint containing an entry's point takes its height_m; failing that, the nearest footprint within 4 m. Every height comes from the source named in its entry, never a guess. Added by the weekly zip code build (week 1, downtown, zip code 89101, 2026-12-21). Page: app/dev/zip/week-1-downtown.html.",
+  "faa_source": {
+    "name": "Federal Aviation Administration, Aeronautical Information Services: Digital Obstacle File (public record)",
+    "url": "https://services6.arcgis.com/ssFJjBXIUyZDrSYZ/arcgis/rest/services/Digital_Obstacle_File/FeatureServer/0",
+    "read": "2026-12-21",
+    "what_it_gives": "AGL: the structure's highest point above ground level, in feet. Only entries the FAA marks verified (status O) are used. Metres = feet x 0.3048, rounded to 0.1 m."
+  },
+  "buildings": [
+    {
+      "name": "Plaza Hotel and Casino, south tower",
+      "point": [-115.1475, 36.170833],
+      "height_m": 84.4,
+      "was": "open map data: no height (render_height 5); OpenStreetMap way 206291998 (building part, no height tag)",
+      "source": "FAA Digital Obstacle File, obstacle 32-000141, BLDG, AGL 277 ft, verified, action date 2014 day 152 (1 June 2014); read 2026-12-21"
+    },
+    {
+      "name": "Plaza Hotel and Casino, north tower",
+      "point": [-115.146944, 36.171944],
+      "height_m": 77.4,
+      "was": "open map data: no height (render_height 5); OpenStreetMap way 34000107 (building part, no height tag)",
+      "source": "FAA Digital Obstacle File, obstacle 32-000114, BLDG, AGL 254 ft, verified, action date 2014 day 152 (1 June 2014); read 2026-12-21"
+    },
+    {
+      "name": "Bank of America Plaza (300 South 4th Street)",
+      "point": [-115.143889, 36.167222],
+      "height_m": 76.5,
+      "was": "open map data: no height (render_height 5); OpenStreetMap way 180483375 (no height tag)",
+      "source": "FAA Digital Obstacle File, obstacle 32-000110, BLDG, AGL 251 ft, verified, action date 2014 day 152 (1 June 2014); read 2026-12-21"
+    },
+    {
+      "name": "El Cortez Hotel and Casino, hotel tower",
+      "point": [-115.138617, 36.169592],
+      "height_m": 66.4,
+      "was": "open map data: no height (render_height 5); OpenStreetMap way 206147655 (building part, no height tag). The point is the part's centre; the FAA's own point (36.169444, -115.138611) lies about 16 m south of it, just outside the part's outline as the open map data draws it.",
+      "source": "FAA Digital Obstacle File, obstacle 32-000120, BLDG, AGL 218 ft, verified, FAA study 1982AWP00672OE, action date 2014 day 152 (1 June 2014); read 2026-12-21"
+    },
+    {
+      "name": "Lloyd D. George U.S. Courthouse (333 Las Vegas Boulevard South)",
+      "point": [-115.14302, 36.16653],
+      "height_m": 29.3,
+      "was": "open map data: no height (render_height 5); OpenStreetMap way 206147645 (no height tag)",
+      "source": "United States Courts, 'Courthouses Win Architectural Awards', https://www.uscourts.gov/news/2016/11/15/courthouses-win-architectural-awards, published 2016-11-15, read 2026-12-21: 'the eight-story Lloyd D. George Courthouse'. Metres = 8 storeys x 3.66 m, the same rule the open map data uses to turn storeys into height (our conversion, not the source's figure)."
+    }
+  ]
+}
