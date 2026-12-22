@@ -510,7 +510,7 @@
     var TM = { start: 0, win: [], bad: 0, good: 0, upUsed: false, down: 0, log: [] }, ORDER = ['full', 'balanced', 'light'], lastT = 0;
     function tierTick() {
       var now = performance.now(), dt = now - lastT; lastT = now;
-      if (SHOT || Q.get('tier') || !ctx.scene || document.hidden || VX.paused) return;
+      if (SHOT || VDM.levelHeld /* site controls */ || Q.get('tier') || !ctx.scene || document.hidden || VX.paused) return;
       if (!TM.start) { TM.start = now + 1500; TM.built = Math.round(now); return; }   // the model has just been built
       if (now < TM.start) return;
       if (dt > 500 || dt <= 0) { TM.win.length = 0; TM.w0 = now; return; }

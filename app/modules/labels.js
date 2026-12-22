@@ -203,7 +203,7 @@
     function lines(st, text) {
       var k = 'L|' + st.font + '|' + text; if (measureCache[k]) return measureCache[k];
       var one = measure(st, text), out = [one], words = text.split(' ');
-      var maxW = st.big ? 999 : st.up ? 150 : 140;
+      var maxW = (st.big ? 999 : st.up ? 150 : 140) * (LK.placeK || 1);   /* site controls: placeK */
       if (one.w > maxW && words.length > 1) {
         var best = null;
         for (var i = 1; i < words.length; i++) {
@@ -310,6 +310,7 @@
       var out = [], root = document.getElementById('vdm-ui'); pickNow = false;
       function rect(el, pad) { if (!el) return; var r = el.getBoundingClientRect(); if (r.width > 0 && r.height > 0) out.push([r.left - pad, r.top - pad, r.right + pad, r.bottom + pad]); }
       if (root && getComputedStyle(root).visibility !== 'hidden' && root.style.display !== 'none') {
+        rect(root.querySelector('.sc-panel'), 8);   /* site controls */
         rect(root.querySelector('.vdm-side'), 8); rect(root.querySelector('.vdm-ctrl'), 8); rect(root.querySelector('.vdm-mbrand'), 8);
         var key = root.querySelector('.vdm-key'); if (key) rect(key, 6);
         var card = root.querySelector('.vdm-card.is-on'); if (card) rect(card, 4);
@@ -744,6 +745,7 @@
       var kind = pre === 'I-' ? 'i' : pre === 'US' ? 'us' : 'st';
       g.font = SHIELD_FONT; var tw = g.measureText(num).width;
       var w = Math.max(kind === 'st' ? 20 : 17, Math.ceil(tw + (kind === 'st' ? 9 : 8))), h = kind === 'st' ? 14 : 17;
+      if (LK.shieldK) { var sk = LK.shieldK; w = Math.max(Math.round((kind === 'st' ? 20 : 17) * sk), Math.ceil(tw + 9 * sk)); h = Math.round(h * sk); }   /* site controls */
       return (shieldCache[ref] = { kind: kind, num: num, w: w, h: h });
     }
     function shieldPath(x0, y0, w, h, kind) {
@@ -830,16 +832,18 @@
       if (!occWant) OCC.on = false;
       else if (readOcc) occRead(true);   // otherwise the last read (from the last resting view) is kept: it is judged with the camera it was drawn from
       occSave();
-      placeNames(dt);
+      if (LK.places !== false) placeNames(dt);   /* site controls */
       addModelRegion();   // after the area names: they stay as they were; street names and shields give way to the open model
       tallGrid = {}; tallOn = false; tallMore = false; stats.tall = stats.tallPts = 0;
       if (Object.keys(roads).length && cz > 11.9) {
         addTallRegion();   // and to every tall building in view
-        placeShields(dt);
+        if (LK.shields !== false) placeShields(dt);   /* site controls */
+        if (LK.streets !== false) {   /* site controls */
         placeStreets(1, 2, dt, PHONE ? 6 : 12);
         placeStreets(3, 4, dt, PHONE ? 4 : 8);
         placeStreets(0, 0, dt, PHONE ? 2 : 3);
         placeStreets(5, 5, dt, PHONE ? 4 : 8);
+        }
       }
       /* forget fades not seen for a while */
       if (frameN % 120 === 0) for (var k in fade) if (frameN - fade[k].seen > 240) delete fade[k];
@@ -885,9 +889,21 @@
       stats.nFollow++; stats.msFollow += t2 - t0; stats.msPaint += t2 - t1;
     }
 
+    /* site controls: names, shields and street names on or off and their size (1 = as designed). look({}) puts all back. */
+    var LK = {}, ST0 = null, SF0 = SHIELD_FONT;
+    function look(o) {
+      if (!ST0) { ST0 = {}; for (var n in ST) ST0[n] = { font: ST[n].font, size: ST[n].size }; }
+      LK = o || {};
+      for (var k in ST) { if (!ST0[k].font) continue; var f = (ST[k].street ? LK.streetK : LK.placeK) || 1, sz = Math.round(ST0[k].size * f * 2) / 2;
+        ST[k].size = sz; ST[k].font = ST0[k].font.replace(/[\d.]+px/, sz + 'px'); }
+      SHIELD_FONT = SF0.replace(/[\d.]+px/, (9 * (LK.shieldK || 1)).toFixed(1) + 'px');
+      measureCache = {}; offCache = {}; shieldCache = {}; for (var d in fade) fade[d].off = null;
+      dirty = true; ask(false);
+    }
+
     var lastObstSig = '', movingNow = false, occN = -9;
     /* show(false) fades every name out (for an opening move, say), show(true) brings them back */
-    VDM.labels = { stats: stats, canvas: cv, redraw: function () { dirty = true; ask(false); },
+    VDM.labels = { look: look /* site controls */, stats: stats, canvas: cv, redraw: function () { dirty = true; ask(false); },
       show: function (on, ms) { cv.style.transition = 'opacity ' + (ms == null ? 400 : ms) + 'ms ease'; cv.style.opacity = on === false ? '0' : '1'; } };
     var self = this;
     /* a resize clears the canvas: lay out again at once (the picture tool grows its window just before the picture, and
@@ -937,7 +953,7 @@
       if (m) for (var el = m.firstElementChild; el; el = el.nextElementSibling) { if (el.hidden) continue; n++; if (el.classList.contains('is-lab')) lab++;
         var t = el.style.transform || ''; for (var q = 0; q < t.length; q++) h = (h * 31 + t.charCodeAt(q)) | 0; }
       var side = root.querySelector('.vdm-side'), card = root.querySelector('.vdm-card.is-on'), pick = root.querySelector('.vdm-pick:not([hidden])');
-      return n + ':' + lab + ':' + h + ':' + (side ? side.getAttribute('data-view') + side.getAttribute('data-sheet') + side.offsetWidth + 'x' + side.offsetHeight : '') + ':' + (card ? card.style.transform : '') + ':' + root.style.opacity + root.style.visibility +
+      return (root.querySelector('.sc-panel') ? 'sc' : '') /* site controls */ + n + ':' + lab + ':' + h + ':' + (side ? side.getAttribute('data-view') + side.getAttribute('data-sheet') + side.offsetWidth + 'x' + side.offsetHeight : '') + ':' + (card ? card.style.transform : '') + ':' + root.style.opacity + root.style.visibility +
         ':' + (pick ? pick.style.transform + pick.offsetWidth + 'x' + pick.offsetHeight : '-');
     }
   }, frame: function (ctx, dt) { if (this._frame) this._frame(ctx, dt); } });

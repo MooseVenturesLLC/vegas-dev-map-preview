@@ -29,7 +29,7 @@
     var f = d.fmt, esc = f.esc;
     el.classList.add('vc-sizes');
     var P = d.projects || [], n = P.length;
-    var catName = d.cat ? d.catLabel(d.cat) + ' ' : '';
+    var catName = d.cat ? f.esc(d.catLabel(d.cat)) /* site controls: esc */ + ' ' : '';
     var sized = P.filter(function (p) { return typeof p.sqft === 'number' && p.sqft > 0; })
       .sort(function (a, b) { return b.sqft - a.sqft || a.name.localeCompare(b.name); });
     var k = sized.length, rest = n - k;

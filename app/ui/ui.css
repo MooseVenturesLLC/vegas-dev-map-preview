@@ -66,6 +66,7 @@ html.vdm-shot *, html.vdm-shot *::before, html.vdm-shot *::after { transition: n
 /* ======================================================= the menu (laptop: the left column) */
 .vdm-side { position: fixed; z-index: var(--z-side); left: 0; top: 0; bottom: 0; width: var(--side-w); background: var(--aa-bg); border-right: 1px solid var(--aa-line); display: flex; flex-direction: column; overflow: hidden; }
 .vdm-grip { display: none; }
+.vdm-sheetbox { display: contents; }   /* a box of its own only on a phone (below) */
 .vdm-view { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; transition: opacity var(--t-mid) ease; }
 .vdm-view[hidden] { display: none; }
 .vdm-view.is-pre { opacity: 0; transition: none; }
@@ -297,9 +298,15 @@ html.vdm-shot *, html.vdm-shot *::before, html.vdm-shot *::after { transition: n
 /* ======================================================= phone: the map leads, the menu is a sheet at the bottom */
 @media (max-width: 767px) {
   :root { --pad: 16px; }
+  html { overscroll-behavior: none; }   /* no bounce and no pull-to-refresh of the page under the sheet */
+  .vdm-sheetbox { display: block; position: fixed; inset: 0; z-index: var(--z-side); pointer-events: none; }
   .vdm-side { top: auto; right: 0; width: auto; height: var(--sheet-h, 200px); max-height: calc(100dvh - 48px); border-right: 0; border-radius: 12px 12px 0 0; box-shadow: 0 -1px 0 var(--aa-line), 0 -8px 24px rgba(0,0,0,.4);
-    transition: height 400ms var(--ease-sheet); padding-bottom: 0; }
-  .vdm-side.is-dragging { transition: none; }
+    padding-bottom: 0; pointer-events: auto; }
+  /* the sheet in motion (ui.js, "the phone sheet in motion"): laid out once, as tall as the move needs, then only slid */
+  .vdm-sheetbox.is-moving .vdm-side { max-height: none; will-change: transform; -webkit-user-select: none; user-select: none; }
+  /* a drag from anywhere on the lowest stop, from the handle and from a project's head is the sheet's, never a scroll */
+  .vdm-side[data-sheet="peek"], .vdm-side[data-sheet="peek"] .vdm-scroll, .vdm-dh { touch-action: none; }
+  .vdm-side[data-sheet="peek"] { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   .vdm-grip { display: block; position: relative; flex: none; width: 100%; height: 24px; padding: 0; border: 0; background: transparent; cursor: grab; touch-action: none; }
   .vdm-grip::before { content: ""; position: absolute; left: 0; right: 0; top: -12px; bottom: -8px; }
   .vdm-grip::after { content: ""; position: absolute; left: 50%; top: 10px; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: rgba(255,255,255,.36); transition: background-color var(--t-fast) ease; }
@@ -346,7 +353,7 @@ html.vdm-shot *, html.vdm-shot *::before, html.vdm-shot *::after { transition: n
    On whenever the address names no other look (ui.js puts vdm-glass on <html> before the menu is built, and these rules
    load with ui.css, so the first paint is already glass). &look=clean gives the solid menu above.
    Cost: only two surfaces blur what is behind them: the menu (or the phone sheet) and the zoom group. The blur sits
-   on a layer of fixed size under the menu's content, so the phone sheet changing height never resizes a blurred layer.
+   on a layer of fixed size under the menu's content; while the phone sheet moves there is no blur at all.
    Everything on the glass is a plain translucent fill. Solid where backdrop-filter is missing or transparency is
    turned down. Measured contrast of the dim text is in the round-three report (white at 80 % or more everywhere). */
 html.vdm-glass {
@@ -449,10 +456,13 @@ html.vdm-glass .vdm-facts dd.is-quiet { color: rgba(255, 255, 255, 0.9); }
 html.vdm-glass .vdm-desc { color: rgba(255, 255, 255, 0.92); }
 html.vdm-glass .vdm-card { border-radius: 14px; }
 
-/* phone: the sheet is glass too, inset from the sides; its blur layer is screen tall and only moves, never resizes */
+/* phone: the sheet is glass too, inset from the sides; its blur layer is screen tall, and off while the sheet moves */
 @media (max-width: 767px) {
   html.vdm-glass .vdm-side { left: 8px; right: 8px; bottom: calc(8px + var(--safe-b)); border-radius: var(--g-r); }
-  html.vdm-glass .vdm-side::before { bottom: auto; height: 100dvh; border-radius: var(--g-r) var(--g-r) 0 0; }
+  html.vdm-glass .vdm-side::before { bottom: auto; height: 100dvh; border-radius: var(--g-r) var(--g-r) 0 0; transition: background-color 200ms ease; }
+  /* in motion: plain dark glass, no blur, and the sheet's foot cut to its resting shape */
+  html.vdm-glass .vdm-sheetbox.is-moving { clip-path: inset(0 8px calc(8px + var(--safe-b)) 8px round 0 0 var(--g-r) var(--g-r)); }
+  html.vdm-glass .vdm-sheetbox.is-moving .vdm-side::before { -webkit-backdrop-filter: none; backdrop-filter: none; background-color: rgba(150, 128, 122, 0.96); transition: none; }   /* under the dark tint this comes out as the colour the blurred desert gives it, so starting and stopping hardly show */
   html.vdm-glass .vdm-side[data-view="detail"] .vdm-grip { background: color-mix(in srgb, var(--c) 62%, transparent); }
   html.vdm-glass .vdm-mbrand { border-radius: 16px; background: rgba(11, 15, 20, 0.86); box-shadow: var(--g-rim), 0 8px 24px rgba(0, 0, 0, 0.35); }
   html.vdm-glass .vdm-zoom { border-radius: 16px; }

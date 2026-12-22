@@ -34,7 +34,7 @@
     ctx.on('devmodel-ready', function (e) { if (last && String(last.id) === String(e.id)) place(last); });   // the model arrived after it was selected: move the beam onto it
     ctx.on('select', place = function (p) { last = p;
       clear(); if (!p) { ctx.requestFrame(); return; }
-      var dm = window.VDM && VDM.devmodels && VDM.devmodels.items && VDM.devmodels.items[String(p.id)]; if (dm && dm.at) p = Object.assign({}, p, { lng: dm.at[0], lat: dm.at[1], radius: Math.max(40, Math.min(160, (dm.r && dm.r.bounds && dm.r.bounds.r) || 60)) });
+      var dm = window.VDM && VDM.devmodels && VDM.devmodels.items && VDM.devmodels.items[String(p.id)]; if (dm && dm.at && !p.moved /* site controls */) p = Object.assign({}, p, { lng: dm.at[0], lat: dm.at[1], radius: Math.max(40, Math.min(160, (dm.r && dm.r.bounds && dm.r.bounds.r) || 60)) });
       var col = new T.Color(p.color || '#ffffff'); col.multiplyScalar(1.6);
       var ms = new T.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.5, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false });
       var mr = new T.MeshBasicMaterial({ color: col, transparent: true, opacity: RING - XRAY, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false });

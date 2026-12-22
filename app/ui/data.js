@@ -66,17 +66,98 @@
     };
   }
 
-  var cache = {};
+  /* ---- approvals laid over the list (backend/CONTRACT.md; owner, 2026-12-22: "when he clicks on it, it should accept it
+     and put it on the map"). The list file is never touched: the answers are read (from the answers service when
+     window.VDM_ANSWERS_URL is set, else, on a published copy with the approvals page, the ones kept in this browser), and
+     app/approve/data/pending.json says what each means in the list's own fields: add a project, set a field, hide one.
+     No answers, no file or no service: the list exactly as it is. On this Mac (no VDM_APPROVE) nothing is asked at all. */
+  var LIVE = window.VDM_PUBLIC === true && window.VDM_APPROVE === true;
+  var PENDING_URL = new URL('../approve/data/pending.json', here).href, STORE_P = 'vdm-approve-answers|';
+  var FIELDS = { category: 1, status: 1, name: 1, location: 1, completionDate: 1, cost: 1, description: 1 };
+  function getJSON(u, ms) {
+    var c = window.AbortController ? new AbortController() : null, t = c ? setTimeout(function () { c.abort(); }, ms || 2500) : 0;
+    return fetch(u, { cache: 'no-store', signal: c ? c.signal : undefined }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (j) { clearTimeout(t); return j; }, function () { clearTimeout(t); return null; });
+  }
+  function localAnswers() {
+    var by = {};
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i); if (!k || k.indexOf(STORE_P) !== 0) continue;
+        var o = null; try { o = JSON.parse(localStorage.getItem(k)); } catch (e) { /* not ours */ }
+        for (var u in (o && typeof o === 'object' ? o : {})) { var v = o[u]; if (!v || !v.answer || !v.item) continue;
+          var id = v.key + '|' + v.item; if (!by[id] || String(v.when || '') >= String(by[id].when || '')) by[id] = v; }
+      }
+    } catch (e) { /* storage blocked */ }
+    return Object.keys(by).map(function (k) { return by[k]; });
+  }
+  function readAnswers() {
+    if (!LIVE) return Promise.resolve([]);
+    if (!window.VDM_ANSWERS_URL) return Promise.resolve(localAnswers());
+    return getJSON(String(window.VDM_ANSWERS_URL).replace(/\/+$/, '') + '/map').then(function (j) { return j && j.ok === true && Array.isArray(j.answers) ? j.answers : null; });
+  }
+  function overlay(features, answers, pending) {
+    var ch = pending && pending.changes || {}, ids = {}, hide = {}, sets = {}, adds = [], okd = {};
+    features.forEach(function (f) { ids[str((f.properties || {}).id) || str(f.id)] = true; });
+    function put(id, field, v) { if (FIELDS[field] === 1 && str(v)) (sets[id] = sets[id] || {})[field] = str(v); }
+    answers.forEach(function (a) {
+      var m = /^map-(\d+)$/.exec(a.item || ''); if (m && a.answer === 'yes') okd[m[1]] = true;
+      var c = ch[a.key + '|' + a.item]; if (!c) return;
+      if (a.answer === 'edit') { if (c.edit) put(str(c.edit.id), c.edit.field, a.value); return; }
+      var p = c[a.answer]; if (!p) return;
+      if (p.hide) hide[str(p.hide)] = true;
+      if (p.set) for (var k in p.set.fields || {}) put(str(p.set.id), k, p.set.fields[k]);
+      if (p.add && p.add.properties) { var id = str(p.add.properties.id); okd[id] = true; if (id && !ids[id]) { ids[id] = true; adds.push(p.add); } }
+    });
+    var out = features.concat(adds).filter(function (f) { return !hide[str((f.properties || {}).id) || str(f.id)]; }).map(function (f) {
+      var x = sets[str((f.properties || {}).id) || str(f.id)]; if (!x) return f;
+      var q = {}; for (var k in f.properties) q[k] = f.properties[k]; for (k in x) q[k] = x[k];
+      return { type: f.type, id: f.id, geometry: f.geometry, properties: q };
+    });
+    return { features: out, approved: okd };
+  }
+  /* site controls: the finished list is made in pack(), so it can be made again from the same reading (again()) when a
+     person in dev mode changes something. With nothing changed the list is exactly the one read. */
+  var BASE = {};
+  function build(url, features, approved) {
+    var list = features.map(normalise).filter(function (p) { return p.id && p.name && p.lng !== null && p.lat !== null; });
+    list.forEach(function (p) { p.approved = !!(approved && approved[p.id]); });
+    return pack(BASE[url] = list);
+  }
+  function again() { return pack(BASE[DEFAULT_URL] || []); }
+  function base() { return BASE[DEFAULT_URL] || []; }
+  function pack(list) {
+    if (window.VDMSite) list = VDMSite.projects(list, window.VDMData);
+    var byId = {}; list.forEach(function (p) { byId[p.id] = p; });
+    var sum = 0, count = 0; list.forEach(function (p) { if (p.cost !== null) { sum += p.cost; count++; } });
+    return { projects: list, byId: byId, total: { sum: sum, count: count, of: list.length, text: money(sum) } };
+  }
+
+  var cache = {}, raw = {}, seen = {}, pend = null;
+  function lay(url, answers) {
+    seen[url] = JSON.stringify(answers.map(function (a) { return [a.key, a.item, a.answer, a.value || '']; }).sort());
+    if (!answers.length) return Promise.resolve(build(url, raw[url]));
+    if (!pend) pend = getJSON(PENDING_URL, 4000).then(function (j) { if (!j) pend = null; return j; });
+    return pend.then(function (j) { var o = overlay(raw[url], answers, j); return build(url, o.features, o.approved); });
+  }
   function load(url) {
     url = url || DEFAULT_URL;
     if (cache[url]) return cache[url];
+    var said = readAnswers();
     return (cache[url] = fetch(url).then(function (r) { if (!r.ok) throw new Error('projects: ' + r.status + ' ' + url); return r.json(); }).then(function (j) {
-      var list = (j.features || j).map(normalise).filter(function (p) { return p.id && p.name && p.lng !== null && p.lat !== null; });
-      var byId = {}; list.forEach(function (p) { byId[p.id] = p; });
-      var sum = 0, count = 0; list.forEach(function (p) { if (p.cost !== null) { sum += p.cost; count++; } });
-      return { projects: list, byId: byId, total: { sum: sum, count: count, of: list.length, text: money(sum) } };
+      raw[url] = j.features || j;
+      return said.then(function (a) { return lay(url, a || []); });
     }));
   }
+  /* the answers again: resolves to the list as it now stands, or null when nothing has changed or the service is silent */
+  function refresh(url) {
+    url = url || DEFAULT_URL;
+    if (!LIVE || !raw[url]) return Promise.resolve(null);
+    return readAnswers().then(function (a) {
+      if (!a) return null; var was = seen[url];
+      return lay(url, a).then(function (d) { if (seen[url] === was) return null; cache[url] = Promise.resolve(d); return d; });
+    });
+  }
 
-  window.VDMData = { load: load, money: money, CATEGORIES: CATEGORIES, STATUSES: STATUSES, SITE: SITE };
+  window.VDMData = { load: load, refresh: refresh, overlay: overlay, again: again, base: base /* site controls */, money: money, CATEGORIES: CATEGORIES, STATUSES: STATUSES, SITE: SITE };
 })();

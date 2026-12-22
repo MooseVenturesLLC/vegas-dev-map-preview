@@ -48,6 +48,7 @@
   if (SHOT && !PSHOT) return;                                              // pictures: never, unless posed
   var RM = !PSHOT && (Q.get('introRM') === '1' || !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches));
   var ASKED = /[#&]v=/.test(location.hash) || !!Q.get('sel') || /^#shot/.test(location.hash);
+  /* site controls */ if (window.VDMSite && VDMSite.get('open.on') === false && Q.get('intro') !== '1' && !PSHOT) return;
   if (Q.get('intro') === '0' && !PSHOT) return;   // off: the page as it is, no logo
   /* the address asks for the Project Dashboard (app/ui/ui.js opens it as a layer over the map, z-index 900): no opening at all */
   if (location.hash === '#dashboard' && !PSHOT) return;

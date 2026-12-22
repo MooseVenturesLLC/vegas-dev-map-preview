@@ -45,7 +45,7 @@
   var Q = new URLSearchParams(location.search);
   var NS = 'http://www.w3.org/2000/svg';
   var $ = function (id) { return document.getElementById(id); };
-  var CATS = ['nonTourism', 'tourism', 'transportation'];
+  var CATS = (window.VDMSite && VDMSite.order()) /* site controls */ || ['nonTourism', 'tourism', 'transportation'];
   var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   var MONTHS_L = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
   var MINUS = '\u2212';
@@ -240,7 +240,7 @@
     $('cats').innerHTML = '<button type="button" class="cat-b is-all" data-cat="" aria-pressed="' + !S.cat + '">All <b>' + D.n + '</b></button>' + CATS.map(function (k) {
       var n = D.projects.filter(function (p) { return p.category === k; }).length;
       return '<button type="button" class="cat-b" data-cat="' + k + '" aria-pressed="' + (S.cat === k) + '" aria-label="' + esc(catLabel(k) + ', ' + plural(n, 'project') + '. Show only this category') + '">' +
-        '<span class="cat-mark" style="--c:var(--c-' + k + ')"><img src="../ui/assets/' + ICON[k] + '" alt=""></span>' + catLabel(k) + ' <b>' + n + '</b></button>';
+        '<span class="cat-mark" style="--c:var(--c-' + k + ')"><img src="../ui/assets/' + ICON[k] + '" alt=""></span>' + esc(catLabel(k)) /* site controls: esc */ + ' <b>' + n + '</b></button>';
     }).join('');
   }
 
@@ -497,7 +497,7 @@
       var n = P.filter(j.test).length;
       return '<a class="jb" href="../site/#v=' + j.v + '" data-jump="' + j.id + '" aria-label="Open the map at ' + j.label + ', ' + plural(n, 'project') + '">' + j.label + ' <b>' + n + '</b></a>';
     }).join('');
-    $('mkey').innerHTML = CATS.map(function (k) { return '<span><i class="dot" style="--c:var(--c-' + k + ')"></i>' + catLabel(k) + ' ' + P.filter(function (p) { return p.category === k; }).length + '</span>'; }).join('');
+    $('mkey').innerHTML = CATS.map(function (k) { return '<span><i class="dot" style="--c:var(--c-' + k + ')"></i>' + esc(catLabel(k)) /* site controls: esc */ + ' ' + P.filter(function (p) { return p.category === k; }).length + '</span>'; }).join('');
     $('map-sub').textContent = 'Select a dot to open it on the map.';
     // the projects whose dots fall outside the visible picture, named so none is dropped silently
     var fr = $('frame').getBoundingClientRect(), st = $('stage').getBoundingClientRect();

@@ -117,7 +117,7 @@
       if (cr) note = 'Showing only ' + f.esc(cr.label) + '. Press it again to show all.';
     }
     el.innerHTML =
-      '<p class="vc-take">' + sentence(S, d) + '</p>' +   // its parts are numbers and the page's own category names
+      '<p class="vc-take">' + f.esc(sentence(S, d)) /* site controls: esc */ + '</p>' +   // its parts are numbers and the page's own category names
       '<div class="vc-share-grid">' +
         '<div class="vc-share-bars">' + bar('n', S, d) + bar('m', S, d) + '</div>' +
         '<div class="vc-share-list" role="group" aria-label="Categories: choose one to show only it">' +

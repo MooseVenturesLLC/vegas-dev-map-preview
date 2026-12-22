@@ -570,12 +570,12 @@
     function shadowBuild() { var g = shadowSteps(); while (!g.next().done); }
 
     /* ---------- the light carpet: z12 tiles merged into buckets (one points draw and one ribbon draw per zoom-10 block) ---------- */
-    var PT_VS = ['#include <fog_pars_vertex>', 'uniform float uTime;uniform float uViewH;uniform float uDPR;uniform float uMinPx;uniform float uGain;uniform float uFloor;uniform float uMppRef;uniform vec4 uBox;uniform float uBoxCut;uniform float uFarBox;uniform vec2 uFade;uniform vec2 uNearK;',
+    var PT_VS = ['#include <fog_pars_vertex>', 'uniform float uCars;' /* site controls: moving cars on or off */, 'uniform float uTime;uniform float uViewH;uniform float uDPR;uniform float uMinPx;uniform float uGain;uniform float uFloor;uniform float uMppRef;uniform vec4 uBox;uniform float uBoxCut;uniform float uFarBox;uniform vec2 uFade;uniform vec2 uNearK;',
       GL_WIDE, 'attribute vec3 color;attribute float aSize;attribute vec4 aT;attribute vec4 aM;attribute float aB;uniform float uNow;varying vec3 vC;varying float vK;',
       'void main(){vec3 p=position;float k=1.;float ty=aT.x;vec3 col=color;',
       ' if(ty>.5&&ty<1.5){float ph=fract(uTime/aT.z+aT.y);k=aT.w+(1.-aT.w)*smoothstep(0.,.03,ph)*(1.-smoothstep(.07,.16,ph));}',
       ' else if(ty>1.5&&ty<2.5){float ph=fract(uTime/aT.z-aT.y*.5);k=exp(-ph*28.)*1.5;}',
-      ' else if(ty>2.5&&ty<3.5){float s=mod(uTime*aM.z+aT.y*aM.w,aM.w);p.xz+=aM.xy*s;k=smoothstep(0.,30.,s)*smoothstep(aM.w,aM.w-30.,s);',
+      ' else if(ty>2.5&&ty<3.5){float s=mod(uTime*aM.z+aT.y*aM.w,aM.w);p.xz+=aM.xy*s;k=uCars*smoothstep(0.,30.,s)*smoothstep(aM.w,aM.w-30.,s);',
       // a car shows its headlights to a camera ahead of it and its tail lights to one behind it
       '  vec3 wp=(modelMatrix*vec4(p,1.)).xyz;float hd=dot(normalize(aM.xy),normalize(cameraPosition.xz-wp.xz+1e-3));col=mix(vec3(1.,.07,.04)*1.2,vec3(1.,.97,.92)*1.1,smoothstep(-.15,.15,hd));}',
       ' vec4 wpos=modelMatrix*vec4(p,1.);if(uFarBox>0.&&uBoxCut>.5&&wpos.x>uBox.x&&wpos.x<uBox.z&&-wpos.z>uBox.y&&-wpos.z<uBox.w)wpos.y+=45.;vec4 mvPosition=viewMatrix*wpos;gl_Position=projectionMatrix*mvPosition;',
@@ -612,7 +612,7 @@
       ' vec3 c=vC*abs(vI)*g*m*uRibGain*lsWide(vP)*vF*inB*mix(mix(.4,1.,smoothstep(0.,uBoxBand,dOut)),1.,max(uFarBox,gk));c=lsTM(c);',   // dimmer toward the Guide's box close in, whose own streets are fainter from above
       '#ifdef USE_FOG', ' c*=1.-lsFog(fogDepth)*.55;', '#endif', ' gl_FragColor=vec4(c,1.);}'].join('\n');
     var ptMat = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: true,
-      uniforms: fogU({ uNow: U.uNow, uTime: U.uTime, uViewH: U.uViewH, uDPR: U.uDPR, uMinPx: U.uMinPx, uGain: U.uGain, uFloor: U.uFloor, uMppRef: U.uMppRef, uBox: U.uBox, uBoxCut: U.uBoxCut, uFarBox: U.uFarBox, uFade: U.uFade, uNearK: U.uNearK, uWD: U.uWD, uBx: U.uBx }),
+      uniforms: fogU({ uCars: (window.VDMSite && VDMSite.cars) || { value: 1 } /* site controls */, uNow: U.uNow, uTime: U.uTime, uViewH: U.uViewH, uDPR: U.uDPR, uMinPx: U.uMinPx, uGain: U.uGain, uFloor: U.uFloor, uMppRef: U.uMppRef, uBox: U.uBox, uBoxCut: U.uBoxCut, uFarBox: U.uFarBox, uFade: U.uFade, uNearK: U.uNearK, uWD: U.uWD, uBx: U.uBx }),
       vertexShader: PT_VS, fragmentShader: PT_FS });
     var rbMat = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: true, extensions: { derivatives: true },
       uniforms: fogU({ uNow: U.uNow, uViewH: U.uViewH, uDPR: U.uDPR, uRibPx: U.uRibPx, uRibGain: U.uRibGain, uFade: U.uFade, uNearK: U.uNearK, uBox: U.uBox, uFarBox: U.uFarBox, uBoxBand: U.uBoxBand, uBoxCut: U.uBoxCut, uBoxGlow: U.uBoxGlow, uWD: U.uWD, uBx: U.uBx }),

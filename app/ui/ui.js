@@ -10,6 +10,7 @@
  * Shot mode query:         &sel=<id>  &cat=<tourism|nonTourism|transportation>  &q=<text>  &sheet=<peek|open|project>  &hover=<id> */
 (function () {
   'use strict';
+  var SC = (window.VDMSite && VDMSite.ui) || {};   /* site controls: what a person in dev mode changed on this device (ui/site-settings.js); empty otherwise */
   var D = window.VDMData, CATS = D.CATEGORIES, ORDER = ['nonTourism', 'tourism', 'transportation'], ST_ORDER = ['planned', 'construction'];
   var Q = new URLSearchParams(location.search), SHOT = Q.has('shot');
   var ASSETS = new URL('assets/', (document.currentScript && document.currentScript.src) || location.href).href;
@@ -100,15 +101,16 @@
     if (!q) return esc(name); var i = name.toLowerCase().indexOf(q); if (i < 0) return esc(name);
     return esc(name.slice(0, i)) + '<mark>' + esc(name.slice(i, i + q.length)) + '</mark>' + esc(name.slice(i + q.length));
   }
-  function shown(p) { return p === S.sel || ((!S.active || p.category === S.active) && S.stOn[p.category] && S.stOn[p.category][p.status] !== false); }
+  function shown(p) { if (SC.dots === false && p !== S.sel) return false;   /* site controls */
+    return p === S.sel || ((!S.active || p.category === S.active) && S.stOn[p.category] && S.stOn[p.category][p.status] !== false); }
 
   /* ---------- the DOM ---------- */
-  var root, side, listV, detailV, catsEl, qIn, qX, totalEl, marksEl, card, needle, grip, pickEl, keyEl;
+  var root, box, side, listV, detailV, catsEl, qIn, qX, totalEl, marksEl, card, needle, grip, pickEl, keyEl;
   function build() {
     root = document.createElement('div'); root.id = 'vdm-ui';
     var jumpBtns = function (cls, skipHome) { return JUMPS.filter(function (j) { return !(skipHome && j.id === 'home'); }).map(function (j) { return '<button type="button" class="' + cls + '" data-jump="' + j.id + '">' + esc(j.label) + '</button>'; }).join(''); };
     root.innerHTML =
-      '<aside class="vdm-side" data-view="list" data-sheet="peek" aria-label="Projects">' +
+      '<div class="vdm-sheetbox"><aside class="vdm-side" data-view="list" data-sheet="peek" aria-label="Projects">' +
         '<button type="button" class="vdm-grip" aria-label="Show more of the list"></button>' +
         '<div class="vdm-view vdm-list"><div class="vdm-scroll">' +
           '<header class="vdm-brand"><img src="' + ASSETS + 'appliedAnalysis-logo.png" alt="Applied Analysis" width="230" height="72"><h1>' + TITLE + '</h1></header>' +
@@ -125,7 +127,7 @@
           '<div class="vdm-cats"></div>' +
         '</div></div>' +
         '<div class="vdm-view vdm-detail" hidden></div>' +
-      '</aside>' +
+      '</aside></div>' +
       '<div class="vdm-marks" aria-hidden="true"></div>' +
       '<div class="vdm-card" role="tooltip"></div>' +
       '<div class="vdm-ctrl"><div class="vdm-zoom">' +
@@ -140,7 +142,7 @@
         '<span class="vdm-key-i"><i class="vdm-key-g is-planned" aria-hidden="true"></i>Planned</span>' +
         '<span class="vdm-key-i"><i class="vdm-key-g is-several" aria-hidden="true">3</i>Several\u00a0projects</span></div>' : '');
     document.body.appendChild(root);
-    side = $('.vdm-side', root); listV = $('.vdm-list', root); detailV = $('.vdm-detail', root); catsEl = $('.vdm-cats', root);
+    box = $('.vdm-sheetbox', root); side = $('.vdm-side', root); listV = $('.vdm-list', root); detailV = $('.vdm-detail', root); catsEl = $('.vdm-cats', root);
     qIn = $('#vdm-q', root); qX = $('.vdm-search-x', root); totalEl = $('.vdm-total', root); marksEl = $('.vdm-marks', root);
     card = $('.vdm-card', root); needle = $('.vdm-needle', root); grip = $('.vdm-grip', root);
     pickEl = $('.vdm-pick', root); keyEl = $('.vdm-key', root);
@@ -329,14 +331,17 @@
     relayout();
   }
   function padding(forDetail) {
+    if (phone() && SC.bottom) return { top: 72, bottom: SC.bottom, left: 16, right: 16 };   /* site controls */
     if (phone()) { var H = window.innerHeight; return { top: forDetail ? 150 : 72, bottom: forDetail ? sheetPx('project') : sheetPx(S.sheet), left: 16, right: 16 }; }
-    return { top: 96, bottom: 24, left: sideRight() + 24, right: 160 };
+    return { top: 96, bottom: 24, left: SC.noSide ? 40 : sideRight() + 24, right: SC.right || 160 /* site controls */ };
   }
   /* the page's opening view as Reset View flies to it (the engine prefetches it at boot, before the menu may be built:
      then the plain HOME without padding) */
   window.VDM = window.VDM || {};
+  /* site controls: the view chosen with "Start the map here", else the opening view */
+  function homeView() { return (window.VDMSite && VDMSite.home()) || (phone() ? HOME_PHONE : HOME); }
   VDM.homeCamera = function () {
-    var h = phone() ? HOME_PHONE : HOME;
+    var h = homeView();   /* site controls */
     try { return Object.assign({}, h, { padding: homePadding() }); } catch (e) { return Object.assign({}, h); }
   };
   /* the padding of the opening view. On a phone the sheet's lowest stop grows a little while the page loads (the total
@@ -355,6 +360,7 @@
   }
   /* where a project's model really stands: reported after it is built (S.at), else from the models list (map point plus the model's offset), else the record's map point */
   function placeOf(p) {
+    if (p.moved) return [p.lng, p.lat];   /* site controls: a dot moved by hand stands where it was put */
     var id = String(p.id); if (S.at && S.at[id]) return S.at[id];
     var dm = window.VDM && VDM.devmodels && VDM.devmodels.items && VDM.devmodels.items[id];
     if (dm && dm.m && dm.m.clng != null) return [dm.m.clng, dm.m.clat];
@@ -420,7 +426,7 @@
   }
   /* on a phone a place button or Reset View lowers the open list first (as a place search does), so the map shows where it went */
   function showMap() { if (phone() && !S.sel && S.sheet === 'open') setSheet('peek'); }
-  function goHome() { showMap(); var h = phone() ? HOME_PHONE : HOME; move(Object.assign({}, h, { padding: homePadding() })); }
+  function goHome() { showMap(); var h = homeView() /* site controls */; move(Object.assign({}, h, { padding: homePadding() })); }
   function jump(id) {
     if (id === 'home') return goHome();
     var j = JUMPS.filter(function (x) { return x.id === id; })[0]; if (!j) return;
@@ -447,7 +453,7 @@
     if (pile) pile.forEach(function (k) { if (S.marks[k]) S.marks[k].el.classList.add('is-hot'); });
     [old, id].forEach(function (k) { if (!k) return; var m = S.marks[k]; if (m) m.el.classList.toggle('is-hot', k === id || !!S.near[k]);
       var b = catsEl.querySelector('.vdm-item[data-id="' + k + '"]'); if (b) b.classList.toggle('is-hot', k === id && src === 'map'); });
-    if (id && src === 'map' && !phone()) fillCard(S.byId[id], pile); else hideCard();
+    if (id && src === 'map' && !phone() && SC.card !== false /* site controls */) fillCard(S.byId[id], pile); else hideCard();
     S.ver++;
     if (S.ctx) S.ctx.emit('hover', id ? S.byId[id] : null);
     relayout();
@@ -470,7 +476,7 @@
 
   /* ---------- filters ---------- */
   function filtersChanged() {
-    markClasses(); relayout();
+    markClasses(); relayout(); wakeMap();
     if (S.ctx) S.ctx.emit('filter', S.list.filter(shown).map(function (p) { return p.id; }));
   }
   /* a double click on a category low in the menu: its row scrolls to the top and a project row slides under the pointer,
@@ -594,12 +600,10 @@
     });
     wireSheet();
     watchEdge($('.vdm-scroll', listV));
-    side.addEventListener('transitionend', function (e) { if (e.target === side) edgeSoon(); });   // the phone sheet has reached its stop
     if (LIST === 'cards') {
       $('.vdm-scroll', listV).addEventListener('scroll', thumbsSoon, { passive: true });
-      side.addEventListener('transitionend', function (e) { if (e.target === side) thumbsSoon(); });
     }
-    if (window.ResizeObserver) new ResizeObserver(function () { if (phone() && S.sheet === 'peek') setSheet('peek'); }).observe(totalEl);
+    if (window.ResizeObserver) new ResizeObserver(function () { if (phone() && S.sheet === 'peek' && !SM.drag) setSheet('peek'); }).observe(totalEl);
     window.addEventListener('resize', onResize);
     if (MQ.addEventListener) MQ.addEventListener('change', onResize);
   }
@@ -774,7 +778,7 @@
   function pileAt(x, y, r, first) {
     var out = [];
     for (var k in S.marks) { var m = S.marks[k]; if (!m.on || m.dim) continue;
-      if (k === first || Math.hypot(m.sx - x, m.sy - y) <= r) out.push(k); }
+      if (k === first || Math.hypot(m.sx - x, m.sy - y) <= r * (SC.dotK || 1) /* site controls */) out.push(k); }
     return out.sort(function (a, b) { return byName(S.byId[a], S.byId[b]); });
   }
   function hoverPile(el, e) {
@@ -819,60 +823,193 @@
        ran over the bar's lower edge and the buttons on a 390 by 844 phone */
     if (state === 'full') { var mb = root && $('.vdm-mbrand', root), bb = mb ? mb.getBoundingClientRect().bottom : 0;
       return Math.round(Math.min(H - 64, bb > 0 ? H - 16 - bb : H - 64)); }
-    var sc = $('.vdm-scroll', listV), a = $('.vdm-actions', listV);   // peek: down to the search field and its margin, with no sliver of the buttons below
-    return Math.floor(a.getBoundingClientRect().top - side.getBoundingClientRect().top + sc.scrollTop);
+    /* peek: down to the search field and its margin, with no sliver of the buttons below. While a project is open the list
+       is hidden and cannot be measured: the last figure stands (it was a large negative number, so a slow drag down never
+       came near enough to "closed" to close the panel) */
+    if (listV.hidden) return S.peekPx || 190;
+    var sc = $('.vdm-scroll', listV), a = $('.vdm-actions', listV);
+    return (S.peekPx = Math.floor(a.getBoundingClientRect().top - side.getBoundingClientRect().top + sc.scrollTop));
   }
   function setSheet(state) {
+    var h0 = phone() && S.camReady ? sheetH() : 0;   // how tall it looks now, before anything changes
+    SM.drag = null;   // whoever sets a stop ends a drag that is still going on
     S.sheet = state; side.dataset.sheet = state; document.documentElement.dataset.sheet = state; S.ver++;   // on <html> too: the map credit hides under the tallest sheet (ui.css)
-    if (!phone()) { document.documentElement.style.removeProperty('--sheet-h'); return; }
+    if (!phone()) { document.documentElement.style.removeProperty('--sheet-h'); sheetRest(); return; }
     var px = sheetPx(state), v = state === 'peek' ? 'calc(' + px + 'px + var(--safe-b))' : px + 'px';
     document.documentElement.style.setProperty('--sheet-h', v);
     grip.setAttribute('aria-label', state === 'peek' ? 'Show the project list' : state === 'open' ? 'Show less of the list' : state === 'project' ? 'Show more of the project' : 'Show less of the project');
     if (state === 'peek') $('.vdm-scroll', listV).scrollTop = 0;
     S.obstN = -1; relayout(); thumbsSoon(); edgeSoon();
+    sheetGlide(h0);
+  }
+
+  /* ---------- the phone sheet in motion ----------
+     At rest the sheet is a box as tall as its stop (--sheet-h). While it moves, under the finger or gliding to a stop, the
+     box is laid out ONCE, as tall as the move can need, and only slides: one transform a frame, no layout, no style on
+     <html>. The part below the sheet's foot is cut off by the box around it (.vdm-sheetbox.is-moving), and the glass is a
+     plain dark fill until it rests, because the blur would be worked out again for every step over the 3D map (ui.css).
+     h is always the height a person sees. */
+  var SM = { on: false, H: 0, foot: 0, an: null, tm: 0, drag: null };
+  function sheetH() { var r = side.getBoundingClientRect(); return SM.on ? SM.foot - r.top : r.height; }
+  function sheetAt(h) { return 'translate3d(0,' + (SM.H - h) + 'px,0)'; }
+  function sheetLift(h, tall) {
+    if (!SM.on) { SM.foot = side.getBoundingClientRect().bottom; SM.on = true; box.classList.add('is-moving'); }
+    SM.H = tall; side.style.height = tall + 'px'; side.style.transform = sheetAt(h);
+    sheetStop();   // after the new place is written, so a glide caught half way does not jump
+  }
+  function sheetStop() { clearTimeout(SM.tm); if (SM.an) { var a = SM.an; SM.an = null; a.onfinish = null; a.cancel(); } }
+  /* at rest: the plain box again, the blur back, the marks and names told, the map drawing */
+  function sheetRest() {
+    sheetStop(); SM.on = false; side.style.height = side.style.transform = ''; box.classList.remove('is-moving');
+    S.obstN = -1; S.ver++; relayout(); thumbsSoon(); edgeSoon();
+    mapHold('sheet', false); coverSoon(700);
+  }
+  /* from h0 to the stop that was just set */
+  function sheetGlide(h0) {
+    side.style.height = ''; var tr = side.style.transform; side.style.transform = 'none';
+    var r = side.getBoundingClientRect(), h1 = r.height;
+    if (!h0 || Math.abs(h1 - h0) < 1 || SHOT || RM.matches || !side.animate || introOn()) return sheetRest();
+    side.style.transform = tr; if (!SM.on) SM.foot = r.bottom;
+    sheetLift(h0, Math.max(h0, h1));
+    if (covers()) mapHold('sheet', true); else if (!HOLD.sheet) mapHold('cover', false);   // about to be covered: stop; opened by a tap: alive at once (after a drag it is held until it rests)
+    side.style.transform = sheetAt(h1);
+    var an = SM.an = side.animate([{ transform: sheetAt(h0) }, { transform: sheetAt(h1) }], { duration: 400, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' });
+    an.onfinish = function () { if (SM.an === an) sheetRest(); };
+    SM.tm = setTimeout(function () { if (SM.an === an) sheetRest(); }, 700);   // should the browser never say it has finished
+  }
+  function introOn() { return document.documentElement.classList.contains('vdm-intro-ui'); }
+
+  /* ---------- the map stops drawing while nobody can see it move ----------
+     The engine has one switch (VX.pause, VX.resume); several things here want it: the dashboard layer, the approvals layer,
+     the phone sheet while it moves ('sheet') and while it covers the map ('cover'). Each holds under its own name and the map
+     draws again when the last one lets go. While the sheet holds it, the engine's sharpness judge (VX.perfTick) is off too:
+     it runs on a paused map, takes the empty frames for fast ones and changes the canvas's size, which wipes the picture. */
+  var HOLD = {}, judge = null;
+  function mapHold(why, on) {
+    if (!window.VX || !VX.pause || !VX.resume || (on && SHOT && (why === 'sheet' || why === 'cover'))) return;
+    if (on && (why === 'sheet' || why === 'cover') && (introOn() || !S.camReady)) return;
+    if (on) HOLD[why] = true; else if (HOLD[why]) delete HOLD[why]; else return;
+    if (HOLD.sheet || HOLD.cover) { if (VX.perfTick) { judge = VX.perfTick; VX.perfTick = null; } }
+    else if (judge) { VX.perfTick = judge; judge = null; }
+    if (Object.keys(HOLD).length) VX.pause(); else { VX.resume(); if (S.ctx) S.ctx.requestFrame(); }
+  }
+  /* the open list and the tallest project panel leave only a strip of map: once the sheet rests there, the map has all it
+     wants on screen and nothing flies, it stops. Any touch outside the sheet, a filter, a new size, coming back to the page or
+     another stop wakes it at once; it stops again when things have been quiet for a while. */
+  var coverT = 0, pressed = false;
+  function covers() { return phone() && !SHOT && (S.sheet === 'open' || S.sheet === 'full'); }
+  function coverSoon(ms) { clearTimeout(coverT); mapHold('cover', false); if (covers()) coverT = setTimeout(coverTry, ms); }
+  function coverTry() {
+    if (!covers()) return;
+    if (SM.on || pressed || introOn() || !S.ctx || !(window.VDM.isCalm && VDM.isCalm()) || S.ctx.map.isMoving()) { coverT = setTimeout(coverTry, 400); return; }
+    mapHold('cover', true);
+  }
+  function wakeMap() { if (covers() && !SM.on) coverSoon(1200); }
+  function wireCover() {
+    var out = function (e) { return !side.contains(e.target); };
+    window.addEventListener('pointerdown', function (e) { if (out(e)) { pressed = true; wakeMap(); } }, true);
+    ['pointerup', 'pointercancel'].forEach(function (t) { window.addEventListener(t, function () { if (pressed) { pressed = false; wakeMap(); } }, true); });
+    window.addEventListener('wheel', function (e) { if (out(e)) wakeMap(); }, { passive: true, capture: true });
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) return wakeMap();
+      if (SM.drag) dragEnd();   // the page went away under the finger: go to the nearest stop, hold nothing
+    });
+  }
+
+  /* ---------- the phone sheet under the finger ----------
+     The whole sheet answers. At the lowest stop a drag from anywhere on it lifts it; at the open stops the handle, the
+     project's head and content too short to scroll move it both ways, content scrolls as usual, and a drag DOWN that begins
+     with the content at its top lowers it. About 10 px before it counts as a drag, so a tap on a control still is a tap. Past
+     the lowest and highest stops it moves with friction; on release a quick flick (over 0.11 px per ms) goes one stop that
+     way, else the nearest stop. The stops are measured once, when the drag begins, and it is drawn at most once a frame. */
+  var EDGE_PX = 40;
+  function stops() {
+    var opts = S.sel ? ['close', 'project', 'full'] : ['peek', 'open'], sb = parseFloat(getComputedStyle(side).getPropertyValue('--safe-b')) || 0;
+    return { opts: opts, px: opts.map(function (s) { return s === 'close' || s === 'peek' ? sheetPx('peek') + sb : sheetPx(s); }) };
+  }
+  function dragBegin(d, y) {
+    var h = sheetH(), st = stops();
+    d.moved = true; d.y0 = d.last = y; d.t = performance.now(); d.v = 0; d.h0 = d.h = h; d.st = st;
+    d.lo = Math.min.apply(null, st.px); d.hi = Math.min(window.innerHeight - 48, Math.max.apply(null, st.px));
+    if (document.activeElement === qIn) qIn.blur();   // the keyboard leaves with the first pull
+    sheetLift(h, Math.max(h, d.hi + EDGE_PX)); mapHold('sheet', true);
+  }
+  function dragTo(d, y) {
+    var now = performance.now(), h = d.h0 - (y - d.y0);
+    d.v = (y - d.last) / Math.max(1, now - d.t); d.last = y; d.t = now;
+    if (h > d.hi) h = d.hi + Math.min(EDGE_PX, (h - d.hi) * 0.25); else if (h < d.lo) h = d.lo - Math.min(EDGE_PX, (d.lo - h) * 0.25);
+    d.h = h; mapHold('sheet', true);
+    clearTimeout(d.rest); d.rest = setTimeout(function () { mapHold('sheet', false); mapHold('cover', false); }, 2500);   // a finger resting on a held sheet never keeps the map stopped
+    if (!d.raf) d.raf = requestAnimationFrame(function () { d.raf = 0; if (SM.drag === d) side.style.transform = sheetAt(d.h); });
+  }
+  function dragEnd() {
+    var d = SM.drag; SM.drag = null; if (!d || !d.moved) return;
+    clearTimeout(d.rest); cancelAnimationFrame(d.raf); side.style.transform = sheetAt(d.h);
+    var v = performance.now() - d.t > 120 ? 0 : d.v, opts = d.st.opts, px = d.st.px, best = 0;   // the finger stopped before lifting: no flick
+    px.forEach(function (p, i) { if (Math.abs(p - d.h) < Math.abs(px[best] - d.h)) best = i; });
+    if (Math.abs(v) > 0.11) { var cur = opts.indexOf(S.sheet); if (cur < 0) cur = best; best = Math.max(0, Math.min(opts.length - 1, cur + (v < 0 ? 1 : -1))); }
+    if (opts[best] === 'close') select(null); else setSheet(opts[best]);
   }
   function wireSheet() {
-    var y0 = 0, h0 = 0, t0 = 0, last = 0, lastT = 0, v = 0, id = null, moved = false;
+    var mine = function (e) { var d = SM.drag; if (!d || d.id == null) return null; for (var i = 0; i < e.changedTouches.length; i++) if (e.changedTouches[i].identifier === d.id) return e.changedTouches[i]; return null; };
+    /* touch events, not pointer events: only they can keep the browser from scrolling once it is clear the drag is the sheet's */
+    side.addEventListener('touchstart', function (e) {
+      if (!phone() || e.touches.length > 1) return;
+      if (SM.drag) dragEnd();   // the only finger is a new one: the last drag never heard its end
+      var t = e.changedTouches[0], sc = e.target.closest('.vdm-scroll'), fixed = S.sheet === 'peek' || !sc;
+      if (!fixed && sc.scrollTop > 0) return;   // the content scrolls
+      SM.drag = { id: t.identifier, x: t.clientX, y: t.clientY, grip: !!e.target.closest('.vdm-grip'), fixed: fixed, both: fixed || sc.scrollHeight <= sc.clientHeight + 1, moved: false };
+    }, { passive: true });
+    side.addEventListener('touchmove', function (e) {
+      var t = mine(e), d = SM.drag; if (!t) return;
+      if (!d.moved) {
+        var dx = Math.abs(t.clientX - d.x), dy = t.clientY - d.y;
+        if (!d.both && (dy < 0 || (dx > dy && dx > 6))) { SM.drag = null; return; }   // the content's own scroll
+        if (!d.fixed && !e.cancelable) { SM.drag = null; return; }                    // the browser is scrolling already
+        if (!d.fixed && Math.abs(dy) >= 3 && Math.abs(dy) >= dx) e.preventDefault();  // (under 3 px it may still be a tap; the handle, the head and the lowest stop have touch-action none)
+        if (Math.abs(dy) < 10) return;
+        dragBegin(d, t.clientY);
+      }
+      if (e.cancelable) e.preventDefault();
+      dragTo(d, t.clientY);
+    }, { passive: false });
+    var up = function (e) {
+      var t = mine(e), d = SM.drag; if (!t) return;
+      if (d.moved) { if (e.cancelable) e.preventDefault(); dragEnd(); return; }   // no click at the end of a drag
+      SM.drag = null;
+      if (d.grip && e.type === 'touchend') { if (e.cancelable) e.preventDefault(); tapSheet(); }
+    };
+    side.addEventListener('touchend', up, { passive: false }); side.addEventListener('touchcancel', up, { passive: true });
+    /* a mouse in a narrow window has the handle alone, as before */
     grip.addEventListener('pointerdown', function (e) {
-      if (!phone()) return; id = e.pointerId; grip.setPointerCapture(id); y0 = last = e.clientY; t0 = lastT = performance.now(); v = 0; moved = false;
-      h0 = side.getBoundingClientRect().height; side.classList.add('is-dragging');
+      if (!phone() || SM.drag || e.button !== 0 || (e.pointerType !== 'mouse' && 'ontouchstart' in window)) return;
+      grip.setPointerCapture(e.pointerId); SM.drag = { ptr: e.pointerId, y: e.clientY, moved: false };
     });
-    /* the sheet follows the finger with no transition; about 10 px before it counts as a drag; past the lowest and highest
-       stops it moves with friction; on release a quick flick (over 0.11 px per ms) goes one stop that way, else the nearest stop */
-    var stops = function () { var opts = S.sel ? ['close', 'project', 'full'] : ['peek', 'open']; return { opts: opts, px: opts.map(function (s) { return s === 'close' ? sheetPx('peek') : sheetPx(s); }) }; };
     grip.addEventListener('pointermove', function (e) {
-      if (e.pointerId !== id) return;
-      if (!moved) { if (Math.abs(e.clientY - y0) < 10) return; moved = true; y0 = e.clientY; }   // start from here, no jump
-      var dy = e.clientY - y0;
-      var now = performance.now(); v = (e.clientY - last) / Math.max(1, now - lastT); last = e.clientY; lastT = now;
-      var st = stops(), lo = Math.min.apply(null, st.px), hi = Math.min(window.innerHeight - 48, Math.max.apply(null, st.px)), h = h0 - dy;
-      if (h > hi) h = hi + Math.min(40, (h - hi) * 0.25); else if (h < lo) h = lo - Math.min(40, (lo - h) * 0.25);
-      side.style.height = h + 'px'; S.ver++;
-      document.documentElement.style.setProperty('--sheet-h', h + 'px');
+      var d = SM.drag; if (!d || d.ptr !== e.pointerId) return;
+      if (!d.moved) { if (Math.abs(e.clientY - d.y) < 10) return; dragBegin(d, e.clientY); }
+      dragTo(d, e.clientY);
     });
     var end = function (e) {
-      if (e.pointerId !== id) return; id = null; var h = side.getBoundingClientRect().height; side.classList.remove('is-dragging'); side.style.height = '';
-      if (!moved) return tapSheet();
-      if (performance.now() - lastT > 120) v = 0;   // the finger stopped before lifting: no flick
-      var st = stops(), opts = st.opts, px = st.px;
-      var best = 0; px.forEach(function (p, i) { if (Math.abs(p - h) < Math.abs(px[best] - h)) best = i; });
-      if (Math.abs(v) > 0.11) { var cur = opts.indexOf(S.sheet); if (cur < 0) cur = best; best = Math.max(0, Math.min(opts.length - 1, cur + (v < 0 ? 1 : -1))); }
-      if (opts[best] === 'close') select(null); else setSheet(opts[best]);
+      var d = SM.drag; if (!d || d.ptr !== e.pointerId) return;
+      if (d.moved) return dragEnd();
+      SM.drag = null; if (e.type === 'pointerup') tapSheet();
     };
     grip.addEventListener('pointerup', end); grip.addEventListener('pointercancel', end);
     grip.addEventListener('click', function (e) { if (e.detail === 0) tapSheet(); });   // keyboard
+    wireCover();
   }
   function tapSheet() {
     if (S.sel) setSheet(S.sheet === 'full' ? 'project' : 'full'); else setSheet(S.sheet === 'open' ? 'peek' : 'open');
   }
-  function onResize() { S.ver++; thumbsSoon(); edgeSoon(); S.cr = null; S.obstN = -1; placeKey(); if (S.pick) { S.pickW = pickEl.offsetWidth; S.pickH = pickEl.offsetHeight; } if (phone()) setSheet(S.sheet); else document.documentElement.style.removeProperty('--sheet-h'); measure(); relayout(); }
+  function onResize() { S.ver++; thumbsSoon(); edgeSoon(); S.cr = null; S.obstN = -1; placeKey(); if (S.pick) { S.pickW = pickEl.offsetWidth; S.pickH = pickEl.offsetHeight; } if (phone()) setSheet(S.sheet); else { document.documentElement.style.removeProperty('--sheet-h'); if (SM.on || HOLD.sheet || HOLD.cover) sheetRest(); } measure(); relayout(); }
 
   /* ---------- project marks over the 3D ---------- */
   function buildMarks() {
     var html = '';
     /* plain dots overlap in one fixed order: drawn north to south, so a dot further south sits on top */
     (PLAIN ? S.list.slice().sort(function (a, b) { return b.lat - a.lat || (a.id < b.id ? -1 : 1); }) : S.list).forEach(function (p) {
-      html += '<div class="vdm-m' + (p.status === 'planned' ? ' is-planned' : '') + (isAdded(p) ? ' is-added' : '') + '" data-id="' + esc(p.id) + '" style="' + catVars(p.category) + '" hidden>' +
+      html += '<div class="vdm-m' + (p.status === 'planned' ? ' is-planned' : '') + (isAdded(p) && !p.approved ? ' is-added' : '') + '" data-id="' + esc(p.id) + '" style="' + catVars(p.category) + '" hidden>' +
         '<button type="button" class="vdm-dot" tabindex="-1" aria-label="' + esc(p.name) + '"></button>' +
         '<div class="vdm-lab"><b>' + tie(esc(p.name)) + '</b><span>' + glyph(p) + esc(p.statusLabel) + (p.cost !== null ? ' · ' + esc(p.costText) : '') + '</span></div></div>';
     });
@@ -908,7 +1045,7 @@
   var V4 = null, VP = null;
   function obstacles() {
     var o = [], add = function (el) { if (!el) return; var r = el.getBoundingClientRect(); if (r.width && r.height) o.push({ x0: r.left - 6, y0: r.top - 6, x1: r.right + 6, y1: r.bottom + 6 }); };
-    add(side); add($('.vdm-zoom', root)); if (!phone()) add($('.vdm-jumps', root)); else add($('.vdm-mbrand', root));
+    add(side); add($('.sc-panel', root)) /* site controls */; add($('.vdm-zoom', root)); if (!phone()) add($('.vdm-jumps', root)); else add($('.vdm-mbrand', root));
     if (keyEl) add(keyEl);
     var attr = document.querySelector('.maplibregl-ctrl-bottom-right'); add(attr);
     return o;
@@ -939,6 +1076,7 @@
       var dx = m.wx - eye.x, dy = hy - eye.y, dz = m.wz - eye.z;
       m.sx = Math.round(sx); m.sy = Math.round(sy); m.d = Math.sqrt(dx * dx + dy * dy + dz * dz); m.vis = true;
       m.pr = (m.p === S.sel ? 4 : k === S.hover ? 3 : m.dim ? 0 : 1) * 1e7 - m.d;
+      if (SC.names) { if (SC.names === 'always' && !m.dim) cand.push(m); else dots.push(m); continue; }   /* site controls: names beside the dots always, or never */
       if (!m.dim && zoom >= (ph ? 14.2 : 13.8) && (m.d < LBL_D || (m.p === S.sel && zoom >= 12.6 && m.d < 12000))) cand.push(m); else dots.push(m);
     }
     /* labels: most important first; one that would sit on another, or under the menu or a button, stays a mark */
@@ -1045,6 +1183,7 @@
     select: function (id) { select(id); },
     /* h: how tall the model is. lngLat (optional): where the model really stands, when that is away from the record's map point */
     setAnchor: function (id, h, lngLat) { id = String(id); S.anchors[id] = +h;
+      if (lngLat && S.byId[id] && S.byId[id].moved) lngLat = null;   /* site controls */
       if (lngLat && S.ctx) { S.at = S.at || {}; S.at[id] = lngLat; var mk = S.marks && S.marks[id]; if (mk) { var w = S.ctx.geo.toWorld(lngLat[0], lngLat[1]); mk.wx = w.x; mk.wz = w.z; } reaim(id, lngLat); }
       relayout(); },
     home: goHome,
@@ -1055,6 +1194,23 @@
     sig: function () { return S.ver; },
     projects: function () { return S.list.slice(); }
   };
+  /* ---------- site controls (ui/site-settings.js, ui/controls.js; dev mode only) ----------
+     refresh(d): show another list (the same one with a person's own changes) without building the page again. */
+  function refresh(d) {
+    if (!S.built) return;
+    closePick(); S.hover = null; S.hoverSrc = null; S.pile = null; S.pileKey = ''; hideCard();
+    var old = S.sel, sc0 = old && !detailV.hidden && $('.vdm-scroll', detailV), top = sc0 ? sc0.scrollTop : 0;
+    S.data = d; S.list = d.projects; S.byId = d.byId;
+    $('.vdm-total-v', root).textContent = d.total.text;
+    S.marks = {}; S.clusters.length = 0; S.clEls = []; S.ringEl = null; S.ring = null;
+    if (old && !S.byId[old.id]) select(null, { focus: false, back: false });
+    else if (old) { S.sel = S.byId[old.id]; renderDetail(S.sel); $('.vdm-scroll', detailV).scrollTop = top; }
+    renderCats(); buildMarks(); filtersChanged(); S.ver++;
+    if (S.sel && (S.sel.lng !== old.lng || S.sel.lat !== old.lat)) S.ctx.emit('select', S.sel);
+    S.ctx.requestFrame();
+  }
+  VDMUI.site = { S: S, ORDER: ORDER, TITLE: TITLE, refresh: refresh, camNow: camNow, move: move, padding: padding, jump: jump, select: select, relayout: relayout, resize: onResize, phone: phone,
+    dashDrop: function () { if (DSH.open || !DSH.el) return; DSH.el.remove(); DSH.el = DSH.fr = null; DSH.ready = DSH.told = false; } };
   if (SHOT) document.documentElement.classList.add('vdm-shot');
   /* &look=<name>: one of the menu looks for the owner to compare. Its style sheet (app/ui/looks/<name>.css) goes right
      after ui.css and the class vdm-look-<name> goes on <html>. No look, or look=clean, leaves the page as it is. */
@@ -1112,7 +1268,7 @@
     DSH.el.classList.add('is-on'); h.classList.add('vdm-dash-on');
     if (root) root.inert = true;
     /* the map stops only once the glass is fully in, so the picture under it never freezes mid-move */
-    var still = function () { if (DSH.open && !DSH.paused && window.VX && VX.pause) { VX.pause(); DSH.paused = true; } };
+    var still = function () { if (DSH.open && !DSH.paused && window.VX && VX.pause) { mapHold('dash', true); DSH.paused = true; } };
     if (!noPause) { if (dashMs(DASH_IN)) DSH.tm = setTimeout(still, dashMs(DASH_IN) + 40); else still(); }
     if (!fromHistory) { try { history.pushState({ vdmDash: 1 }, '', location.pathname + location.search + '#dashboard'); DSH.pushed = true; } catch (e) { DSH.pushed = false; } }
     DSH.fr.focus();
@@ -1124,7 +1280,7 @@
     DSH.open = false; DSH.told = false;
     clearTimeout(DSH.tm); clearTimeout(DSH.tm2);
     /* the map comes alive first, so it is moving as the glass leaves */
-    if (DSH.paused && window.VX && VX.resume) VX.resume(); DSH.paused = false;
+    mapHold('dash', false); DSH.paused = false;
     if (S.ctx) S.ctx.requestFrame();
     var el = DSH.el, h = document.documentElement, ms = dashMs(DASH_OUT);
     h.classList.add('vdm-dash-back'); h.classList.remove('vdm-dash-on'); el.classList.remove('is-on');
@@ -1219,18 +1375,19 @@
      of 90001 or higher. Out of dev mode no pill is in the page and no ring is drawn. */
   function isAdded(p) { if (PUBLIC) return false; var n = p ? Number(p.id) : NaN; return isFinite(n) && n >= 90001; }
   var ADDED_TEXT = 'Added, awaiting approval';
-  function addedPill(p) { return DEV && isAdded(p) ? '<span class="vdm-added">' + ADDED_TEXT + '</span>' : ''; }
+  function addedPill(p) { return (DEV && isAdded(p) && !p.approved ? '<span class="vdm-added">' + ADDED_TEXT + '</span>' : '') +
+    (DEV && p && p.byYou ? '<span class="vdm-added sc-pill">' + (p.byYou === 'new' ? 'Added by you' : 'Changed by you') + '</span>' : ''); }   /* site controls: the second pill */
   /* the door flipped: put the pills in or take them out where the list and the panel already stand (no rebuild) */
   function addedPills() {
     if (!root) return;
     Array.prototype.forEach.call(root.querySelectorAll('.vdm-added'), function (el) { el.remove(); });
     if (!DEV) return;
     Array.prototype.forEach.call(catsEl.querySelectorAll('.vdm-item[data-id]'), function (b) {
-      var p = S.byId[b.dataset.id]; if (!isAdded(p)) return;
+      var p = S.byId[b.dataset.id]; if (!isAdded(p) || p.approved) return;
       (b.querySelector('.vdm-ri-text') || b).insertAdjacentHTML('beforeend', addedPill(p));
     });
     var sc = S.sel && !detailV.hidden && $('.vdm-scroll', detailV);
-    if (sc && isAdded(S.sel)) sc.insertAdjacentHTML('afterbegin', addedPill(S.sel));
+    if (sc && isAdded(S.sel) && !S.sel.approved) sc.insertAdjacentHTML('afterbegin', addedPill(S.sel));
   }
   function devNote(text) {
     if (!devNoteEl) { devNoteEl = document.createElement('div'); devNoteEl.className = 'vdm-devnote'; devNoteEl.setAttribute('role', 'status'); devNoteEl.setAttribute('aria-live', 'polite'); (root || document.body).appendChild(devNoteEl); }
@@ -1297,19 +1454,33 @@
     if (APR.el.hidden) { APR.el.hidden = false; void APR.el.offsetWidth; }
     APR.el.classList.add('is-on'); h.classList.add('vdm-dash-on');
     if (root) root.inert = true;
-    var still = function () { if (APR.open && !APR.paused && window.VX && VX.pause) { VX.pause(); APR.paused = true; } };
+    var still = function () { if (APR.open && !APR.paused && window.VX && VX.pause) { mapHold('appr', true); APR.paused = true; } };
     if (!noPause) { if (dashMs(DASH_IN)) APR.tm = setTimeout(still, dashMs(DASH_IN) + 40); else still(); }
     if (!fromHistory) { try { history.pushState({ vdmApprove: 1 }, '', location.pathname + location.search + '#approve'); APR.pushed = true; } catch (e) { APR.pushed = false; } }
     APR.fr.focus();
     if (APR.ready) { var w = dashMs(DASH_SHOWN); if (w) APR.tm2 = setTimeout(apprShown, w); else apprShown(); }
   }
   function apprShown() { if (APR.open && APR.ready && !APR.told) { APR.told = true; tellAppr('shown'); } }
+  /* back from dev mode: what was approved, declined or changed there goes on the map at once, without a new page */
+  function relist() {
+    if (!D.refresh || !S.built) return;
+    D.refresh().then(function (d) {
+      if (!d) return;
+      S.data = d; S.list = d.projects; S.byId = d.byId;
+      if (S.sel) { var again = S.byId[S.sel.id]; if (again) { S.sel = again; renderDetail(again); } else select(null, { back: false, focus: false }); }
+      $('.vdm-total-v', root).textContent = d.total.text;
+      S.marks = {}; S.clEls = []; renderCats(); buildMarks(); S.ver++; wakeMap();
+      if (S.ctx) { S.ctx.emit('filter', S.list.filter(shown).map(function (p) { return p.id; })); S.ctx.requestFrame(); }
+    }).catch(function () { /* the list stays as it was */ });
+  }
   function apprClose(how) {
     if (!APR.open) return;
+    relist();
     APR.open = false; APR.told = false;
     clearTimeout(APR.tm); clearTimeout(APR.tm2);
     var other = DSH.open;   // the dashboard is taking over (the browser's forward to #dashboard): leave the map and menu to it
-    if (!other) { if (APR.paused && window.VX && VX.resume) VX.resume(); if (S.ctx) S.ctx.requestFrame(); }
+    if (other && APR.paused) { mapHold('dash', true); DSH.paused = true; }   // it stays stopped under the dashboard
+    mapHold('appr', false); if (!other && S.ctx) S.ctx.requestFrame();
     APR.paused = false;
     var el = APR.el, h = document.documentElement, ms = dashMs(DASH_OUT);
     if (!other) { h.classList.add('vdm-dash-back'); h.classList.remove('vdm-dash-on'); }
@@ -1371,7 +1542,7 @@
       try { ctx.map.on('movestart', function (e) { if (e && e.originalEvent && S.flyAt) S.flyAt.hand = true; }); } catch (e) { /* no such event: the distance rule still applies */ }
       if (phone()) { setSheet('peek');   // the map credit starts folded on a phone (it opens with its own button)
         Array.prototype.forEach.call(document.querySelectorAll('.maplibregl-compact-show'), function (el) { el.classList.remove('maplibregl-compact-show'); }); }
-      if (!/[#&]v=/.test(location.hash) && !Q.get('sel')) { var h = phone() ? HOME_PHONE : HOME; ctx.map.jumpTo(Object.assign({}, h, { padding: homePadding() })); }
+      if (!/[#&]v=/.test(location.hash) && !Q.get('sel')) { var h = homeView() /* site controls */; ctx.map.jumpTo(Object.assign({}, h, { padding: homePadding() })); }
       start();
     },
     frame: function (ctx) {

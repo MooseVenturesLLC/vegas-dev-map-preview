@@ -245,7 +245,7 @@
       })();
       var lightMat = new T.ShaderMaterial({ uniforms: withShared(FOGU({})), fog: true, transparent: true, depthWrite: false, side: T.DoubleSide,
         blending: T.CustomBlending, blendSrc: T.SrcAlphaFactor, blendDst: T.OneFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor,
-        vertexShader: ['#include <fog_pars_vertex>', COMMON, 'uniform float fogDensity;attribute vec4 tA;attribute vec4 tB;attribute vec4 tC;attribute vec4 tD;uniform vec2 uRes;uniform vec3 uUp;uniform vec3 uRight;',
+        vertexShader: ['#include <fog_pars_vertex>', COMMON, 'uniform float fogDensity;uniform float uCars;attribute vec4 tA;attribute vec4 tB;attribute vec4 tC;attribute vec4 tD;uniform vec2 uRes;uniform vec3 uUp;uniform vec3 uRight;',
           'varying vec3 vHC;varying vec3 vTC;varying vec3 vBlob;varying float vSharp;varying vec2 vHW;varying float vBeam;varying vec2 vL;varying float vMode;varying float vR;varying vec3 vCol;',
           'float px1(vec3 w){mat4 VP=projectionMatrix*viewMatrix;vec4 a=VP*vec4(w,1.),b=VP*vec4(w+uUp,1.);return length((b.xy/b.w-a.xy/a.w)*uRes*.5);}',
           'void main(){float slot=position.z;vec2 cn=position.xy;vec4 hide=vec4(2.,2.,2.,1.);vMode=0.;vHC=vTC=vBlob=vCol=vec3(0.);vSharp=0.;vHW=vec2(1.);vBeam=0.;vL=vec2(0.);vR=.5;',
@@ -261,6 +261,7 @@
           '  #include <fog_vertex>',
           '  return;}',
           // a car: positions along a straight chunk in a flow anchored at tile edges, so cars run on across them
+          ' if(uCars<.5){gl_Position=hide;return;}',   /* site controls */
           ' float s0=tA.w,s1=tB.w,gap=tC.z,v=tC.y;float L=max(s1-s0,.01);',
           ' float q=s0+mod(tC.w+v*uTime-s0+slot*gap,3.*gap);if(q>s1){gl_Position=hide;return;}',
           ' float id=mod(floor((q-tC.w-v*uTime)/gap+.5),max(tD.x,1.));float tint=ih(vec2(id,tD.z),tD.y);',
@@ -292,6 +293,8 @@
           '  gl_FragColor=vec4(mix(blob,det,vSharp),1.);}',
           ' #include <tonemapping_fragment>', '}'].join('\n')
       });
+
+      /* site controls */ lightMat.uniforms.uCars = (window.VDMSite && VDMSite.cars) || { value: 1 };
 
       /* ---------------- the Guide's roads at its box edge, for the worker (world metres; 14 numbers a segment) ---------------- */
       var groads = null;
