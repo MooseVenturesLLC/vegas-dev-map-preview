@@ -30,7 +30,7 @@
   function quote(v) { return v ? '"' + v + '"' : 'nothing'; }
   function reg(k, what, def, fmt) { REG[k] = { what: what, def: def, fmt: fmt || onoff }; KEYS.push(k); }
   var NAMES = { close: 'close up', always: 'always', never: 'never' }, LEVELS = { auto: 'automatic', full: 'full', balanced: 'balanced', light: 'light' };
-  var SECN = { overview: 'Overview', time: 'Over time', where: 'Where', what: 'What', when: 'When', money: 'Money', all: 'All projects' };
+  var SECN = { overview: 'Overview', time: 'Over time', where: 'Where', what: 'What', when: 'When', money: 'Cost', all: 'All projects' };
   var BTNS = [['home', 'Reset View'], ['dash', 'Project Dashboard'], ['strip', 'The Strip'], ['boulder', 'Boulder City'], ['mesquite', 'Mesquite'], ['laughlin', 'Laughlin']];
   function registry() {
     reg('look.streets', 'Street names', true); reg('look.streetK', 'Street name size', 1, pc);
@@ -509,7 +509,7 @@
     if (on || !VS.dev()) return;
     var dash = document.querySelector('#vdm-ui .vdm-dash'); if (!dash) return;
     on = true; ctx = S.ctx;
-    if (!link) { link = document.createElement('link'); link.rel = 'stylesheet'; link.href = new URL('controls.css?v=1222114009', HERE).href; }
+    if (!link) { link = document.createElement('link'); link.rel = 'stylesheet'; link.href = new URL('controls.css?v=1222114219', HERE).href; }
     document.head.appendChild(link);
     btn = document.createElement('button'); btn.type = 'button'; btn.className = 'vdm-appr sc-open-b'; btn.setAttribute('aria-expanded', 'false'); btn.innerHTML = '<span>Site controls</span><span class="vdm-appr-n" aria-hidden="true" hidden></span>';
     btn.addEventListener('click', function () { if (open) hide(); else show(); });

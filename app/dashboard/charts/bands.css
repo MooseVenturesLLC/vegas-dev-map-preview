@@ -46,7 +46,6 @@
 .vc-bands-fill.is-count { background: rgba(255,255,255,.42); }
 .vc-bands-fill.is-money { background: rgba(255,255,255,.9); }
 
-/* the band holding the most money: its figures a step larger */
 .vc-bands-row.is-empty .vc-bands-fig b { color: var(--mute, rgba(255,255,255,.45)); }
 
 /* no disclosed cost: an absence, muted, no bars */
