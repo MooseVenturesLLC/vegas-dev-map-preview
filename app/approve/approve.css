@@ -698,7 +698,6 @@ details.grp[open] > summary svg.i { transform: rotate(90deg); }
   .foot.is-slim .ft-a { justify-content: flex-start; }
 }
 
-.kb[data-controls] { position: relative; }
 
 /* ============================================ the number, quiet (the owner, 2026-12-22: "I still hate the 66 ... at the
    top ... so sloppy"): one slim line, the same size as a heading, its progress beside it */

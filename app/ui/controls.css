@@ -1,6 +1,9 @@
 /* Site controls (ui/controls.js, dev mode only): the menu's own glass, type, green and motion (ui.css), docked on the right
    beside the map; on a phone a sheet over the lower part with the map in view above it. Loaded and removed with dev mode. */
 .sc-off { display: none !important; }
+.vdm-appr.sc-open-b { width: 100%; border: 0; text-align: left; }
+.vdm-appr.sc-open-b[aria-expanded="true"] { background: rgba(91, 167, 39, 0.3); box-shadow: inset 0 0 0 1px rgba(91, 167, 39, 0.9); }
+.sc-open-b .vdm-appr-n { background: rgba(91, 167, 39, 0.9); color: #0b0f14; }
 #vdm-ui .vdm-actions.sc-one { grid-template-columns: 1fr; }
 #vdm-ui .vdm-actions.sc-none { display: none; }
 #vdm-ui .vdm-actions.sc-none + .vdm-dash { margin-top: 0; }
@@ -24,9 +27,6 @@ html:not(.vdm-glass) .sc-panel::before { background: var(--aa-bg); }
 .sc-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 16px 16px 12px 20px; }
 .sc-head h2 { margin: 0; font: 600 24px/28px var(--f-title); letter-spacing: 0.01em; }
 #vdm-ui .sc-head h2:focus-visible { outline: none; }
-.sc-dev { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; margin: 0 0 4px -4px; padding: 0 8px 0 4px; border-radius: 8px; font: 500 14px/20px var(--f-body); color: var(--g-dim, var(--aa-tx-2)); }
-.sc-dev svg { width: 14px; height: 14px; }
-@media (hover: hover) { .sc-dev:hover { color: #fff; background: rgba(255, 255, 255, 0.1); } }
 .sc-head p { margin: 4px 0 0; font: 400 14px/20px var(--f-body); color: var(--g-dim, var(--aa-tx-2)); text-wrap: balance; }
 .sc-x { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 999px; }
 .sc-panel .sc-x { background: rgba(255, 255, 255, 0.1); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2); }
@@ -128,7 +128,7 @@ html.vdm-intro-ui .sc-panel, html.vdm-dash-on .sc-panel { opacity: 0; pointer-ev
   html.sc-open .vdm-ctrl { right: 392px; }
   html.sc-open .maplibregl-ctrl-bottom-right { right: 380px !important; }
 }
-@media (min-width: 768px) and (max-width: 1023px) { html.sc-open .vdm-side { visibility: hidden; } html.sc-open .vdm-key { left: 16px !important; } }
+@media (min-width: 768px) and (max-width: 1023px) { html.sc-open:not(.sc-menu) .vdm-side { visibility: hidden; } html.sc-menu .vdm-ctrl { visibility: hidden; } html.sc-open .vdm-key { left: 16px !important; } }
 @media (hover: hover) and (pointer: fine) {
   .sc-panel .sc-btn:hover { background: rgba(91, 167, 39, 0.35); } .sc-panel .sc-btn.is-go:hover { background: #4a8c21; } .sc-panel .sc-btn.is-warn:hover { background: rgba(192, 69, 44, 0.5); }
   .sc-panel .sc-x:hover, .sc-ud button:not(:disabled):hover { background: rgba(255, 255, 255, 0.18); }

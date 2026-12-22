@@ -11,7 +11,7 @@
   var HERE = (document.currentScript && document.currentScript.src) || location.href;
   var UI = null, S = null, H = null, ctx = null;             // the interface's own workings (VDMUI.site), its state, VDMData, the engine
   var root = document.documentElement, on = false, open = false;
-  var panel = null, body = null, foot = null, link = null;
+  var btn = null, panel = null, body = null, foot = null, link = null;
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function $(s, r) { return (r || document).querySelector(s); }
@@ -191,6 +191,7 @@
     applyLook(); applyMenu(); applyData();
     UI.dashDrop();   // the dashboard reads the settings when it is next opened
     if (open) { heads(); footer(); if (what === 'all' || what === 'dev') renderAll(); }
+    badge();
   }
 
   /* ================================================== the controls */
@@ -327,10 +328,11 @@
   function build() {
     panel = document.createElement('section'); panel.className = 'sc-panel'; panel.setAttribute('aria-label', 'Site controls');
     panel.innerHTML = '<button type="button" class="sc-grip" data-do="tall" aria-label="Make the panel taller"></button>' +
-      '<header class="sc-head"><div><button type="button" class="sc-dev" data-do="dev">' + ic('back') + '<span>Dev mode</span></button><h2 tabindex="-1">Site controls</h2><p>Only you see these changes.</p></div><button type="button" class="sc-x" data-do="close" aria-label="Close site controls">' + ic('x') + '</button></header>' +
+      '<header class="sc-head"><div><h2 tabindex="-1">Site controls</h2><p>Only you see these changes.</p></div><button type="button" class="sc-x" data-do="close" aria-label="Close site controls">' + ic('x') + '</button></header>' +
       '<div class="sc-body"></div><footer class="sc-foot"></footer>';
     body = $('.sc-body', panel); foot = $('.sc-foot', panel);
     body.innerHTML = SECS.map(function (s, i) { return '<section class="sc-sec" data-sec="' + s.id + '"><h3><button type="button" class="sc-sec-h" data-sec-h="' + s.id + '" aria-expanded="' + (i === 0) + '"><span>' + s.title + '</span><em hidden></em>' + ic('down', 'vdm-chev') + '</button></h3><div class="sc-sec-b"' + (i ? ' hidden' : '') + '></div></section>'; }).join('');
+    ['click', 'input', 'focusin'].forEach(function (t) { panel.addEventListener(t, using); });
     panel.addEventListener('click', click); panel.addEventListener('input', input); panel.addEventListener('change', change);
     panel.addEventListener('submit', function (e) { e.preventDefault(); openNumber(); });
     panel.addEventListener('keydown', function (e) { if (e.code === 'KeyD' && e.shiftKey && e.altKey) return;   /* the way out of dev mode works from in here too */ e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); if (view) footView(null); else if (PS.id && document.activeElement && document.activeElement.closest('[data-sec="proj"]')) toList(); else hide(); } });
@@ -365,24 +367,28 @@
     foot.innerHTML = '<p class="sc-n" role="status">' + (o ? 'You are looking at the original site.' : n ? (n === 1 ? 'You changed 1 thing' : 'You changed ' + n + ' things') : 'You have not changed anything yet.') + '</p>' +
       (n ? '<div class="sc-btns is-stack">' + btnH('send', 'Send my changes', 'is-go is-wide') + btnH('orig', o ? 'Back to my version' : 'See the original') + btnH('reset', 'Reset everything') + '</div>' : '');
   }
+  function badge() { if (!btn) return; var n = lines().length, b = $('.vdm-appr-n', btn); b.hidden = !n; b.textContent = n || ''; btn.setAttribute('aria-label', 'Site controls' + (n ? ', ' + n + ' changed' : '')); }
 
   /* docked beside the map: the map's own buttons and the clear middle move over; on a phone the map stays above */
+  var cur = 'look';   // the section in use
+  function using(e) { var s = e.target.closest && e.target.closest('.sc-sec'), id = s && s.dataset.sec; if (!id || id === cur) return; cur = id; if (open) dock(); }
   function dock() {
     var ph = UI.phone(), mid = !ph && window.innerWidth < 1024;
-    VS.ui.right = open && !ph ? 376 + 24 : undefined; VS.ui.noSide = open && mid; VS.ui.bottom = open && ph ? panel.offsetHeight + 16 : undefined;
+    VS.ui.right = open && !ph ? 376 + 24 : undefined; VS.ui.noSide = open && mid && cur !== 'menu';
+    root.classList.toggle('sc-menu', open && mid && cur === 'menu');   // too narrow for the menu, the map and the panel together: the menu comes back while its own controls are used VS.ui.bottom = open && ph ? panel.offsetHeight + 16 : undefined;
     root.style.setProperty('--sc-h', open && ph ? panel.offsetHeight + 'px' : '0px');
     S.obstN = -1; S.ver++; UI.relayout(); if (window.VDM && VDM.labels) VDM.labels.redraw(); if (ctx) ctx.requestFrame();
   }
   function show() {
     if (open || !on) return; open = true; if (!panel) build();
-    view = null; document.getElementById('vdm-ui').appendChild(panel); root.classList.add('sc-open');
+    view = null; cur = 'look'; document.getElementById('vdm-ui').appendChild(panel); root.classList.add('sc-open'); btn.setAttribute('aria-expanded', 'true');
     renderAll(); footer(); panel.classList.add('is-pre'); void panel.offsetWidth; panel.classList.remove('is-pre'); dock();
     $('h2', panel).focus({ preventScroll: true });
   }
   function hide() {
-    if (!open) return; flush(); open = false; setDrag(false); PS.id = null; PS.q = ''; root.classList.remove('sc-open'); root.style.removeProperty('--sc-h');
+    if (!open) return; flush(); open = false; setDrag(false); PS.id = null; PS.q = ''; root.classList.remove('sc-open', 'sc-menu'); root.style.removeProperty('--sc-h');
     VS.ui.right = VS.ui.noSide = VS.ui.bottom = undefined; panel.remove();
-    var dv = document.querySelector('#vdm-ui a.vdm-appr'); if (dv && dv.offsetParent) dv.focus({ preventScroll: true });
+    if (btn) { btn.setAttribute('aria-expanded', 'false'); if (btn.offsetParent) btn.focus({ preventScroll: true }); }
     S.obstN = -1; S.ver++; UI.relayout(); if (ctx) ctx.requestFrame();
   }
   function tall(v) { panel.classList.toggle('is-tall', v); $('.sc-grip', panel).setAttribute('aria-label', v ? 'Make the panel shorter' : 'Make the panel taller'); setTimeout(function () { if (open) dock(); }, 420); }
@@ -426,7 +432,6 @@
     grp: function (t, d) { put('menu.order', swap(val('menu.order'), d.id, +d.d)); renderSec('menu'); },
     sec: function (t, d) { put('dash.order', swap(val('dash.order'), d.id, +d.d)); renderSec('dash'); },
     col: function (t, d) { colour(d.id, d.c); },
-    dev: function () { hide(); var a = document.querySelector('#vdm-ui a.vdm-appr'); if (a) a.click(); },   // back to dev mode's page (the owner, 2026-12-22: the controls are one of its headers)
     dash: function () { hide(); var a = document.querySelector('#vdm-ui .vdm-dash'); if (a) a.click(); },
     edit: function (t, d) { PS.id = d.id; renderSec('proj'); var y = secEl('proj').getBoundingClientRect().top - body.getBoundingClientRect().top; body.scrollTop += y; goTo(d.id); },
     list: toList,
@@ -506,6 +511,9 @@
     on = true; ctx = S.ctx;
     if (!link) { link = document.createElement('link'); link.rel = 'stylesheet'; link.href = new URL('controls.css', HERE).href; }
     document.head.appendChild(link);
+    btn = document.createElement('button'); btn.type = 'button'; btn.className = 'vdm-appr sc-open-b'; btn.setAttribute('aria-expanded', 'false'); btn.innerHTML = '<span>Site controls</span><span class="vdm-appr-n" aria-hidden="true" hidden></span>';
+    btn.addEventListener('click', function () { if (open) hide(); else show(); });
+    var ap = document.querySelector('#vdm-ui a.vdm-appr') || dash; ap.parentNode.insertBefore(btn, ap.nextSibling);
     dragWire(true); document.addEventListener('keydown', keyOut); document.addEventListener('fullscreenchange', onFull); document.addEventListener('webkitfullscreenchange', onFull); window.addEventListener('resize', onSize); window.addEventListener('pagehide', flush);
     apply('all'); if (UI.phone()) UI.resize();
     var n = 0; clearInterval(settle); settle = setInterval(function () {   // the names and the detail level come up after the menu: a kept choice waits for them
@@ -516,7 +524,7 @@
   function stop() {   // everything back: the settings answer with the site's own values now (VDMSite.active() is false)
     hide(); applyLook(); applyMenu(); applyData(); UI.dashDrop(); on = false;
     dragWire(false); document.removeEventListener('keydown', keyOut); document.removeEventListener('fullscreenchange', onFull); document.removeEventListener('webkitfullscreenchange', onFull); window.removeEventListener('resize', onSize); window.removeEventListener('pagehide', flush);
-    if (link) link.remove(); if (UI.phone()) UI.resize();
+    if (btn) { btn.remove(); btn = null; } if (link) link.remove(); if (UI.phone()) UI.resize();
   }
   VS.on(function (what) { if (what === 'dev' && VS.dev() && !on) start(); else apply(what); });
 

@@ -90,11 +90,10 @@
     { k: 'daily', label: 'Daily sweep', short: 'Daily', in: 'from the daily sweep', lead: '', view: true },
     { k: 'log', label: 'Change log', short: 'Changes', in: 'changed', lead: '', view: true }
   ];
-  /* THE THREE HEADERS (the owner, 2026-12-22: "Just say waiting for approval as one section and daily sweep as the other",
-     and the site controls "should just be another header instead of its own button"). Everything that takes an answer is
-     under the first, whatever it is about; the second shows what each morning found, the same cards, so it adds nothing to
-     the count; the third is not a list: it opens the controls panel on the map (ui/controls.js). */
-  var CONTROLS = { k: 'controls', label: 'Site controls', short: 'Controls' };
+  /* THE HEADERS (the owner, 2026-12-22: "Just say waiting for approval as one section and daily sweep as the other").
+     Everything that takes an answer is under the first, whatever it is about; the second shows what each morning found, the
+     same cards, so it adds nothing to the count. Site controls is a button on the map's menu, not a header here: it was one
+     for an hour, and "it looks silly that just clicking that header takes you back to the home page". */
   var SHOWN_AS = { 'A change is waiting for your answer': ['Changes to projects', 'What the sweeps found new about projects on the map.'],
     'Added by us, on the map now': ['On the map now: keep or take off', 'Added since your original list. Approve keeps a project on the map.'],
     'We recommend adding': ['New projects we recommend', ''],
@@ -412,7 +411,7 @@
   function localWhen(s) { var d = new Date(String(s || '')); return isNaN(d.getTime()) ? '' : stamp(d); }
   function svcCall(method, path, body, code) {
     var ctl = typeof AbortController === 'function' ? new AbortController() : null, tm = ctl ? setTimeout(function () { ctl.abort(); }, 15000) : 0;
-    var h = { 'Authorization': 'Bearer ' + (code || S.code) }; if (body) h['Content-Type'] = 'application/json';
+    var h = {}; if (code || S.code) h.Authorization = 'Bearer ' + (code || S.code); if (body) h['Content-Type'] = 'application/json';
     var o = { method: method, headers: h, cache: 'no-store', credentials: 'omit', mode: 'cors', referrerPolicy: 'no-referrer' };
     if (body) o.body = JSON.stringify(body); if (ctl) o.signal = ctl.signal;
     return fetch(SVC + path, o).then(function (r) {
@@ -423,7 +422,7 @@
   var SVC_DOWN = 'The service cannot answer just now. Please try again in a few minutes.';
   function svcWhy(r, at) {
     if (r.status === 401) return at === 'gate' ? 'That code is not right. Try again.' : 'The access code is no longer right. Press Lock and enter it again.';
-    if (r.status === 429) return 'Too many wrong tries. Please wait 15 minutes, then try again.';
+    if (r.status === 429) return S.code || at === 'gate' ? 'Too many wrong tries. Please wait 15 minutes, then try again.' : 'Too many answers at once. Please wait 15 minutes, then try again.';
     if (r.status === 400) return str(r.j && r.j.why) || 'The service did not take this answer.';
     return SVC_DOWN;
   }
@@ -436,7 +435,7 @@
         if (!a || typeof a.key !== 'string' || a.item == null) return;
         var u = uidOf(a.key, String(a.item)), at = str(a.when);
         if (n[u] && n[u].at > at) return;                // the newest for a key and item counts
-        n[u] = { answer: /^(yes|no|edit)$/.test(a.answer) ? a.answer : '', value: str(a.value), note: str(a.note), when: localWhen(at), at: at, key: a.key, item: String(a.item) };
+        n[u] = { answer: /^(yes|no|edit)$/.test(a.answer) ? a.answer : '', value: str(a.value), note: str(a.note) || (a.noted ? 'saved' : ''), when: localWhen(at), at: at, key: a.key, item: String(a.item) };
       });
       LOCAL = n;
       Object.keys(S.runs).forEach(function (k) { ingest(k, S.runs[k]); });
@@ -471,9 +470,14 @@
   function codeForget() { try { window.localStorage.removeItem(CODE_K); } catch (e) { /* nothing kept */ } }
   /* after the data is read: the code kept, else the box; then the answers */
   function svcOpen() {
-    S.code = S.code || codeGet();
-    if (!S.code) { S.gate = { msg: '', busy: false, down: false }; build('gate'); return Promise.resolve(); }
+    /* no code needed (the owner, 2026-12-22: five clicks on the logo is enough): asked without one first; the box shows
+       only if the service still wants a code */
+    S.code = '';
     return ansLoad().then(function (r) {
+      if (r.ok || r.status !== 401) return r;
+      S.code = codeGet(); return S.code ? ansLoad() : { ok: false, status: 0, ask: true };
+    }).then(function (r) {
+      if (r.ask) { S.gate = { msg: '', busy: false, down: false }; build('gate'); return; }
       if (r.ok) { offerFind(); build(''); return; }
       if (r.status === 401) { codeForget(); S.code = ''; S.gate = { msg: 'The access code has changed. Enter the new one.', busy: false, down: false }; }
       else S.gate = { msg: r.why, busy: false, down: true };
@@ -842,22 +846,20 @@
       // and with the same height as when drawn (no empty band and no jump on a phone)
       var pre = kindList();
       nav.hidden = false; $('hdr').classList.remove('no-kinds'); HTML.classList.remove('no-kinds');
-      $('kinds-in').style.setProperty('--nk', pre.length + 1);
-      $('kinds-in').innerHTML = pre.map(function (k) { return '<button type="button" class="kb" data-kind="' + esc(k.k) + '" aria-pressed="' + (S.kind === k.k) + '" disabled><span class="kb-r"><span class="l">' + esc(k.label) + '</span><span class="s">' + esc(k.short) + '</span></span></button>'; }).join('') + ctlHTML();
+      $('kinds-in').style.setProperty('--nk', pre.length);
+      $('kinds-in').innerHTML = pre.map(function (k) { return '<button type="button" class="kb" data-kind="' + esc(k.k) + '" aria-pressed="' + (S.kind === k.k) + '" disabled><span class="kb-r"><span class="l">' + esc(k.label) + '</span><span class="s">' + esc(k.short) + '</span></span></button>'; }).join('');
       hdrFit(); return;
     }
     nav.hidden = !on; $('hdr').classList.toggle('no-kinds', !on); HTML.classList.toggle('no-kinds', !on);
     if (!on) return;
     var L = kindList();
-    $('kinds-in').style.setProperty('--nk', L.length + 1);
+    $('kinds-in').style.setProperty('--nk', L.length);
     $('kinds-in').innerHTML = L.map(function (k) {
       // no number here (the owner, 2026-12-22): the numbers are in the one count panel under the header
       return '<button type="button" class="kb" data-kind="' + esc(k.k) + '" aria-pressed="' + (S.kind === k.k) + '"><span class="kb-r"><span class="l">' + esc(k.label) + '</span><span class="s">' + esc(k.short) + '</span></span></button>';
-    }).join('') + ctlHTML();
+    }).join('');
     hdrFit();
   }
-  function ctlHTML() { return '<button type="button" class="kb" data-controls><span class="kb-r"><span class="l">' + CONTROLS.label + '</span><span class="s">' + CONTROLS.short + '</span></span></button>'; }
-  function goControls() { if (LAYER) tell({ vdmApprove: 'controls' }); else location.href = '../site/?dev=1#controls'; }
   /* who is answering: one small switch, remembered for this visit only */
   function whoDraw() {
     var el = $('who'); if (!el) return;
@@ -2023,7 +2025,7 @@
     refreshing = true;
     quietIndex().then(function () {
       // with the service: the answers again, so what the other person answered shows (newest wins)
-      return S.svc && S.code ? ansLoad().then(function (r) { if (!r.ok && r.status === 401) locked = true; }) : null;
+      return S.svc && S.state !== 'gate' ? ansLoad().then(function (r) { if (!r.ok && r.status === 401) locked = true; }) : null;
     }).then(function () {
       var keys = firstKeys(), want = {};
       keys.forEach(function (k) { want[k] = true; });
@@ -2048,7 +2050,6 @@
   document.addEventListener('click', function (ev) {
     var wb = ev.target.closest('#who [data-by]');
     if (wb) { setBy(wb.getAttribute('data-by')); return; }
-    if (ev.target.closest('.kb[data-controls]')) { goControls(); return; }
     var kb = ev.target.closest('.kb[data-kind]');
     if (kb) { setKind(kb.getAttribute('data-kind')); return; }
     var b = ev.target.closest('[data-act]'); if (!b || b.disabled) return;
