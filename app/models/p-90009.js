@@ -23,7 +23,7 @@ VDMModels.define('90009', {
   status: 'Planned',
   clear: 15,
   rot: 0,
-  offset: [-104, 63],
+  offset: [6, -28],                 // measured from the list's point on parcel 162-33-101-002 (the dot moved there 2026-12-22)
   note: 'From the attraction\'s own concept rendering (published with the 2025 announcement and again in July 2026; drawn ' +
     'for the earlier site by the Strat), since the owner says the new site keeps a Hangar 2-inspired design and its own ' +
     'renderings are still to come. A hangar facing Las Vegas Boulevard (west): a shallow silver barrel roof, a glazed ' +
@@ -32,11 +32,11 @@ VDMModels.define('90009', {
     'pylon by the entrance, a flagpole, palms and a paved forecourt; car parking behind. Assumed: every size (arch span ' +
     '26 m, doors 12.7 m, crown 16.3 m, hall 50 m deep, tower 19 m, read from the people and the aircraft in the rendering), ' +
     'the plan, the sides and back, which the rendering does not show, and the parking. Site: the three county parcels that ' +
-    'add up to the release\'s 2.48 acres, north of the Pinball Hall of Fame (the list\'s point is on the Pinball Hall of ' +
-    'Fame itself, so the model stands 104 m west and 63 m north of it).',
+    'add up to the release\'s 2.48 acres, north of the Pinball Hall of Fame (the list\'s point was on the Pinball Hall of ' +
+    'Fame itself until 2026-12-22; it is now on parcel 162-33-101-002, the stated address, and the model stands 6 m east and 28 m south of it).',
   build: function (K, info) {
     var R = K.begin(info, { color: '#fff1de', material: 'precast' });
-    var PI = Math.PI, OX = -104, OY = 63;
+    var PI = Math.PI, OX = -104, OY = 63;   // the plan below is written in metres from the list's OLD point (before 2026-12-22); these two put it in the model's own frame
     function P(x, y) { return [x - OX, y - OY]; }
     function ring(list) { return K.orient(list.map(function (q) { return P(q[0], q[1]); }), true); }
     var XF = -130, XB = -80, YS = 49, YN = 75, YC = 62, SPR = 12.7, RISE = 3.6;            // front, back, arch sides, springing, rise

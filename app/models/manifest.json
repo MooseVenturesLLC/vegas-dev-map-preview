@@ -863,13 +863,13 @@
 "category": "Transportation",
 "status": "Under Construction",
 "description": "The Las Vegas Boulevard improvement project includes waterline replacement, roadway resurfacing, upgraded traffic signals, improved lighting and power infrastructure, and pedestrian safety enhancements to modernize the corridor and improve traffic flow and overall safety.",
-"lng": -115.179722,
-"lat": 36.100556,
+"lng": -115.172956,
+"lat": 36.100857,
 "clear": 0.0,
 "rot": 0.0,
 "offset": [
-612.0,
--781.0
+4.0,
+-814.0
 ]
 },
 {
@@ -1743,13 +1743,13 @@
 "category": "Tourism",
 "status": "Planned",
 "description": "Advent Allen Entertainment and Paramount are planning Top Gun Vegas on a 2.48-acre site on the south Strip next to the Pinball Hall of Fame. It will feature immersive attractions, experiential dining and retail, and the Hard Deck restaurant and bar from Top Gun: Maverick.",
-"lng": -115.170816,
-"lat": 36.084807,
+"lng": -115.172043,
+"lat": 36.085624,
 "clear": 15.0,
 "rot": 0.0,
 "offset": [
--104.0,
-63.0
+6.0,
+-28.0
 ]
 },
 {

@@ -16,7 +16,7 @@ VDMModels.define('2069', {
   status: 'Under Construction',
   clear: 0,
   rot: 0,
-  offset: [612, -781],              // the middle of the Phase C&D stretch on the Boulevard (the list's point is 650 m west, at I-15)
+  offset: [4, -814],                // the middle of the Phase C&D stretch on the Boulevard (the list's point is at the Boulevard and Tropicana since 2026-12-22)
   note: 'GRADE A (the county\'s own cross-section and notice). The work now under way is Phase C&D, Las Vegas Boulevard from ' +
     'Russell Road to Tropicana Avenue (Clark County notice and project page): a replacement waterline under the road, ' +
     'resurfacing, signal changes, street lighting and smart poles, power and bollards. The finished street is what the ' +
@@ -25,8 +25,8 @@ VDMModels.define('2069', {
     'the model adds only what the county names as new and that shows from above: the twin-arm green median lights every ' +
     '40 m and the line of steel bollards along both kerbs, on the real line of the Boulevard (the Guide\'s street data: ' +
     'carriageway centres about 25 m apart, almost due north to south), and the outline of the 1.6 km stretch. Placed by ' +
-    'offset [612, -781] on the middle of the stretch, between Luxor and Mandalay Bay: the list\'s map point lies 650 m to the west, at the I-15 and ' +
-    'Tropicana interchange, off the Boulevard. Assumed: the pole spacing, the bollard spacing (3.5 m), the bollards just ' +
+    'offset [4, -814] on the middle of the stretch, between Luxor and Mandalay Bay: the list\'s map point is at the north end, the crossing of the ' +
+    'Boulevard and Tropicana Avenue (moved there 2026-12-22 from the I-15 interchange). Assumed: the pole spacing, the bollard spacing (3.5 m), the bollards just ' +
     'behind the kerb; the smart poles are not drawn (no published picture).',
   build: function (K, info) {
     var R = K.begin(info, { color: '#fff0dc' });
