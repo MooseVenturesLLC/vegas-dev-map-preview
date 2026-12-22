@@ -749,3 +749,49 @@ a.log-n:hover { text-decoration: underline; text-underline-offset: 3px; }
   .kb { padding: 0 4px; font-size: 13px; }
   .cnt-ft { flex: 1 1 100%; min-width: 0; order: 2; gap: 8px 16px; }
 }
+
+/* ============================================ a note of its own, the parking lot, Approve all (the partner's notes,
+   2026-12-22). A new project's card: the green button, then two equal plain ones, so all three choices are seen at once */
+.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.two .btn { padding: 0 8px; }
+.nt-b { display: flex; align-items: center; gap: 4px 16px; margin-top: 4px; }
+.nt-b[hidden] { display: none; }
+.nt { display: grid; gap: 4px; padding: 12px 14px 2px; border-radius: var(--r-m); background: rgba(255, 255, 255, 0.04); box-shadow: inset 0 0 0 1px var(--line); }
+.nt-h { display: flex; align-items: center; gap: 8px; font-size: 14px; line-height: 20px; font-weight: 500; }
+.nt-h svg.i { color: var(--ok); }
+.nt-l { font-size: 13px; line-height: 18px; color: var(--tx-2); }
+.nt .quiet { margin-top: 0; }
+.dec.is-lot .dec-a svg.i { color: var(--amber); }
+.does-y b, .fresh b { font-weight: 500; color: #fff; }
+.fresh { padding: 10px 12px; border-radius: var(--r-m); font-size: 13px; line-height: 19px; color: var(--tx-2); box-shadow: inset 0 0 0 1px rgba(143, 207, 99, 0.5); }
+.fresh b { display: block; }
+.fresh a { color: #fff; font-weight: 500; }
+.it.is-park .side-in > .does-y { margin-top: 0; }
+.kb-r b { margin-left: -1px; }
+.all-b { flex: none; min-height: 40px; padding: 0 18px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.08); box-shadow: inset 0 0 0 1px rgba(143, 207, 99, 0.6); color: #fff; font-size: 14px; font-weight: 500; white-space: nowrap; }
+.all-b[hidden] { display: none; }
+.all-b:disabled { opacity: 0.42; }
+@media (hover: hover) and (pointer: fine) { .all-b:not(:disabled):hover { background: rgba(255, 255, 255, 0.16); } }
+.batch { display: flex; align-items: center; gap: 4px 20px; min-height: 52px; padding: 4px 8px 4px 24px; border-radius: var(--r-l); background: rgba(13, 18, 25, 0.86); box-shadow: inset 0 0 0 1px var(--edge); font-size: 15px; line-height: 20px; }
+.batch[hidden] { display: none; }
+.batch > svg.i { flex: none; margin-right: -8px; color: var(--ok); }
+.batch > span { flex: 1 1 auto; min-width: 0; }
+.batch-x { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; color: var(--tx-2); }
+.all-l, .sh-s ul { margin: 0; padding: 0; list-style: none; }
+.all-l { margin-top: 20px; display: grid; gap: 6px; font-size: 17px; line-height: 24px; font-weight: 500; }
+.all-w { margin-top: 10px; }
+.sh-s ul { display: grid; font-size: 15px; line-height: 22px; color: var(--tx-2); }
+.sh-s li { padding: 8px 0; border-top: 1px solid var(--line); }
+.all-c li { display: flex; justify-content: space-between; gap: 4px 24px; }
+.all-c li b { flex: none; font-weight: 500; color: #fff; font-variant-numeric: tabular-nums; }
+.all-s li { color: #fff; }
+.all-s li span:not(.nb) { color: var(--tx-3); margin-left: 6px; }
+.all-s ul + ul { margin-top: 10px; }
+.all-p { display: flex; align-items: center; gap: 16px; margin-top: 28px; font-variant-numeric: tabular-nums; }
+.all-t { flex: 1 1 auto; height: 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+.all-f { display: block; height: 100%; border-radius: inherit; background: var(--ok); transition: width 160ms linear; }
+.all-p b { flex: none; font-weight: 500; }
+@media (prefers-reduced-motion: reduce) { .all-f { transition: none; } }
+@media (max-width: 899px) { .all-b { min-height: 44px; } .batch { flex-wrap: wrap; padding: 10px 8px 6px 16px; } .batch > span { flex: 1 1 70%; } }
+@media (max-width: 600px) { .all-c li { display: grid; } .kb-r { gap: 4px; } .kb .kb-r b { min-width: 18px; height: 18px; padding: 0 4px; font-size: 11px; } }
+.sh-f { background: #111820; }          /* solid: nothing reads through the buttons of a long sheet */

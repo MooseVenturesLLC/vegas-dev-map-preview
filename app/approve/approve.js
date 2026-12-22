@@ -53,6 +53,10 @@
  * typed value and Undo is one POST /answers, shown only once the service said ok. No "Send my answers" there;
  * answers kept in this browser before are offered once in the foot. ./data/pending.json's "wait" sentence shows
  * under an Approve. Not set: exactly as before.
+ *
+ * SAVED NOTES, THE PARKING LOT AND "APPROVE ALL" (contract section 10; the partner's notes of 2026-12-22): on the online
+ * copy only. A note can be saved without an answer ("note.<item>"), a new project can be parked ("park.<item>", the tab
+ * "Parking lot"), and every open card of a tab can be approved in one go, at most 100 at a time, with one Undo for all.
  */
 (function () {
   'use strict';
@@ -88,6 +92,7 @@
   var KINDS = [
     { k: 'wait', label: 'Waiting for approval', short: 'Approvals', in: 'waiting for approval', lead: '' },
     { k: 'daily', label: 'Daily sweep', short: 'Daily', in: 'from the daily sweep', lead: '', view: true },
+    { k: 'lot', label: 'Parking lot', short: 'Parked', in: 'parked', lead: '', view: true },
     { k: 'log', label: 'Change log', short: 'Changes', in: 'changed', lead: '', view: true }
   ];
   /* THE HEADERS (the owner, 2026-12-22: "Just say waiting for approval as one section and daily sweep as the other").
@@ -95,10 +100,10 @@
      same cards, so it adds nothing to the count. Site controls is a button on the map's menu, not a header here: it was one
      for an hour, and "it looks silly that just clicking that header takes you back to the home page". */
   var SHOWN_AS = { 'A change is waiting for your answer': ['Changes to projects', 'What the sweeps found new about projects on the map.'],
-    'Added by us, on the map now': ['On the map now: keep or take off', 'Added since your original list. Approve keeps a project on the map.'],
+    'Added by us, on the map now': ['On the map now: keep or take off', 'Added since your original list. Each one stays on the map unless you say otherwise.'],
     'We recommend adding': ['New projects we recommend', ''],
     'For your yes or no': ['Need your call', 'We were not sure these fit your map. Each one says why.'],
-    'Left out by your standard': ['Not your usual kind of project', 'Left out so far. Approve any you want on the map.'],
+    'Left out by your standard': ['Not your usual kind of project', 'Left out so far. Add any you want on the map.'],
     'Still waiting for a second source': ['Waiting for a second source', 'Leads the daily search keeps watching. Nothing to answer.'],
     'We are still checking': ['Being checked', 'A sweep saw something new about these. Each comes to you once we have confirmed it.'],
     'No change': ['No change so far', 'Projects on the map exactly as your list had them.'],
@@ -111,11 +116,12 @@
     // MAYBES (the owner, 2026-12-22: "its own section with a new header above it ... so he knows it's a different category
     // from the top ones ... they should both be open"): not counted in the number at the top, open under a header of their own
     var aside = arr(dy.more && dy.more.groups), lo = 'Left out by your standard', sec = 'Still waiting for a second source', ch = 'Changed on our copy';
-    var may = 'These may not fit your map, or still need a second source. Approve any you want added.';
+    var may = 'These may not fit your map, or still need a second source. None is added unless you say so.';
     var out = [{ key: 'wait', title: 'Waiting for approval', about: '', line: '',
       groups: [].concat(arr(nw.groups), arr(dy.groups), has(ask) ? [ask] : [], has(off) ? [off] : []),
       maybes: { title: 'Maybes', about: may, groups: [yn].concat(aside, [lo]).filter(function (g) { return mg.indexOf(g) >= 0 || aside.indexOf(g) >= 0; }) } }];
     if (by.daily) out.push({ key: 'daily', title: dy.title, about: dy.about, line: dy.line, groups: arr(dy.groups), maybes: aside.length ? { title: 'Maybes', about: may, groups: aside } : null });
+    if (S.local) out.push({ key: 'lot', title: 'Parking lot', about: '', line: '', groups: [] });
     out.push({ key: 'log', title: 'Change log', about: '', line: '', groups: [ch].concat(sg.indexOf('We are still checking') >= 0 ? ['We are still checking'] : [], mg.indexOf(sec) >= 0 ? [sec] : [], has('No change') ? ['No change'] : []) });
     return out;
   }
@@ -128,7 +134,7 @@
       var K = KIND_BY[x.key] || {};
       return { k: x.key, label: str(x.title) || K.label || cap(x.key), short: K.short || str(x.title) || cap(x.key), in: K.in || str(x.title).toLowerCase(), lead: K.lead || '', view: !!K.view };
     });
-    return S && S.built ? KINDS.slice(0, 1) : KINDS;
+    return S && S.built ? KINDS.slice(0, 1) : KINDS.filter(function (k) { return k.k !== 'lot' || PUBLIC; });
   }
   function kindOf(k) { return kindList().filter(function (x) { return x.k === k; })[0] || null; }
   function hasReview() { return !!(S.idx && S.idx.runs.some(function (e) { return e.sweep === 'review'; })); }
@@ -252,7 +258,8 @@
     warn: '<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5 14 13H2z"/><path d="M8 6.5v3M8 11.2v.3"/></svg>',
     x: '<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"/></svg>',
     pin: '<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 14s4.5-4.2 4.5-7.5a4.5 4.5 0 0 0-9 0C3.5 9.8 8 14 8 14z"/><circle cx="8" cy="6.5" r="1.6"/></svg>',
-    done: '<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7"/></svg>'
+    done: '<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7"/></svg>',
+    park: '<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="2.5"/><path d="M6.5 11.5v-7h2.2a2.1 2.1 0 0 1 0 4.2H6.5"/></svg>'
   };
 
   /* -------------------------------------------------------------- talking to the server */
@@ -317,12 +324,13 @@
     kind: (function () {
       var q = Q.get('kind'); if (/^(changes|bulletin|site|new)$/.test(q || '')) q = 'wait';
       if (/^[a-z]{1,20}$/.test(q || '')) return q;                      // checked against the data's tabs once read
-      try { var s = sessionStorage.getItem('vdm-approve-kind'); if (/^(wait|daily|log)$/.test(s || '')) return s; } catch (e) { /* this visit only */ }
+      try { var s = sessionStorage.getItem('vdm-approve-kind'); if (/^(wait|daily|lot|log)$/.test(s || '')) return s; } catch (e) { /* this visit only */ }
       return 'wait';
     })(),
     busy: {}, err: {}, edit: {}, note: {}, rul: {}, exp: {}, fold: {}, ev: {}, desc: {}, lim: {},
     inView: null, pv: null, built: false, state: '', more: {},
     local: false, store: null, setKey: '', older: [], olderAsk: false, sheet: '', clearAsk: false, copied: 0,
+    ask: null, batch: null,
     svc: false, code: '', gate: { msg: '', busy: false, down: false }, fail: {}, offer: { list: [], busy: false, saved: 0, why: '' },
     by: (function () { try { return sessionStorage.getItem('vdm-approve-by') === 'partner' ? 'partner' : 'owner'; } catch (e) { return 'owner'; } })()
   };
@@ -344,8 +352,42 @@
     if (!it || it.item == null) return;
     var u = uidOf(key, it.item), L = S.local ? LOCAL[u] : null;
     // an answer taken back on the service (answer "") is open again, whatever this copy was made with
-    LIVE[u] = { decision: L ? (L.answer ? localDec(L) : { answer: '', value: '', note: '', by: '', when: '' }) : it.decision || {}, applied: !!it.applied };
+    LIVE[u] = liveOf(key, it.item, L ? (L.answer ? localDec(L, u) : NONE()) : it.decision || {}, !!it.applied);
   }
+  function NONE() { return { answer: '', value: '', note: '', by: '', when: '' }; }
+  /* parked or answered: the newer of the two stands (contract section 10) */
+  function liveOf(key, item, dec, applied) {
+    var P = S.local && !applied ? xRec('park', key, item) : null, L = LOCAL[uidOf(key, item)];
+    if (P && dec.answer && !(atOf(P) > atOf(L && L.answer ? L : dec))) P = null;
+    return { decision: P ? NONE() : dec, applied: applied, parked: P };
+  }
+  /* after an answer, a park or their undo: this one line again from what is stored */
+  function relive(key, item) { var u = uidOf(key, item), L = LOCAL[u]; var d = (LIVE[u] || {}).decision; LIVE[u] = liveOf(key, item, L && L.answer ? localDec(L, u) : d && d.answer && !d.local ? d : NONE(), false); }
+
+  /* ---- A NOTE OF ITS OWN, AND THE PARKING LOT (contract section 10; the partner's notes, 2026-12-22) ----
+     Both are kept beside the project's own answer, as items of their own: "note.<item>" and "park.<item>", answer "yes",
+     the words in "note". Taken back: the same item with an empty answer. They are never counted as answers. */
+  function xOf(item) { var m = /^(note|park)\.(.+)$/.exec(String(item)); return m ? { w: m[1], item: m[2] } : null; }
+  function xUid(w, key, item) { var pk = printKey(key, item); return uidOf(pk.key, w + '.' + pk.item); }
+  function xRec(w, key, item) { var L = LOCAL[xUid(w, key, item)]; return L && L.answer === 'yes' ? L : null; }
+  function xSave(w, key, item, answer, note) { var pk = printKey(key, item); return ansSave(pk.key, w + '.' + pk.item, answer, '', note); }
+  /* when it was stored, as one sortable text (a browser's older answers carry only the minute, in local time) */
+  function atOf(L) { if (L.at) return String(L.at); var d = new Date(String(L.when || '').replace(' ', 'T')); return isNaN(d.getTime()) ? '' : d.toISOString(); }
+  function takesRec(it, L, x) { var A = arr(it.answers); return x ? (x.w === 'park' ? A.indexOf('yes') >= 0 : A.length > 0) : A.indexOf(L.answer) >= 0; }
+  /* THE WORDS OF A NOTE are private: the service says only that there is one. They are kept in the browser that wrote
+     them (MINE) and shown there while the stored note is still that one; elsewhere "A note is saved". DRAFT holds what is
+     typed and not saved yet, so closing or reloading the page loses nothing. */
+  var MINE_K = 'vdm-approve-mynotes', DRAFT_K = 'vdm-approve-drafts', MINE = boxGet(MINE_K), DRAFT = boxGet(DRAFT_K);
+  function boxGet(k) { try { var o = JSON.parse(window.localStorage.getItem(k) || 'null'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
+  function boxSet(k, o) { try { if (Object.keys(o).length) window.localStorage.setItem(k, JSON.stringify(o)); else window.localStorage.removeItem(k); } catch (e) { /* for this visit only */ } }
+  function mineKeep(u, v, at) { if (v) MINE[u] = { v: v, at: at }; else delete MINE[u]; boxSet(MINE_K, MINE); }
+  function wordsOf(L, u) { if (!L) return ''; if (L.note) return L.note; var m = MINE[u]; return m && m.at === L.at ? str(m.v) : ''; }
+  function draftKeep(u, v) { if (!PUBLIC) return; if (str(v)) DRAFT[u] = v; else delete DRAFT[u]; boxSet(DRAFT_K, DRAFT); }
+  function draftDrop(u) { delete S.note[u]; draftKeep(u, ''); }
+  /* the box for a card's note: what is typed in it now, tidied */
+  function typed(u) { var n = S.note[u]; return n && n.open ? n.v.replace(/\s+/g, ' ').trim() : ''; }
+  /* WHAT CAN BE PARKED: a project new to the partner's list, found by a sweep or added by us; never one of the partner's own */
+  function canPark(e, it) { return S.local && !!it && !it.applied && !e.applied && /^(candidate|bulletin candidate|listed)$/.test(it.kind) && arr(it.answers).indexOf('yes') >= 0; }
 
   /* ---- THE ONLINE COPY'S ANSWERS, KEPT IN THIS BROWSER (brief approve-3, part 1) ----
      LOCAL[uid] = { answer, value, note, when, key, item, title, field, label }: the one stored decision, written to
@@ -353,7 +395,7 @@
      as_of). key and item are the data's own, sent back in the text; title, field and label let an earlier set's answers
      be shown even when this set no longer holds them. When storage is blocked they live for this visit only. */
   var LOCAL = {}, STORE_P = 'vdm-approve-answers|';
-  function localDec(L) { return { answer: L.answer, value: L.value || '', note: L.note || '', by: '', when: L.when || '', local: true }; }
+  function localDec(L, u) { var w = wordsOf(L, u); return { answer: L.answer, value: L.value || '', note: w, noted: !w && !!L.noted, by: '', when: L.when || '', local: true }; }
   function storeOpen(idx) {
     S.setKey = STORE_P + (str(idx.made) || (str(idx.date) || '') + '/' + str(idx.list && idx.list.as_of));
     S.store = null; S.older = []; LOCAL = {};
@@ -391,8 +433,8 @@
       Object.keys(o).forEach(function (u) {
         var L = o[u]; if (!L || !/^(yes|no|edit)$/.test(L.answer)) return;
         var key = L.key || u.split('|')[0], item = L.item || u.split('|').slice(1).join('|');
-        var it = findItem(key, item), nu = uidOf(key, item);
-        if (!it || it.applied || arr(it.answers).indexOf(L.answer) < 0) return;
+        var x = xOf(item), it = findItem(key, x ? x.item : item), nu = uidOf(key, item);
+        if (!it || it.applied || !takesRec(it, L, x)) return;
         if (!LOCAL[nu]) { LOCAL[nu] = L; moved++; }
         delete o[u];                                     // carried, or already answered here: nothing left behind
       });
@@ -437,7 +479,7 @@
         if (!a || typeof a.key !== 'string' || a.item == null) return;
         var u = uidOf(a.key, String(a.item)), at = str(a.when);
         if (n[u] && n[u].at > at) return;                // the newest for a key and item counts
-        n[u] = { answer: /^(yes|no|edit)$/.test(a.answer) ? a.answer : '', value: str(a.value), note: str(a.note) || (a.noted ? 'saved' : ''), when: localWhen(at), at: at, key: a.key, item: String(a.item) };
+        n[u] = { answer: /^(yes|no|edit)$/.test(a.answer) ? a.answer : '', value: str(a.value), note: str(a.note), noted: !!(a.noted || str(a.note)), when: localWhen(at), at: at, key: a.key, item: String(a.item) };
       });
       LOCAL = n;
       Object.keys(S.runs).forEach(function (k) { ingest(k, S.runs[k]); });
@@ -446,9 +488,9 @@
   }
   /* this browser's backing, at once (no wait: the page works exactly as before the service) */
   function ansKeep(key, item, answer, value, note) {
-    var uid = uidOf(key, item), it = findItem(key, item), pk = printKey(key, item);
-    if (answer) LOCAL[uid] = { answer: answer, value: value, note: note, when: stamp(new Date()), key: pk.key, item: pk.item, title: str(it && it.title), field: str(it && it.field),
-      label: str(((it && it.answer_labels) || {})[answer]) || answerText(it || {}, answer).label };
+    var uid = uidOf(key, item), x = xOf(item), it = findItem(key, x ? x.item : item), pk = printKey(key, item);
+    if (answer) LOCAL[uid] = { answer: answer, value: value, note: note, when: stamp(new Date()), at: new Date().toISOString(), key: pk.key, item: pk.item, title: str(it && it.title), field: str(it && it.field),
+      label: x ? (x.w === 'park' ? 'Parking lot' : 'A note') : str(((it && it.answer_labels) || {})[answer]) || answerText(it || {}, answer).label };
     else delete LOCAL[uid];
     storeSave();
     return { ok: true };
@@ -460,7 +502,8 @@
     return svcCall('POST', '/answers', body).then(function (r) {
       if (!r.ok) return { ok: false, status: r.status, why: svcWhy(r, 'save') };
       var a = r.j.answer && typeof r.j.answer === 'object' ? r.j.answer : body, at = str(a.when) || new Date().toISOString();
-      LOCAL[uid] = { answer: /^(yes|no|edit)$/.test(a.answer) ? a.answer : '', value: str(a.value), note: str(a.note), when: localWhen(at), at: at, key: pk.key, item: pk.item };
+      LOCAL[uid] = { answer: /^(yes|no|edit)$/.test(a.answer) ? a.answer : '', value: str(a.value), note: str(a.note), noted: !!str(a.note), when: localWhen(at), at: at, key: pk.key, item: pk.item };
+      mineKeep(uid, str(a.note), at);
       return { ok: true };
     });
   }
@@ -501,7 +544,7 @@
     });
   }
   function lock() {
-    codeForget(); S.code = ''; LOCAL = {}; S.fail = {}; S.err = {}; S.busy = {};
+    codeForget(); S.code = ''; LOCAL = {}; S.batch = null; S.fail = {}; S.err = {}; S.busy = {};
     Object.keys(S.runs).forEach(function (k) { ingest(k, S.runs[k]); });
     S.gate = { msg: '', busy: false, down: false };
     build('gate');
@@ -550,8 +593,8 @@
     var list = [];
     DEV.forEach(function (d) {
       var L = d.L, key = L.key || d.u.split('|')[0], item = L.item || d.u.split('|').slice(1).join('|');
-      var it = findItem(key, item), S1 = LOCAL[uidOf(key, item)];
-      if (!it || it.applied || arr(it.answers).indexOf(L.answer) < 0) return;
+      var x = xOf(item), it = findItem(key, x ? x.item : item), S1 = LOCAL[uidOf(key, item)];
+      if (!it || it.applied || !takesRec(it, L, x) || x && x.w === 'park' && answered(it)) return;
       if (S1 && S1.answer) { if (S1.answer === L.answer && (S1.value || '') === (L.value || '')) devRemove(d.sk, d.u); return; }
       list.push({ sk: d.sk, u: d.u, key: key, item: item, L: L });
     });
@@ -598,7 +641,7 @@
     if (!it) return it;
     var L = LIVE[uidOf(key, it.item)]; if (!L) return it;
     var n = {}; for (var k in it) n[k] = it[k];
-    n.decision = L.decision; if (L.applied) n.applied = true;
+    n.decision = L.decision; if (L.applied) n.applied = true; if (L.parked) n.parked = L.parked;
     return n;
   }
   function findItem(key, id) {
@@ -620,7 +663,7 @@
     if (arr(it.answers).length) return true;
     return !writable() && !!it.answer_labels && Object.keys(it.answer_labels).length > 0;
   }
-  function isOpen(e, it, g) { return takes(e, it, g) && !answered(it); }
+  function isOpen(e, it, g) { return takes(e, it, g) && !answered(it) && !it.parked; }
   var OPEN_W = function () { return writable() ? 'to answer' : 'open'; };
   function setIndex(r) {
     S.src = r.src; S.idx = r.d;
@@ -635,6 +678,7 @@
       storeOpen(r.d);
       // with the service, what this browser kept is only offered (devCollect); the record is the service's
       if (S.svc) { devCollect(); LOCAL = {}; }
+      Object.keys(DRAFT).forEach(function (u) { if (!S.note[u]) S.note[u] = { open: true, v: str(DRAFT[u]) }; });
     }
   }
   /* the sets read at once: the review set, the newest run of each sweep, and if that one did not finish, the one
@@ -667,6 +711,7 @@
         if (!inTab[raw.group]) return;                                       // the split comes from "categories", matched by heading
         var it = cur(rv.key, raw), pl = { category: kind, more: !!inMore[raw.group] };
         add(rv.key, rv, it, groupFor(rv.key, it), pl, raw.item);
+        if (it.parked) return;                                               // its changes wait with it
         arr(raw.proposals).forEach(function (p) { var lp = liveProp(p); add(p.key, entryOr(p.key), lp, groupFor(p.key, lp), pl, raw.item, true); });
       });
       return out;
@@ -723,9 +768,11 @@
     if (!el.firstChild) {
       el.innerHTML = '<div class="cnt-n"><b class="cnt-b num" id="cnt-b" aria-hidden="true"></b><span class="cnt-l" id="cnt-l"></span></div>' +
         '<div class="cnt-bar"><span class="cb-tr"><span class="cb-f"></span></span></div>' +
-        '<div class="cnt-ft"><span class="cnt-d" id="cnt-d"></span><div class="cnt-ann" id="cnt-ann" hidden></div></div>';
+        '<div class="cnt-ft"><span class="cnt-d" id="cnt-d"></span><div class="cnt-ann" id="cnt-ann" hidden></div><button type="button" class="all-b" id="all-b" data-act="all" hidden>Approve all</button></div>';
     }
     annDraw();
+    var ab = $('all-b'), an = S.local && /^(wait|daily)$/.test(S.kind) ? allList(S.kind).yes.length : 0;
+    ab.hidden = an < 2; ab.disabled = !!(S.batch && S.batch.run); ab.setAttribute('aria-label', 'Approve all in ' + (kindOf(S.kind) || {}).label);
     el.querySelector('.cb-f').style.width = (all ? Math.round(d / all * 1000) / 10 : 100) + '%';
     $('cnt-d').innerHTML = d ? T(d + ' of ' + all + ' answered') : '';
     $('cnt-l').textContent = total ? 'waiting for ' + who : 'Nothing is waiting for ' + who;
@@ -793,7 +840,7 @@
     else if (state === 'gate') { S.state = 'gate'; kindsDraw(); gateDraw(); }
     else if (!S.idx.runs.length) { S.state = 'empty'; emptyDraw(); }
     else { S.state = ''; kindFix(); kindsDraw(); topDraw(); listDraw(); }
-    whoDraw(); totalDraw(); lockDraw();
+    batchBack(); whoDraw(); totalDraw(); lockDraw(); batchLine();
     main.setAttribute('aria-busy', 'false');
     HTML.classList.remove('is-load');
     HTML.setAttribute('data-ready', '1');
@@ -854,11 +901,11 @@
     }
     nav.hidden = !on; $('hdr').classList.toggle('no-kinds', !on); HTML.classList.toggle('no-kinds', !on);
     if (!on) return;
-    var L = kindList();
+    var L = kindList(), nl = S.local ? lotItems().length : 0;
     $('kinds-in').style.setProperty('--nk', L.length);
     $('kinds-in').innerHTML = L.map(function (k) {
       // no number here (the owner, 2026-12-22): the numbers are in the one count panel under the header
-      return '<button type="button" class="kb" data-kind="' + esc(k.k) + '" aria-pressed="' + (S.kind === k.k) + '"><span class="kb-r"><span class="l">' + esc(k.label) + '</span><span class="s">' + esc(k.short) + '</span></span></button>';
+      return '<button type="button" class="kb" data-kind="' + esc(k.k) + '" aria-pressed="' + (S.kind === k.k) + '"><span class="kb-r"><span class="l">' + esc(k.label) + '</span><span class="s">' + esc(k.short) + '</span>' + (k.k === 'lot' && nl ? '<b>' + nl + '</b>' : '') + '</span></button>';
     }).join('');
     hdrFit();
   }
@@ -932,7 +979,9 @@
     var C = catOf(S.kind), rv = reviewEntry(), run = S.runs[rv.key], h = '';
     if (!C) return msgHTML('Nothing here yet', '', '', 'is-sm') + sweepsHTML();
     var G = {}; groupsOf(run).forEach(function (g) { G[g.group] = g; });
-    var items = function (name) { return run.items.filter(function (it) { return it.group === name; }); };
+    if (S.kind === 'lot') return sectionHTML(rv, lotHTML());
+    // a parked project has left the approvals: it is in the Parking lot
+    var items = function (name) { return run.items.filter(function (it) { return it.group === name && !(S.kind === 'wait' && cur(rv.key, it).parked); }); };
     if (S.kind === 'log') return sectionHTML(rv, logHTML(run) + arr(C.groups).slice(1).filter(function (n) { return items(n).length; }).map(function (n) { return groupHTML(rv, Object.assign({ about: '', read_only: false }, G[n], { group: n, folded: true }), items(n)); }).join('')) + sweepsHTML();
     var full = function (name) { return S.kind !== 'wait' || items(name).length; };   // no empty headings among the approvals
     var one = function (name) { return groupHTML(rv, Object.assign({ group: name, about: '', read_only: false }, G[name], { folded: false }), items(name)); };
@@ -940,6 +989,34 @@
     var M = C.maybes, mg = M ? arr(M.groups).filter(function (n) { return items(n).length; }) : [];
     if (mg.length) h += '<section class="maybes" aria-labelledby="maybes-h"><header class="mb-h"><h2 id="maybes-h">' + T(M.title) + '</h2><p>' + T(M.about) + '</p></header>' + mg.map(one).join('') + '</section>';
     return sectionHTML(rv, h);
+  }
+  /* THE PARKING LOT: every parked project, those with new information first, then the newest parked */
+  function lotItems() {
+    var out = [], seen = {};
+    (S.idx ? S.idx.runs : []).forEach(function (e) {
+      arr((S.runs[e.key] || {}).items).forEach(function (raw) { var it = cur(e.key, raw), u = uidOf(e.key, raw.item); if (it.parked && !seen[u]) { seen[u] = true; out.push({ e: e, it: it }); } });
+    });
+    return out.sort(function (a, b) { return freshOf(b.it).length - freshOf(a.it).length || atOf(b.it.parked).localeCompare(atOf(a.it.parked)); });
+  }
+  /* what a later sweep found on a parked project (contract section 10, "news"): only what is newer than its parking */
+  function freshOf(it) { return it.parked ? arr(it.news).filter(function (n) { return n && str(n.text) && str(n.when) >= localWhen(atOf(it.parked)).slice(0, 10); }) : []; }
+  function lotHTML() {
+    var L = lotItems(), gone = Object.keys(LOCAL).filter(function (u) { var x = LOCAL[u].answer === 'yes' && xOf(LOCAL[u].item); return x && x.w === 'park' && !findItem(LOCAL[u].key, x.item); }).length;
+    var h = '<section class="grp"><div class="gh"><h3>Parking lot</h3></div><p class="gl">' + T('Projects that need more information first. None of them is on the map while it is here.') + '</p>';
+    if (L.length) h += '<div class="cards">' + L.map(function (x) { return itemHTML(x.e, x.it, groupFor(x.e.key, x.it)); }).join('') + '</div>';
+    else h += '<p class="none">' + T('Nothing is parked. Press Parking lot on a new project to keep it here until you know more.') + '</p>';
+    if (gone) h += '<p class="gl">' + T(plural(gone, 'more project') + ' you parked ' + (gone === 1 ? 'is' : 'are') + ' not in this version of the page.') + '</p>';
+    return h + '</section>';
+  }
+  /* what is still open about a project, from its own facts only */
+  function missingOf(e, it) {
+    var pk = printKey(e.key, it.item), c = PENDING && (PENDING[pk.key + '|' + pk.item] || PENDING[e.key + '|' + it.item]), w = waitOf(e.key, it.item);
+    var m = [], f = function (re) { return factText(it, re); }, no = function (v) { return !v || /^(not (disclosed|set|given|known)|dnd|tbd|none)\b/i.test(v); };
+    if (w ? /place/i.test(w) : !str(it.project_id) && !(c && c.yes && c.yes.add) && no(str(it.place) || f(/^place$/i))) m.push('a proven place');
+    if (no(str(it.cost) || f(/^cost$/i))) m.push('a cost');
+    if (no(str(it.finish) || f(/^(finish|expected finish)$/i))) m.push('a finish date');
+    if (arr(it.sources).filter(Boolean).length < 2) m.push('a second source');
+    return m.length > 1 ? m.slice(0, -1).join(', ') + ' and ' + m[m.length - 1] : m[0] || '';
   }
   /* THE CHANGE LOG: what was answered here, then what we updated from the partner's original data, newest first: the
      project, what changed, before and after, the source and the date, one row each. */
@@ -1145,11 +1222,11 @@
     var head = '<h3>' + T(g.show || g.group || 'Other') + '</h3>' + (g.folded ? '<span class="cnt">' + items.length + '</span>' : '') + '<span class="gw" data-gw="' + gn + '" hidden></span>';
     var line = g.about ? '<p class="gl">' + T(g.about) + '</p>' : '';
     // the undecided first, so the eye goes to what is left; the answered ones follow, smaller
-    var order = items.filter(function (it) { return !answered(it); }).concat(items.filter(answered));
+    var order = items.filter(function (it) { return !answered(it) && !it.parked; }).concat(items.filter(function (it) { return !!it.parked; }), items.filter(answered));
     // a long group comes twenty at a time; a project with proposals is a compact block of answerable lines
     var lim = S.lim[fk] || 20, cut = order.length > 25 ? order.slice(0, lim) : order, isBlk = function (it) { return arr(it.proposals).length > 0; };
     var left = order.length - cut.length, unit = cut.some(isBlk) ? 'projects' : 'lines';
-    var body = order.length ? '<div class="cards" data-gfk="' + esc(fk) + '">' + cut.map(function (it) { return isBlk(it) ? blockHTML(e, it, g) : itemHTML(e, it, g.project ? groupFor(e.key, it) || g : g); }).join('') + '</div>' +
+    var body = order.length ? '<div class="cards" data-gfk="' + esc(fk) + '">' + cut.map(function (it) { return isBlk(it) ? (arr(it.answers).length ? itemHTML(e, it, g) : '') + (it.parked ? '' : blockHTML(e, it, g)) : itemHTML(e, it, g.project ? groupFor(e.key, it) || g : g); }).join('') + '</div>' +
       (left > 0 ? '<button type="button" class="btn next" data-act="next" data-fk="' + esc(fk) + '">' + T('Show the next ' + Math.min(20, left) + ' ' + unit + ' (' + left + ' more)') + '</button>' : '') : '<p class="none">Nothing here right now.</p>';
     var folded = S.fold[fk] !== undefined ? S.fold[fk] : !!g.folded;
     if (g.folded && folded) body = '';                                          // built only when opened
@@ -1171,12 +1248,12 @@
   var CN = 0;
   function itemHTML(e, it, g, nest) {
     it = cur(e.key, it);
-    var uid = uidOf(e.key, it.item), id = 'c' + (++CN), dec = answered(it), big = !dec || S.exp[uid], line = isLine(it);
+    var uid = uidOf(e.key, it.item), id = 'c' + (++CN), ans = answered(it), dec = ans || !!it.parked && S.kind !== 'lot', big = !dec || S.exp[uid], line = isLine(it);
     var inner = line ? lineHTML(e, it, id, uid, g, nest) : big ? mainHTML(e, it, id, uid, nest) : doneMainHTML(e, it, id);
     // a project that takes no answer (one of your own, with nothing waiting on the card itself) has no answer panel;
     // an answered line carries its Undo in its one row
     var none = line && !big || !dec && !arr(it.answers).length && !Object.keys(it.answer_labels || {}).length && !(g && g.read_only) && !e.applied && !it.applied && !S.err[uid];
-    return '<article class="it' + (line ? ' is-line' : '') + (dec ? ' is-dec' : '') + (big ? '' : ' is-sm') + (none ? ' no-side' : '') + '" id="' + id + '" data-uid="' + esc(uid) + '" data-key="' + esc(e.key) + '" data-item="' + esc(it.item) + '"' + (nest ? ' data-nest="1"' : '') + ' aria-labelledby="' + id + '-t">' +
+    return '<article class="it' + (line ? ' is-line' : '') + (dec ? ' is-dec' : '') + (it.parked ? ' is-park' : '') + (big ? '' : ' is-sm') + (none ? ' no-side' : '') + '" id="' + id + '" data-uid="' + esc(uid) + '" data-key="' + esc(e.key) + '" data-item="' + esc(it.item) + '"' + (nest ? ' data-nest="1"' : '') + ' aria-labelledby="' + id + '-t">' +
       inner + (none ? '' : '<div class="it-side"><div class="side-in">' + sideHTML(e, it, id, uid, g, nest) + '</div></div>') + '</article>';
   }
   /* ---- A PROPOSED CHANGE AS ONE TIDY LINE (the real weekly run: 136 lines on 64 of your projects) ----
@@ -1198,7 +1275,7 @@
       var who = byLine(d);
       var can = canAct(e) && !it.applied, busy = S.busy[uid];
       return '<div class="ln-row"><header class="it-h">' + head + '</header><p class="ln-a' + (d.answer === 'no' ? ' is-no' : '') + '">' + (d.answer === 'no' ? ICON.x : ICON.done) + '<span>' + T(decShort(it, d)) + '</span></p>' +
-        '<p class="dec-w">' + T(who + (d.note ? '. Note: ' + d.note : '')) + '</p><div class="ln-b">' +
+        '<p class="dec-w">' + T(who + (d.note ? '. Note: ' + d.note : d.noted || S.local && xRec('note', e.key, it.item) ? '. A note is saved.' : '')) + '</p><div class="ln-b">' +
         (!e.applied && !it.applied && !isFailed(e) && undoable(d) ? '<button type="button" class="lk" data-act="undo"' + (can && !busy ? '' : ' disabled') + '>' + (busy === 'undo' ? 'Undoing...' : 'Undo') + '</button>' : '') +
         '<button type="button" class="lk" data-act="expand" aria-expanded="false">' + ICON.chev + 'Show</button></div>' +
         (S.err[uid] ? '<p class="err" role="alert"><b>Not saved</b>' + T(S.err[uid]) + '</p>' : '') + '</div>';
@@ -1338,7 +1415,7 @@
           (sl ? '<p class="chg-s">Source: ' + sl + '</p>' : '') + '</div>';
       }).join('') + '</div></details>');
     }
-    var props = arr(it.proposals);
+    var props = arr(it.answers).length ? [] : arr(it.proposals);   // a project that takes an answer itself: its changes have a block of their own under it
     if (props.length) h.push('<div class="props"><p class="lbl">' + T(props.length === 1 ? 'A change the weekly sweep proposes' : props.length + ' changes the weekly sweep proposes') + '</p>' +
       props.map(function (p) { var lp = liveProp(p); return itemHTML(entryOr(p.key), lp, groupFor(p.key, lp) || { group: lp.group || '', read_only: false }, true); }).join('') + '</div>');
     var links = [], dot = str(it.dot);
@@ -1351,7 +1428,7 @@
     h.push(srcFace(it));
     var ev = evidenceHTML(it, FX.rest, uid);
     if (ev) h.push(ev);
-    if (answered(it)) h.push('<button type="button" class="lk" data-act="expand" aria-expanded="true">' + ICON.chev + 'Hide the details</button>');
+    if (answered(it) || it.parked && S.kind !== 'lot') h.push('<button type="button" class="lk" data-act="expand" aria-expanded="true">' + ICON.chev + 'Hide the details</button>');
     return '<div class="it-main">' + h.join('') + '</div>';
   }
   /* the evidence, closed to one line that says what is inside; opened, each thing once. Never shown as fact, always
@@ -1439,12 +1516,14 @@
   function sideHTML(e, it, id, uid, g, nest) {
     var h = [], dec = it.decision || {}, a = dec.answer || '', can = canAct(e) && !it.applied, busy = S.busy[uid];
     var answers = arr(it.answers).filter(function (x) { return x === 'yes' || x === 'no' || x === 'edit'; });
-    if (a) {
+    if (it.parked) h.push(parkHTML(e, it, id, uid, busy, can));
+    else if (a) {
       // ANSWERED: "Approved" (or "You said no") with a quiet Undo
       h.push('<div class="dec' + (a === 'no' ? ' is-no' : '') + '"><p class="lbl">' + (it.applied ? 'Answered and applied' : 'Your answer') + '</p>' + decWords(it, dec) +
-        (dec.note ? '<p class="dec-n">' + TL('Note: ' + dec.note) + '</p>' : '') +
+        (dec.note ? '<p class="dec-n">' + TL('Note: ' + dec.note) + '</p>' : dec.noted ? '<p class="dec-n">' + T('A note is saved with it.') + '</p>' : '') +
         '<p class="dec-w">' + T(byLine(dec)) + '</p></div>');
       if (!e.applied && !it.applied && !isFailed(e) && undoable(dec)) h.push('<button type="button" class="lk" data-act="undo"' + (can && !busy ? '' : ' disabled') + '>' + (busy === 'undo' ? 'Undoing...' : 'Undo') + '</button>');
+      if (S.local && !S.note[uid] && xRec('note', e.key, it.item)) h.push(noteHTML(e, it, id, uid, busy, can));
       // a ruling for the standard: only a new project's yes or no (contract section 5), by default only the partner's;
       // never on the online copy
       if (it.kind === 'candidate' && (a === 'yes' || a === 'no') && can && S.canWrite && !S.local) {
@@ -1465,7 +1544,8 @@
     } else {
       var hasYes = answers.indexOf('yes') >= 0, hasNo = answers.indexOf('no') >= 0, hasEd = answers.indexOf('edit') >= 0;
       // no plain yes here: the value field is open at once, and Approve takes the typed value
-      var needVal = !hasYes && hasEd;
+      var needVal = !hasYes && hasEd, PK = canPark(e, it), no = answerText(it, 'no').label;
+      if (PK) no = no.replace(/^No, /, '').replace(/^\w/, function (c) { return c.toUpperCase(); });
       if (needVal && !S.edit[uid]) S.edit[uid] = { v: str(it.proposed), auto: true };
       var ed = hasEd ? S.edit[uid] : null, EL = (it.answer_labels || {}).edit;
       if (needVal) h.push('<p class="need">' + ICON.info + '<span>' + T(needWhy(it, g)) + '</span></p>');
@@ -1473,27 +1553,46 @@
       // THE ONE GREEN BUTTON
       if (ed && !needVal) h.push('<p class="need">' + ICON.info + '<span>' + T('Approve takes the value you type above.') + '</span></p>');
       if (ed) h.push('<button type="button" class="btn ok ans-b" data-act="edit-save"' + (!busy && ed.v.trim() && can ? '' : ' disabled') + '>' + (busy === 'edit' ? 'Saving...' : 'Approve') + '</button>');
-      else if (hasYes) h.push('<button type="button" class="btn ok ans-b" data-act="answer" data-a="yes"' + (can && !busy ? '' : ' disabled') + '>' + (busy === 'yes' ? 'Saving...' : 'Approve') + '</button>');
+      else if (hasYes) h.push('<button type="button" class="btn ok ans-b" data-act="answer" data-a="yes"' + (can && !busy ? '' : ' disabled') + '>' + (busy === 'yes' ? 'Saving...' : PK ? (it.kind === 'listed' ? 'Keep on the map' : 'Add to the map') : 'Approve') + '</button>');
       var wt = hasYes ? waitOf(e.key, it.item) : '';
       if (wt) h.push('<p class="wait-y">' + T(wt) + '</p>');
       var dy = hasYes ? answerText(it, 'yes').does : hasEd ? answerText(it, 'edit').does : '';
       if (dy && (hasYes || hasEd)) h.push('<p class="does-y">' + T(dy) + '</p>');
+      // THREE CHOICES ON A NEW PROJECT (the partner, 2026-12-22): add it, leave it out, or park it until more is known
+      if (PK) h.push('<div class="two"><button type="button" class="btn" data-act="answer" data-a="no"' + (can && !busy ? '' : ' disabled') + '>' + T(busy === 'no' ? 'Saving...' : no) + '</button>' +
+        '<button type="button" class="btn" data-act="park"' + (can && !busy ? '' : ' disabled') + '>' + (busy === 'park' ? 'Saving...' : 'Parking lot') + '</button></div>');
       if (!hasYes && !hasEd && hasNo) h.push('<button type="button" class="btn ans-b" data-act="answer" data-a="no"' + (can && !busy ? '' : ' disabled') + '>' + T(busy === 'no' ? 'Saving...' : answerText(it, 'no').label) + '</button>');
       // the quiet ways: the no in the data's own words, a value of your own, a note
       var q = [];
-      if (hasNo && (hasYes || hasEd)) q.push('<button type="button" class="lk" data-act="answer" data-a="no"' + (can && !busy ? '' : ' disabled') + '>' + T(busy === 'no' ? 'Saving...' : answerText(it, 'no').label) + '</button>');
+      if (hasNo && !PK && (hasYes || hasEd)) q.push('<button type="button" class="lk" data-act="answer" data-a="no"' + (can && !busy ? '' : ' disabled') + '>' + T(busy === 'no' ? 'Saving...' : answerText(it, 'no').label) + '</button>');
       if (hasYes && hasEd && !ed) q.push('<button type="button" class="lk" data-act="answer" data-a="edit"' + (can && !busy ? '' : ' disabled') + '>' + T(EL || 'Type the right value') + '</button>');
       if (ed && !ed.auto) q.push('<button type="button" class="lk" data-act="edit-cancel"' + (busy ? ' disabled' : '') + '>' + T('Cancel the value') + '</button>');
-      var nt = noteHTML(it, id, uid, busy, false, can);
+      var nt = noteHTML(e, it, id, uid, busy, can);
       if (nt && nt.indexOf('<div') !== 0) q.push(nt);
       if (q.length) h.push('<div class="quiet">' + q.join('') + '</div>');
       if (nt && nt.indexOf('<div') === 0) h.push(nt);
       var dn = hasNo && (hasYes || hasEd) ? answerText(it, 'no') : null;
-      if (dn && dn.does) h.push('<p class="does-q"><b>' + T(dn.label) + ':</b> ' + T(dn.does) + '</p>');
+      if (dn && dn.does) h.push('<p class="does-q"><b>' + T(PK ? no : dn.label) + ':</b> ' + T(dn.does) + '</p>');
+      if (PK) h.push('<p class="does-q"><b>Parking lot:</b> ' + T(it.kind === 'listed' ? 'It comes off the map and waits in the Parking lot until you decide.' : 'It stays off the map and waits in the Parking lot until you decide.') + '</p>');
       if (onYesHere(e, it, nest)) h.push('<p class="onyes">' + T(it.on_yes) + '</p>');
     }
-    if (S.err[uid]) h.push(S.svc && S.fail[uid] ? '<p class="err" role="alert"><b>Not saved. Try again.</b>' + T(S.err[uid]) + '</p>' : '<p class="err" role="alert"><b>Not saved</b>' + T(S.err[uid]) + '</p>');
+    if (S.err[uid]) h.push(S.svc && S.fail[uid] ? '<p class="err" role="alert"><b>' + (S.fail[uid].half ? 'One step is left. Try again.' : 'Not saved. Try again.') + '</b>' + T(S.err[uid]) + '</p>' : '<p class="err" role="alert"><b>Not saved</b>' + T(S.err[uid]) + '</p>');
     return h.join('');
+  }
+  /* a parked project: since when, why, what is missing, and the ways out of the lot */
+  function parkHTML(e, it, id, uid, busy, can) {
+    var P = it.parked, w = wordsOf(P, xUid('park', e.key, it.item)), miss = missingOf(e, it), off = can && !busy ? '' : ' disabled', lot = S.kind === 'lot';
+    var h = '<div class="dec is-lot"><p class="lbl">Parking lot</p><p class="dec-a">' + ICON.park + '<span>Parked</span></p>' + (w ? '<p class="dec-n">' + TL('Note: ' + w) + '</p>' : P.noted ? '<p class="dec-n">' + T('A note is saved with it.') + '</p>' : '') +
+      '<p class="dec-w">' + T('Since ' + when(P.when || localWhen(P.at))) + '</p></div>';
+    freshOf(it).forEach(function (n) { h += '<p class="fresh"><b>New information, ' + esc(dm(n.when)) + '</b>' + T(n.text) + (safeURL(n.url) ? ' <a href="' + esc(n.url) + '" target="_blank" rel="noopener">' + esc(str(n.site) || 'Source') + '<span class="sr"> (opens in a new tab)</span></a>' : '') + '</p>'; });
+    if (lot && miss) h += '<p class="does-y"><b>Still missing:</b> ' + T(miss + '.') + '</p>';
+    if (lot) h += '<button type="button" class="btn ok ans-b" data-act="answer" data-a="yes"' + off + '>' + (busy === 'yes' ? 'Saving...' : it.kind === 'listed' ? 'Put back on the map' : 'Add to the map') + '</button>' +
+      (waitOf(e.key, it.item) ? '<p class="wait-y">' + T(waitOf(e.key, it.item)) + '</p>' : '') +
+      '<div class="two"><button type="button" class="btn" data-act="answer" data-a="no"' + off + '>' + (busy === 'no' ? 'Saving...' : it.kind === 'listed' ? 'Take it off' : 'Leave it out') + '</button>' +
+      '<button type="button" class="btn" data-act="unpark"' + off + '>' + (busy === 'unpark' ? 'Moving...' : 'Back to waiting') + '</button></div>';
+    var nt = noteHTML(e, it, id, uid, busy, can), box = nt.indexOf('<div') === 0;
+    h += (box ? nt : '') + (lot && box ? '' : '<div class="quiet">' + (lot ? '' : '<button type="button" class="lk" data-act="unpark"' + off + '>' + (busy === 'unpark' ? 'Undoing...' : 'Undo') + '</button>') + (box ? '' : nt) + '</div>');
+    return h;
   }
   /* the answer as it reads once given: "Approved", "Approved with your value", "You said no" (with the data's words) */
   function decWords(it, d) {
@@ -1529,18 +1628,27 @@
     var D = it.answer_does || {};
     return !Object.keys(D).some(function (k) { return str(D[k]) === s; });
   }
-  /* the reason box: open with its hint where the data asks for a reason, else behind a quiet link */
-  function noteHTML(it, id, uid, busy, inEdit, can) {
+  /* the reason box: open with its hint where the data asks for a reason, else behind a quiet link. On the online copy a
+     note is saved by itself ("Save note"), with or without an answer; what is typed and not saved goes with the answer */
+  function noteHTML(e, it, id, uid, busy, can) {
     if (!writable()) return '';
-    var n = S.note[uid], want = it.want_note === true;
-    if (want && !n) n = S.note[uid] = { open: true, v: '' };
+    var n = S.note[uid], want = it.want_note === true && !it.parked, sv = S.local ? xRec('note', e.key, it.item) : null, off = busy || can === false ? ' disabled' : '';
+    if (want && !n && !sv) n = S.note[uid] = { open: true, v: '' };
     if (n && n.open) {
-      var hint = str(it.note_hint);
-      return '<div class="fld"><label for="' + id + '-nt">' + (want ? 'Your reason' : 'A note, sent with your answer') + '</label><textarea id="' + id + '-nt" class="is-note" data-in="note" maxlength="500" rows="2"' +
-        (hint ? ' placeholder="' + esc(cap(hint)) + '"' : '') + (busy || can === false ? ' disabled' : '') + '>' + esc(n.v) + '</textarea>' +
-        '<p class="fld-max" role="status"' + (n.v.length >= MAXL ? '' : ' hidden') + '>' + T('A note holds 500 letters at most.') + '</p></div>';
+      var hint = str(it.note_hint), has = !!n.v.trim();
+      return '<div class="fld"><label for="' + id + '-nt">' + (want ? 'Your reason' : it.parked ? 'What are we waiting for? (optional)' : S.local ? 'Your note' : 'A note, sent with your answer') + '</label><textarea id="' + id + '-nt" class="is-note" data-in="note" maxlength="500" rows="2"' +
+        (hint ? ' placeholder="' + esc(cap(hint)) + '"' : '') + off + '>' + esc(n.v) + '</textarea>' +
+        '<p class="fld-max" role="status"' + (n.v.length >= MAXL ? '' : ' hidden') + '>' + T('A note holds 500 letters at most.') + '</p>' +
+        (S.local ? '<div class="nt-b"' + (want && !has ? ' hidden' : '') + '><button type="button" class="btn sm" data-act="note-save"' + (has && !off ? '' : ' disabled') + '>' + (busy === 'note' ? 'Saving...' : 'Save note') + '</button>' +
+          (want ? '' : '<button type="button" class="lk" data-act="note-cancel"' + off + '>Cancel</button>') + '</div>' + (sv ? '<p class="nt-l">' + T('Saving replaces the note you have now.') + '</p>' : '') : '') + '</div>';
     }
-    return '<button type="button" class="lk" data-act="note"' + (busy || (!inEdit && can === false) ? ' disabled' : '') + '>Add a note</button>';
+    if (sv) {
+      var w = wordsOf(sv, xUid('note', e.key, it.item));
+      return '<div class="nt"><p class="nt-h">' + ICON.done + '<span>' + T('Note saved' + (sv.when ? ', ' + when(sv.when) : '')) + '</span></p>' + (w ? '<p class="dec-n">' + TL('\u201c' + w + '\u201d') + '</p>' : '') +
+        (answered(it) || it.parked ? '' : '<p class="nt-l">' + T('This project still needs your answer.') + '</p>') +
+        '<div class="quiet"><button type="button" class="lk" data-act="note"' + off + '>Change it</button><button type="button" class="lk" data-act="note-remove"' + off + '>' + (busy === 'unnote' ? 'Removing...' : 'Remove') + '</button></div></div>';
+    }
+    return '<button type="button" class="lk" data-act="note"' + off + '>Add a note</button>';
   }
   function rulingHTML(e, it, uid, can) {
     var R = S.rul[uid];
@@ -1597,7 +1705,7 @@
   function decideHere(key, item, answer, value, from) {
     var uid = uidOf(key, item), it = findItem(key, item), e = entryOr(key);
     if (!it || !canAct(e) || it.applied) return;
-    var n = S.note[uid], note = answer && n && n.open ? n.v.replace(/\s+/g, ' ').trim() : '', why = '';
+    var note = answer ? typed(uid) : '', why = '', had = str((it.decision || {}).note);
     value = answer === 'edit' ? String(value || '').trim() : '';
     if (answer && arr(it.answers).indexOf(answer) < 0) why = 'This line does not take that answer.';
     else if (answer === 'edit' && !value) why = 'Type the value first: approving with your own value needs one.';
@@ -1605,30 +1713,56 @@
     else if (note.length > MAXL) why = 'The note is too long: ' + MAXL + ' letters at most, and it has ' + note.length + '.';
     if (why) { S.err[uid] = why; cardDraw(uid, from, '[data-act="edit-save"], [data-act="answer"]'); return; }
     if (S.busy[uid]) return;
-    delete S.err[uid];
-    // with the service: "Saving..." on the button until the service has said ok; never an answer shown before that
-    if (S.svc) { S.busy[uid] = answer || 'undo'; from = cardDraw(uid, from) || from; footDraw(); }
-    var done = function (r) {
-      delete S.busy[uid];
+    from = busyOn(uid, answer || 'undo', from);
+    (answer ? ansSave(key, item, answer, value, note) : ansUndo(key, item)).then(function (r) {
+      if (!r.ok) return { r: r, fail: { answer: answer, value: value } };
+      delete S.edit[uid]; draftDrop(uid);
+      // a note that went with an answer comes back to its box when the answer is taken back: never lost
+      if (!answer && had) { S.note[uid] = { open: true, v: had }; draftKeep(uid, had); }
+      if (!answer || !xRec('park', key, item)) return { r: r };
+      return xSave('park', key, item, '', '').then(function (p) { return p.ok ? { r: r } : { r: { ok: false, why: 'Your answer is saved. Taking the project out of the parking lot did not go through.' }, fail: { op: 'unpark', half: true } }; });
+    }).then(function (o) {
+      busyOff(uid, key, item, o, from, o.r.ok ? (answer ? '[data-act="undo"], [data-act="expand"]' : '[data-act="answer"], [data-act="edit-save"]') : '[data-act="edit-save"], [data-act="answer"], [data-act="undo"]');
+    });
+  }
+  /* with the service: "Saving..." on the button until the service has said ok; nothing is shown as saved before that */
+  function busyOn(uid, what, from) {
+    delete S.err[uid]; S.busy[uid] = what;
+    if (S.svc) { from = cardDraw(uid, from) || from; footDraw(); }
+    return from;
+  }
+  function busyOff(uid, key, item, o, from, focusSel) {
+    delete S.busy[uid];
+    if (o.r.ok) delete S.fail[uid];
+    else { S.err[uid] = o.r.why || SVC_DOWN; S.fail[uid] = Object.assign({ key: key, item: item }, o.fail); }   // the typed words stay
+    relive(key, item);
+    cardDraw(uid, from, focusSel);
+    afterChange();
+  }
+  /* park, take back from the lot, save a note, remove it: "park" of an answered project takes its answer back first */
+  function xDo(op, key, item, from) {
+    var uid = uidOf(key, item), it = findItem(key, item), e = entryOr(key), v = typed(uid);
+    if (!S.local || !it || it.applied || !canAct(e) || S.busy[uid] || op === 'park' && !canPark(e, it) || op === 'note' && !v) return;
+    if (v.length > MAXL) { S.err[uid] = 'The note is too long: ' + MAXL + ' letters at most, and it has ' + v.length + '.'; cardDraw(uid, from); return; }
+    var back = op === 'unpark' && it.parked ? wordsOf(it.parked, xUid('park', key, item)) : '', L = LOCAL[uid];
+    from = busyOn(uid, op, from);
+    var go = op === 'park' ? (L && L.answer ? ansUndo(key, item) : Promise.resolve({ ok: true })).then(function (r) { return r.ok ? xSave('park', key, item, 'yes', v) : r; })
+      : op === 'unpark' ? xSave('park', key, item, '', '') : op === 'note' ? xSave('note', key, item, 'yes', v) : xSave('note', key, item, '', '');
+    go.then(function (r) {
       if (r.ok) {
-        delete S.fail[uid];
-        LIVE[uid] = { decision: LOCAL[uid] && LOCAL[uid].answer ? localDec(LOCAL[uid]) : { answer: '', value: '', note: '', by: '', when: '' }, applied: false };
-        delete S.edit[uid]; delete S.note[uid];
-      } else {
-        // not saved: the card goes back as it was, the typed value and the note stay, and it says so
-        S.err[uid] = r.why || SVC_DOWN; S.fail[uid] = { key: key, item: item, answer: answer, value: value };
+        if (op === 'park' || op === 'note') draftDrop(uid);
+        if (op === 'park') { delete S.edit[uid]; delete S.exp[uid]; if (!v && !xRec('note', key, item)) S.note[uid] = { open: true, v: '' }; }   // the box "What are we waiting for?", to fill or leave
+        if (op === 'unpark') { if (S.note[uid] && !v) delete S.note[uid]; if (back && !v) { S.note[uid] = { open: true, v: back }; draftKeep(uid, back); } }
       }
-      cardDraw(uid, from, r.ok ? (answer ? '[data-act="undo"], [data-act="expand"]' : '[data-act="answer"], [data-act="edit-save"]') : '[data-act="edit-save"], [data-act="answer"], [data-act="undo"]');
-      afterChange();
-    };
-    if (!S.svc) done(ansKeep(key, item, answer, value, note));   // this browser: at once, as before
-    else (answer ? ansSave(key, item, answer, value, note) : ansUndo(key, item)).then(done);
+      busyOff(uid, key, item, { r: r, fail: { op: op } }, from, op === 'park' ? '[data-act="unpark"]' : op === 'note' ? '.nt [data-act="note"]' : op === 'unpark' ? '[data-act="park"]' : '[data-act="note"]');
+      if (r.ok && op === 'unpark' && S.kind === 'lot') { listKeep(function () { listDraw(); }); try { $('list').focus({ preventScroll: true }); } catch (x) { /* old browsers */ } }
+    });
   }
   /* every answer that did not save, sent again (the foot's Try again) */
   function retryFailed() {
     Object.keys(S.fail).forEach(function (uid) {
       var f = S.fail[uid], card = document.querySelector('.it[data-uid="' + cssq(uid) + '"]');
-      decideHere(f.key, f.item, f.answer, f.value, card);
+      if (f.op) xDo(f.op, f.key, f.item, card); else decideHere(f.key, f.item, f.answer, f.value, card);
     });
   }
   /* the key and id to send back for one stored decision, exactly as in the data: a daily find as the review set holds
@@ -1658,6 +1792,174 @@
       cardDraw(uid, from, r.ok ? (answer ? '[data-act="undo"], [data-act="expand"]' : '[data-act="answer"]') : '[data-act="answer"], [data-act="edit-save"], [data-act="undo"]');
       afterChange();
     });
+  }
+  /* ---- APPROVE ALL (contract section 10; the partner's note, 2026-12-22) ----
+     One quiet button in the count panel of the two tabs that take answers. It covers the tab's open lines that take a
+     plain yes, at most BATCH at a time (the service takes 300 changes from one place in 15 minutes: a batch and its Undo
+     fit). Left for a person: a line that needs a typed value, a card with a note, the Maybes, the parked ones. It asks
+     first, and says what it does to the total cost and which cards look like one subject. Saved one after another; what
+     did not save stays open; "Undo all" takes back only what is still as this batch left it. */
+  var BATCH = 100, BATCH_K = 'vdm-approve-batch';
+  function allList(kind) {
+    var o = { yes: [], value: 0, noted: 0, maybe: waitingIn(kind, true) };
+    if (!S.local) return o;
+    // in the page's own order: the tab's groups as they stand, so the first batch is what is seen first
+    var C = catOf(kind), rv = reviewEntry(), at = {};
+    if (C && rv) S.runs[rv.key].items.forEach(function (it) { at[it.item] = arr(C.groups).indexOf(it.group); });
+    openList(kind, false).map(function (x, i) { return { x: x, i: i, g: x.pj in at ? at[x.pj] : 99 }; }).sort(function (a, b) { return a.g - b.g || a.i - b.i; }).map(function (o) { return o.x; }).forEach(function (x) {
+      if (!canAct(x.e)) return;
+      if (arr(x.it.answers).indexOf('yes') < 0) o.value++;
+      else if (typed(x.uid) || xRec('note', x.key, x.it.item) || S.edit[x.uid] && !S.edit[x.uid].auto) o.noted++;
+      else o.yes.push({ key: x.key, item: x.it.item, uid: x.uid, it: x.it, prop: x.prop });
+    });
+    return o;
+  }
+  function usd(t) { var m = /\$\s*([\d,.]+)\s*(billion|million|b\b|m\b)?/i.exec(String(t || '')); if (!m) return 0; var n = parseFloat(m[1].replace(/,/g, '')) || 0, u = (m[2] || '').charAt(0).toLowerCase(); return u === 'b' ? n * 1e9 : u === 'm' ? n * 1e6 : n; }
+  function usdText(n) { var a = Math.abs(n); return '$' + (a >= 1e9 ? (Math.round(a / 1e8) / 10).toFixed(1).replace(/\.0$/, '') + '\u00a0billion' : a >= 1e6 ? Math.round(a / 1e6) + '\u00a0million' : Math.round(a).toLocaleString('en-US')); }
+  /* the lines of a batch that change a cost on the map, the largest first */
+  function costMoves(list) {
+    return list.map(function (x) {
+      var pk = printKey(x.key, x.item), c = PENDING && (PENDING[pk.key + '|' + pk.item] || PENDING[x.key + '|' + x.item]), y = c && c.yes || {};
+      var to = y.set && y.set.fields && y.set.fields.cost !== undefined ? y.set.fields.cost : y.add && y.add.properties ? y.add.properties.cost : null;
+      if (to === null || to === undefined) return null;
+      var a = y.set ? usd(x.it.ours) : 0, b = usd(to); return a === b ? null : { title: x.it.title, a: a, b: b, d: b - a };
+    }).filter(Boolean).sort(function (a, b) { return Math.abs(b.d) - Math.abs(a.d); });
+  }
+  /* NEW PROJECTS THAT LOOK LIKE ONE SUBJECT: a capital-letter name in one's title that the other's words use too (NBA), or
+     at least three telling words shared by two titles. A hint to look first, never a verdict; the open Maybes are looked at
+     too, since the same project may sit there. */
+  var COMMON = /^(vegas|project|projects|phase|road|street|avenue|boulevard|drive|center|centre|improvements|north|south|east|west|park|with|from|near|development|working|title|county|clark|city|downtown|historic|district|between|that|this|replacement|expansion|renovation)$/;
+  function sameSubject(list, kind) {
+    var isNew = function (it) { return /^(candidate|bulletin candidate|listed)$/.test(it.kind); };
+    var pool = list.filter(function (x) { return !x.prop && isNew(x.it); }).map(function (x) { return { it: x.it, maybe: false }; })
+      .concat(openList(kind, true).filter(function (x) { return !x.prop && isNew(x.it); }).map(function (x) { return { it: x.it, maybe: true }; }));
+    pool.forEach(function (x) {
+      x.t = str(x.it.title); x.all = x.t + ' ' + str(x.it.description) + ' ' + factText(x.it, /^what it is$/i);
+      x.w = x.t.toLowerCase().split(/[^a-z0-9]+/).filter(function (w, i, A) { return w.length > 3 && !COMMON.test(w) && A.indexOf(w) === i; });
+    });
+    var out = [], used = {};
+    pool.forEach(function (x, i) {
+      if (used[i]) return;
+      var caps = (x.t.match(/\b[A-Z]{3,}\b/g) || []).filter(function (c) { return !/^(UNLV|SDR|LAS|LLC)$/.test(c); });
+      var g = [i]; pool.forEach(function (y, j) {
+        if (j === i || used[j]) return;
+        var byCaps = caps.some(function (c) { return new RegExp('\\b' + c + '\\b').test(y.all); }), n = x.w.filter(function (w) { return y.w.indexOf(w) >= 0; }).length;
+        if (byCaps || n >= 3) g.push(j);
+      });
+      if (g.length < 2 || !g.some(function (j) { return !pool[j].maybe; })) return;
+      g.forEach(function (j) { used[j] = true; }); out.push(g.map(function (j) { return pool[j]; }));
+    });
+    return out;
+  }
+  function allAsk() {
+    if (!S.local || S.batch && S.batch.run) return;
+    var kind = S.kind, go = function () { S.ask = { kind: kind, o: allList(kind) }; if (S.ask.o.yes.length || S.ask.o.value || S.ask.o.noted) sheetOpen('all'); else { S.ask = null; listKeep(function () { listDraw(); }); afterChange(); } };
+    // with the service: read the answers once more first, so nothing the other person has just answered is in it
+    if (!S.svc) { go(); return; }
+    ansLoad().then(function (r) { if (r.ok) go(); else { S.ask = { kind: kind, o: { yes: [], value: 0, noted: 0, maybe: 0 }, why: r.why }; sheetOpen('all'); } });
+  }
+  function allGo(again) {
+    var B = S.batch, kind = S.ask ? S.ask.kind : B && B.kind;
+    if (B && B.run) return;
+    var todo = again && B ? B.left : allList(kind).yes.slice(0, BATCH).map(function (x) { return { key: x.key, item: x.item, uid: x.uid }; });
+    if (!todo.length) return;
+    S.batch = { kind: kind, run: 'yes', n: todo.length, i: 0, ok: again && B ? B.ok : [], left: [], why: '', stop: false, when: '' };
+    S.ask = null; allDraw(); batchLine(); totalDraw();
+    batchStep(todo, function (x) { return ansSave(x.key, x.item, 'yes', '', ''); }, function (x) {
+      return isOpen(entryOr(x.key), findItem(x.key, x.item), null);                     // answered meanwhile: left as it is
+    }, function (x) { x.at = (LOCAL[x.uid] || {}).at; S.batch.ok.push(x); });
+  }
+  function allUndo() {
+    var B = S.batch; if (!B || B.run || !B.ok.length) return;
+    var todo = B.ok; B.run = 'undo'; B.n = todo.length; B.i = 0; B.ok = []; B.left = []; B.why = ''; B.stop = false; B.back = 0; B.kept = 0;
+    if (S.sheet !== 'all') sheetOpen('all'); else allDraw();
+    batchLine(); totalDraw();
+    batchStep(todo, function (x) { return ansUndo(x.key, x.item); }, function (x) {
+      var L = LOCAL[x.uid], same = L && L.answer === 'yes' && L.at === x.at; if (!same) B.kept++; return same;   // changed since: not ours to take back
+    }, function () { B.back++; });
+  }
+  /* one after another; three failures in a row, a full service or Stop end it, and the rest is kept for "Try again" */
+  function batchStep(todo, send, still, did) {
+    var B = S.batch, bad = 0;
+    (function next() {
+      if (B.stop || bad >= 3 || B.i >= todo.length) { B.left = B.left.concat(todo.slice(B.i)); batchEnd(); return; }
+      var x = todo[B.i];
+      if (!still(x)) { B.i++; next(); return; }
+      send(x).then(function (r) {
+        B.i++;
+        if (r.ok) { bad = 0; relive(x.key, x.item); delete S.err[x.uid]; delete S.fail[x.uid]; did(x); }
+        else { bad = r.status === 429 || r.status === 401 ? 3 : bad + 1; B.left.push(x); B.why = r.why; }
+        if (S.sheet === 'all') allBar(); batchLine(); next();
+      });
+    })();
+  }
+  function batchEnd() {
+    var B = S.batch;
+    if (B.run === 'undo') { B.ok = B.left; B.done = 'undo'; } else B.done = 'yes';
+    B.run = ''; B.when = stamp(new Date()); batchKeep();
+    listKeep(function () { listDraw(); }); afterChange();
+    if (S.sheet === 'all') { allDraw(); try { $('sheet-in').focus({ preventScroll: true }); } catch (x) { /* old browsers */ } }
+    batchLine();
+  }
+  /* the last batch stays undoable for this visit, across a reload */
+  function batchKeep() { var B = S.batch; try { if (B && B.ok.length) sessionStorage.setItem(BATCH_K, JSON.stringify({ kind: B.kind, ok: B.ok, when: B.when, set: S.setKey })); else sessionStorage.removeItem(BATCH_K); } catch (e) { /* this page only */ } }
+  function batchBack() {
+    if (S.batch || !S.local) return;
+    try {
+      var o = JSON.parse(sessionStorage.getItem(BATCH_K) || 'null'); if (!o || o.set !== S.setKey) return;
+      var ok = arr(o.ok).filter(function (x) { var L = LOCAL[x.uid]; return L && L.answer === 'yes' && L.at === x.at; });
+      if (ok.length) S.batch = { kind: o.kind, run: '', done: 'yes', n: ok.length, i: ok.length, ok: ok, left: [], why: '', when: o.when };
+    } catch (e) { /* nothing kept */ }
+  }
+  /* the one line under the count panel: a batch under way, or the last one with its Undo */
+  function batchLine() {
+    var el = $('batch'), B = S.batch;
+    if (!el) { el = document.createElement('div'); el.id = 'batch'; el.className = 'batch'; el.setAttribute('role', 'status'); $('banner').parentNode.insertBefore(el, $('banner')); }
+    var on = !!B && S.state === '' && (!!B.run || B.ok.length > 0 || B.left.length > 0);
+    el.hidden = !on; if (!on) { el.innerHTML = ''; return; }
+    if (B.run) { el.innerHTML = '<span>' + T((B.run === 'undo' ? 'Taking back ' : 'Approving ') + Math.min(B.i + 1, B.n) + ' of ' + B.n + '...') + '</span><button type="button" class="lk" data-act="all-show">Show</button>'; return; }
+    el.innerHTML = ICON.done + '<span>' + T((B.ok.length ? B.ok.length + ' approved together' + (B.when ? ', ' + when(B.when) : '') + '.' : '') + (B.left.length && B.done === 'yes' ? ' ' + B.left.length + ' not saved.' : '')) + '</span>' +
+      (B.left.length && B.done === 'yes' ? '<button type="button" class="lk" data-act="all-again">Try again</button>' : '') + (B.ok.length ? '<button type="button" class="lk" data-act="all-undo">Undo all</button>' : '') +
+      '<button type="button" class="batch-x" data-act="all-hide" aria-label="Hide this line">' + ICON.x + '</button>';
+  }
+  function allBar() { var B = S.batch, f = document.querySelector('.all-f'), n = $('all-n'); if (f) f.style.width = Math.round(B.i / B.n * 100) + '%'; if (n) n.textContent = Math.min(B.i, B.n) + ' of ' + B.n; }
+  function allDraw() {
+    var A = S.ask, B = S.batch, h = ['<button type="button" class="sh-x" data-act="sheet-close" aria-label="Close">' + ICON.x + '</button>'], f = [];
+    var head = function (t, p) { h.push('<header class="sh-h"><h2 id="sheet-h">' + T(t) + '</h2>' + (p ? '<p>' + T(p) + '</p>' : '') + '</header>'); };
+    if (A && A.why) { head('This could not start', A.why); f.push('<button type="button" class="btn" data-act="sheet-close">Close</button>'); }
+    else if (A) {
+      var o = A.o, now = o.yes.slice(0, BATCH), rest = o.yes.length - now.length, nw = now.filter(function (x) { return !x.prop; }), ch = now.length - nw.length;
+      var fresh = nw.filter(function (x) { return x.it.kind !== 'listed' && x.it.kind !== 'removed'; }).length, kept = nw.length - fresh;
+      if (!now.length) head('Nothing to approve together', 'What is left here needs a look at each one.');
+      else {
+        head('Approve ' + (now.length === 1 ? 'this one' : (rest ? 'the first ' : 'all ') + now.length) + '?', 'Your approvals show on the map right away, for everyone who opens it.');
+        h.push('<ul class="all-l">' + [[ch, plural(ch, 'change') + ' to projects on the map'], [fresh, plural(fresh, 'new project') + ' to add'], [kept, plural(kept, 'project') + ' to leave as ' + (kept === 1 ? 'it is' : 'they are')]].filter(function (x) { return x[0]; }).map(function (x) { return '<li>' + T(x[1]) + '</li>'; }).join('') + '</ul>');
+        var wt = now.filter(function (x) { return waitOf(x.key, x.item); }).length;
+        if (wt) h.push('<p class="nt-l all-w">' + T((wt === now.length ? 'None of them shows' : wt === 1 ? 'One of the new ones does not show' : wt + ' of the new ones do not show') + ' on the map yet: a fact, most often the place, has to be proven first.') + '</p>');
+        var M = costMoves(now), d = M.reduce(function (n, x) { return n + x.d; }, 0);
+        if (M.length) h.push('<section class="sh-s all-c"><h3>' + T(d ? 'The total disclosed cost goes ' + (d > 0 ? 'up' : 'down') + ' by ' + usdText(d) : 'The total disclosed cost stays the same') + '</h3><ul>' + M.slice(0, 6).map(function (x) { return '<li><span>' + T(x.title) + '</span><b>' + T((x.a ? usdText(x.a) : 'Not disclosed') + ' to ' + (x.b ? usdText(x.b) : 'not disclosed')) + '</b></li>'; }).join('') + '</ul>' + (M.length > 6 ? '<p class="nt-l">' + T('and ' + (M.length - 6) + ' smaller ones') + '</p>' : '') + '</section>');
+        var G = sameSubject(now, A.kind);
+        if (G.length) h.push('<section class="sh-s all-s"><h3>' + T(G.length === 1 ? 'These may be the same project' : 'Some of these may be the same project') + '</h3>' + G.map(function (g) { return '<ul>' + g.map(function (x) { return '<li>' + T(x.t) + (x.maybe ? ' <span>' + T('under Maybes, not included') + '</span>' : '') + '</li>'; }).join('') + '</ul>'; }).join('') + '</section>');
+      }
+      var out = [rest ? rest + ' more: up to ' + BATCH + ' go at a time, so press Approve all again' : '', o.value ? plural(o.value, 'line') + ' that ' + (o.value === 1 ? 'needs' : 'need') + ' a value typed in' : '', o.noted ? plural(o.noted, 'card') + ' with a note on ' + (o.noted === 1 ? 'it' : 'them') : '', o.maybe ? o.maybe + ' under Maybes' : ''].filter(Boolean);
+      if (out.length) h.push('<section class="sh-s all-o"><h3>Not included</h3><ul>' + out.map(function (x) { return '<li>' + T(x) + '</li>'; }).join('') + '</ul></section>');
+      if (now.length) h.push('<p class="sh-n">' + T('You can take them all back afterwards with one press.') + '</p>');
+      f.push('<button type="button" class="btn" data-act="sheet-close">' + (now.length ? 'Cancel' : 'Close') + '</button>');
+      if (now.length) f.push('<button type="button" class="btn ok" data-act="all-go">' + T('Approve ' + now.length) + '</button>');
+    } else if (B && B.run) {
+      head(B.run === 'undo' ? 'Taking them back' : 'Approving', 'Each one is saved by itself. You can close this and keep looking.');
+      h.push('<div class="all-p"><span class="all-t"><i class="all-f" style="width:' + Math.round(B.i / B.n * 100) + '%"></i></span><b id="all-n">' + B.i + ' of ' + B.n + '</b></div>');
+      f.push('<button type="button" class="btn" data-act="all-stop"' + (B.stop ? ' disabled' : '') + '>' + (B.stop ? 'Stopping...' : 'Stop') + '</button>');
+    } else if (B) {
+      if (B.done === 'undo') head(B.back ? B.back + ' taken back' : 'Nothing was taken back', (B.back ? (B.back === 1 ? 'It is' : 'They are') + ' waiting for approval again.' : '') + (B.kept ? ' ' + B.kept + ' had a newer answer and ' + (B.kept === 1 ? 'was' : 'were') + ' left as ' + (B.kept === 1 ? 'it is.' : 'they are.') : ''));
+      else head(B.ok.length ? B.ok.length + ' approved' : 'Nothing was approved', B.ok.length ? (S.svc || S.src === 'static' ? 'The map shows them the next time it opens or reloads.' : '') : '');
+      if (B.left.length) h.push('<p class="err" role="alert"><b>' + T(B.left.length + (B.done === 'undo' ? ' could not be taken back.' : ' not saved. They are still open.')) + '</b>' + (B.why ? T(B.why) : 'It was stopped before them.') + '</p>');
+      if (B.done === 'yes' && B.ok.length) f.push('<button type="button" class="lk" data-act="all-undo">Undo all</button>');
+      if (B.left.length) f.push('<button type="button" class="btn" data-act="' + (B.done === 'undo' ? 'all-undo' : 'all-again') + '">Try again</button>');
+      f.push('<button type="button" class="btn ok" data-act="sheet-close">Done</button>');
+    }
+    h.push('<div class="sh-f">' + f.join('') + '</div>');
+    $('sheet-in').innerHTML = h.join('');
   }
   function replaceItem(key, it) {
     var run = S.runs[key]; if (!run) return;
@@ -1800,16 +2102,22 @@
 
   /* -------------------------------------------------------------- the online copy: "Send my answers" */
   function longDate(s) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s || '')); return m ? FULLM[+m[2] - 1] + ' ' + (+m[3]) + ', ' + m[1] : String(s || ''); }
+  /* "2 answers, 1 note and 3 parked": what is stored, each kind by its own word */
+  function keptWords(L) {
+    var c = { a: 0, note: 0, park: 0 }; L.forEach(function (x) { var k = xOf(x.item); c[k ? k.w : 'a']++; });
+    var w = [c.a ? plural(c.a, 'answer') : '', c.note ? plural(c.note, 'note') : '', c.park ? c.park + '\u00a0parked' : ''].filter(Boolean);
+    return w.length > 1 ? w.slice(0, -1).join(', ') + ' and ' + w[w.length - 1] : w[0] || '';
+  }
   function sendFoot() {
-    var n = Object.keys(LOCAL).length;
-    return '<p class="ft-l">' + T(n ? plural(n, 'answer') + ' not sent yet' : 'Nothing answered yet') + '</p>' +
+    var L = Object.keys(LOCAL).map(function (u) { return LOCAL[u]; });
+    return '<p class="ft-l">' + T(L.length ? keptWords(L) + ' not sent yet' : 'Nothing answered yet') + '</p>' +
       '<button type="button" class="btn ok" data-act="send">Send my answers</button>';
   }
   /* with the service the foot shows only what needs doing now: answers that did not save, and the offer of the
      earlier ones kept in this browser; nothing else (no foot at all when there is nothing to do) */
   function svcFoot() {
     var a = '', nf = Object.keys(S.fail).filter(function (u) { return !S.busy[u]; }).length, busy = Object.keys(S.fail).some(function (u) { return S.busy[u]; });
-    if (nf || busy) a += '<p class="ft-l is-err">' + T(busy && !nf ? 'Saving again...' : plural(nf, 'answer') + ' not saved.') + '</p>' +
+    if (nf || busy) a += '<p class="ft-l is-err">' + T(busy && !nf ? 'Saving again...' : plural(nf, 'change') + ' not saved.') + '</p>' +
       '<button type="button" class="btn sm" data-act="retry-failed"' + (busy ? ' disabled' : '') + '>Try again</button>';
     var O = S.offer, n = O.list.length;
     if (n || O.busy) {
@@ -1824,7 +2132,7 @@
      proposals after it), then the sweeps' own runs, then anything stored that this set no longer shows */
   function sendOrder() {
     var out = [], seen = {}, rv = reviewEntry(), run = rv && S.runs[rv.key];
-    function add(key, it) { var u = uidOf(key, it.item); if (seen[u] || !LOCAL[u]) return; seen[u] = true; out.push({ uid: u, L: LOCAL[u], it: it }); }
+    function add(key, it) { [uidOf(key, it.item), xUid('park', key, it.item), xUid('note', key, it.item)].forEach(function (u) { if (seen[u] || !LOCAL[u]) return; seen[u] = true; out.push({ uid: u, L: LOCAL[u], it: it }); }); }
     if (run) {
       var order = kindList().map(function (k) { return k.k; }), rank = function (x) { var i = order.indexOf(x.tab || ''); return i < 0 ? order.length : i; };
       run.items.map(function (x, i) { return { x: x, i: i }; }).sort(function (a, b) { return rank(a.x) - rank(b.x) || a.i - b.i; })
@@ -1837,7 +2145,7 @@
   /* one line per answer, readable by a person and read back by a program:
      <project name>[, <field>]: <answer words>[ "<value>"][. Note: "<note>"]. [<run key> <item id>] */
   function sendLine(x) {
-    var L = x.L, it = x.it, lab = it ? str((it.answer_labels || {})[L.answer]) : '';
+    var L = x.L, it = x.it, lab = xOf(L.item) ? str(L.label) : it ? str((it.answer_labels || {})[L.answer]) : '';
     lab = lab || str(L.label) || answerText(it || {}, L.answer).label;
     var title = (it && str(it.title)) || str(L.title) || 'A project', field = it ? str(it.field) : str(L.field);
     var one = function (s) { return String(s || '').replace(/\s+/g, ' ').trim(); };
@@ -1855,7 +2163,7 @@
     var text = n ? sendText(list, old ? String(S.older[0] || '').slice(STORE_P.length) : setDate()) : '';
     var h = ['<button type="button" class="sh-x" data-act="sheet-close" aria-label="Close">' + ICON.x + '</button>'];
     h.push('<header class="sh-h"><h2 id="sheet-h">' + (old ? 'Your earlier answers' : 'Send my answers') + '</h2><p>' +
-      T(n ? (old ? plural(n, 'answer') + ' from an earlier version of this page.' : plural(n, 'answer') + ' not sent yet. Send them by any of the ways below: nothing is sent by this page itself.') : 'You have not answered anything yet. Your answers show here as you give them.') + '</p></header>');
+      T(n ? (old ? keptWords(list.map(function (x) { return x.L; })) + ' from an earlier version of this page.' : keptWords(list.map(function (x) { return x.L; })) + ' not sent yet. Send them by any of the ways below: nothing is sent by this page itself.') : 'You have not answered anything yet. Your answers show here as you give them.') + '</p></header>');
     var nt = old ? '' : notesDraw(); if (nt) h.push('<div class="sh-notes">' + nt + '</div>');
     if (n) {
       h.push('<label class="sr" for="send-tx">Your answers as text</label><textarea class="send-tx" id="send-tx" readonly rows="' + Math.min(12, n + 3) + '">' + esc(text) + '</textarea>');
@@ -1868,7 +2176,7 @@
       if (mail.length > 1800) h.push('<p class="sh-n is-long">' + T('Too long for an email link: copy the text and paste it into an email.') + '</p>');
     }
     var f = [];
-    if (n && !old) f.push(S.clearAsk ? '<p class="ft-l">' + T('Clear all ' + plural(n, 'answer') + '? This cannot be undone.') + '</p><button type="button" class="btn" data-act="clear-no">Keep them</button><button type="button" class="btn warn" data-act="clear-yes">Yes, clear them</button>'
+    if (n && !old) f.push(S.clearAsk ? '<p class="ft-l">' + T('Clear ' + keptWords(list.map(function (x) { return x.L; })) + '? This cannot be undone.') + '</p><button type="button" class="btn" data-act="clear-no">Keep them</button><button type="button" class="btn warn" data-act="clear-yes">Yes, clear them</button>'
       : '<button type="button" class="lk" data-act="clear-ask">Clear all my answers</button>');
     if (n && old) f.push(S.clearAsk ? '<p class="ft-l">' + T('Clear the earlier answers? This cannot be undone.') + '</p><button type="button" class="btn" data-act="clear-no">Keep them</button><button type="button" class="btn warn" data-act="older-clear-yes">Yes, clear them</button>'
       : '<button type="button" class="lk" data-act="clear-ask">Clear them</button>');
@@ -1898,9 +2206,9 @@
   }
   /* every answer kept in this browser cleared: every card and count drawn again */
   function clearAll() {
-    LOCAL = {}; storeSave(); S.clearAsk = false;
+    LOCAL = {}; storeSave(); S.clearAsk = false; S.batch = null; batchKeep(); batchLine();
     Object.keys(S.runs).forEach(function (k) { ingest(k, S.runs[k]); });
-    S.edit = {}; S.note = {}; S.err = {};
+    S.edit = {}; S.note = {}; S.err = {}; MINE = {}; DRAFT = {}; boxSet(MINE_K, MINE); boxSet(DRAFT_K, DRAFT);
     listKeep(function () { listDraw(); }); afterChange(); sendRedraw('[data-act="sheet-close"]');
   }
 
@@ -1991,7 +2299,7 @@
   function sheetOpen(mode) {
     sheetFrom = document.activeElement;
     S.sheet = mode || 'pv'; S.clearAsk = false; S.copied = 0;
-    if (S.sheet === 'pv') sheetDraw(); else sendDraw();
+    if (S.sheet === 'pv') sheetDraw(); else if (S.sheet === 'all') allDraw(); else sendDraw();
     $('sheet').hidden = false;
     ['main', 'foot', 'hdr'].forEach(function (k) { $(k).inert = true; });
     HTML.style.overflow = 'hidden';
@@ -2000,7 +2308,7 @@
   }
   function sheetClose() {
     if ($('sheet').hidden) return;
-    $('sheet').hidden = true; S.sheet = ''; S.clearAsk = false; S.copied = 0;
+    $('sheet').hidden = true; S.sheet = ''; S.ask = null; S.clearAsk = false; S.copied = 0;
     ['main', 'foot', 'hdr'].forEach(function (k) { $(k).inert = false; });
     HTML.style.overflow = '';
     if (S.pv && S.pv.done) { var dk = S.pv.key; S.pv = null; headDraw(dk); }
@@ -2021,7 +2329,7 @@
   }
   var refreshing = false;
   function refresh() {
-    if (!S.built || refreshing || S.state === 'gate') return;
+    if (!S.built || refreshing || S.state === 'gate' || S.batch && S.batch.run) return;
     if (!S.idx || S.state === 'down') { S.built = false; start(); return; }
     var sig = JSON.stringify([S.idx, S.runs, S.svc ? LOCAL : 0]), locked = false;
     refreshing = true;
@@ -2065,7 +2373,18 @@
         break;
       case 'edit-save': if (S.edit[uid]) decide(key, item, 'edit', S.edit[uid].v.trim(), card); break;
       case 'edit-cancel': delete S.edit[uid]; cardDraw(uid, card, '[data-act="answer"]'); break;
-      case 'note': S.note[uid] = { open: true, v: '' }; cardDraw(uid, card, 'textarea[data-in="note"]'); break;
+      case 'all': allAsk(); break;
+      case 'all-go': allGo(false); break;
+      case 'all-again': if (S.sheet !== 'all') sheetOpen('all'); allGo(true); break;
+      case 'all-undo': allUndo(); break;
+      case 'all-stop': if (S.batch) { S.batch.stop = true; b.disabled = true; b.textContent = 'Stopping...'; } break;
+      case 'all-show': if (S.batch) sheetOpen('all'); break;
+      case 'all-hide': S.batch = null; batchKeep(); batchLine(); break;
+      case 'park': case 'unpark': xDo(act, key, item, card); break;
+      case 'note-save': xDo('note', key, item, card); break;
+      case 'note-remove': xDo('unnote', key, item, card); break;
+      case 'note-cancel': draftDrop(uid); cardDraw(uid, card, '[data-act="note"]'); break;
+      case 'note': S.note[uid] = { open: true, v: wordsOf(xRec('note', key, item), xUid('note', key, item)) }; cardDraw(uid, card, 'textarea[data-in="note"]'); break;
       case 'undo': decide(key, item, '', '', card); break;
       case 'more': S.more[uid] = true; cardDraw(uid, card, '[data-act="ruling"]'); break;
       case 'expand': S.exp[uid] = !S.exp[uid]; cardDraw(uid, card, '[data-act="expand"]'); break;
@@ -2122,11 +2441,12 @@
         var s = c.querySelector('[data-act="edit-save"]'); if (s) s.disabled = !t.value.trim() || !!S.busy[uid] || !canAct(entryOr(c.getAttribute('data-key')));
       });
     } else if (w === 'note' && S.note[uid]) {
-      S.note[uid].v = t.value;
+      S.note[uid].v = t.value; draftKeep(uid, t.value);
       // the note stops at 500 letters (the textarea's maxlength) and says so, in every copy of the line
       [card].concat(twins).forEach(function (c) {
         var ta = c.querySelector('textarea[data-in="note"]'); if (ta && ta !== t) ta.value = t.value;
         var mx = c.querySelector('.fld-max'); if (mx) mx.hidden = t.value.length < MAXL;
+        var ns = c.querySelector('[data-act="note-save"]'); if (ns) { ns.disabled = !t.value.trim() || !!S.busy[uid]; if (t.value.trim()) ns.parentNode.hidden = false; }
       });
     }
   });
