@@ -1,0 +1,1815 @@
+/* Vegas Dev Map approval screen: the owner and his partner (whose list this is) answer what the sweeps propose.
+ *
+ * Reads and sends ONLY what app/approve/CONTRACT.md describes, on the site's own origin:
+ *   GET  /api/approve/index                 what is waiting (the token lives in memory only, never stored)
+ *   GET  /api/approve/run?key=<key>         one run, or the standing review set (key "review"), with its groups
+ *   POST /api/approve/decide                one answer (an empty answer is Undo, only before applying)
+ *   POST /api/approve/preview, /apply       weekly runs only: see what would change, then apply it
+ *   POST /api/approve/ruling                a candidate's answer as a ruling for the standard (preview, then commit)
+ *   GET  /api/approve/picture?...           a photo item's picture (only the address the item gives)
+ * When the index does not answer as a server would, a static copy's ./data/index.json and its run files are read,
+ * read-only. ?data=example reads ./example/index.json and its run files, read-only, with a bar saying so.
+ * After every POST, and on coming back to the page, the run is read again, so an answer made elsewhere shows.
+ * Groups, their lines, folding, read-only, the button words and what each answer does all come from the data;
+ * an item's id is sent back exactly as it was read, with the key of the set it was read from.
+ *
+ * The two tabs (contract section 7, read from the review set's "categories"): "New, for your approval" (opens first)
+ * and "On your site today". Under "New" sits one closed line, "More we looked at and are not recommending"; under
+ * both sits "The sweeps behind this", where every run can be opened and where a weekly run is previewed and applied.
+ * A server with no categories yet is bridged by placeOf below.
+ *
+ * ONE RECORD OF EACH ANSWER: an item can be on the page more than once (a weekly proposal on its project's card and
+ * in the weekly run; a daily find in the review set and in the daily run). Its answer is kept once, in LIVE, keyed by
+ * uidOf(key, item); every copy on the page carries data-uid and is drawn again from LIVE after any answer, undo,
+ * preview, apply or read. Every count (tab, group, closed line, run head, foot, the map's count) is worked out from
+ * LIVE by one rule, isOpen: a thing that takes an answer and has none, items and proposals alike.
+ *
+ * What the screen never does: add or remove a project, push, undo an applied change, show a proposal as a fact, hide
+ * a group (folded is fine), keep the token across page loads, call any other address.
+ *
+ * As the map's layer (index.html?layer=1 inside the map page's frame, same origin) it paints nothing behind its
+ * cards and talks to the map page: to it { vdmApprove: 'ready' | 'close' } and { vdmApprove: 'count', waiting: n };
+ * from it { vdmApprove: 'shown' | 'hidden' }.
+ *
+ * Switches: ?kind=<a tab's key> (the older words changes and bulletin open "site"), ?test=<case> (only on the test page
+ * test/index.html, which loads the stand-in first), ?data=example, ?layer=1, ?motion=1 (play the entrance in a test
+ * browser too).
+ *
+ * THE TABS (contract section 9): one per entry of the review set's "categories", in the data's order (today "New",
+ * "On your site today" and "Daily sweep"); each tab's one number is what still waits in it, by the one rule below.
+ * THE ONE TOTAL near the top: every tab's number added up, with the split ("171 waiting for your approval: ...").
+ * THE ONE GREEN BUTTON: the yes of every card is "Approve"; the no, the typed value and the note are quiet links.
+ *
+ * THE ONLINE COPY (window.VDM_PUBLIC === true, set by the copy's own tool before this script; nothing in an address
+ * turns it on): nothing is asked of the server's addresses; ./data/index.json and its run files are read. When that
+ * index says "answers_by_message", answers work as here but are kept in this browser only (localStorage, one key per
+ * page set, named from the index's "made"), and "Send my answers" hands them over as plain text: share, copy or an
+ * email link with no address in it. No Preview, Apply, ruling or "Answering as" there.
+ */
+(function () {
+  'use strict';
+
+  var Q = new URLSearchParams(location.search);
+  var $ = function (id) { return document.getElementById(id); };
+  var HTML = document.documentElement;
+  var LAYER = Q.get('layer') === '1' && window.parent && window.parent !== window;
+  var TEST = typeof window.VDM_APPROVE_TEST === 'string' ? window.VDM_APPROVE_TEST : '';
+  var PUBLIC = window.VDM_PUBLIC === true;
+  var EXAMPLE = Q.get('data') === 'example';
+  /* with ?data=example: &index=nothing-waiting|failed-sweep reads that made-up index, &run=applied the made-up applied weekly run */
+  var EX_INDEX = /^[a-z-]+$/.test(Q.get('index') || '') ? 'index-' + Q.get('index') + '.json' : 'index.json';
+  var EX_RUN = /^[a-z-]+$/.test(Q.get('run') || '') ? 'run-' + Q.get('run') + '.json' : '';
+  var RM = window.matchMedia('(prefers-reduced-motion: reduce)');
+  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  var KEY_RE = /^(\d{4}-\d{2}-\d{2}\/(daily|weekly)|review)$/;
+  /* the contract's own sentences, word for word */
+  var LINE_APPLIED = 'The list on this computer is changed. It reaches the in-house computer and the map online only when it is pushed, which a person does after the checks.';
+  var LINE_READONLY = 'This copy can only be read. Approving works on the computer that keeps the list.';
+  var LINE_REVIEW = 'Your answers here are recorded. Adding, taking off and putting back are then done with the proof steps and shown on the change log.';
+  var LINE_ELSEWHERE = 'Applying happens on the computer that keeps the list.';
+  /* the online copy (brief approve-3): one voice, "you" */
+  var LINE_LOCAL = 'Your answers stay on this device until you send them. Nothing changes on the map until we go through them.';
+  var LINE_NOSTORE = 'This browser is not keeping your answers: they will be gone when you close this page, so send them before you close it.';
+
+  /* THE TABS' OWN WORDS where the data gives none (the owner, 2026-12-21 and 2026-12-22): the short word for a phone,
+     and the words for the one total's split */
+  var KINDS = [
+    { k: 'site', label: 'On your site today', short: 'Your site', in: 'on your site',
+      lead: 'Your own projects as the site shows them. Where something waits for your answer, it sits on its project.' },
+    { k: 'new', label: 'New, for your approval', short: 'New', in: 'new', lead: LINE_REVIEW },
+    { k: 'daily', label: 'Daily sweep', short: 'Daily', in: 'from the daily sweep', lead: '' }
+  ];
+  var KIND_BY = {}; KINDS.forEach(function (k) { KIND_BY[k.k] = k; });
+  /* the tabs as the data lists them (section 9: read whatever categories there are, in their order); before the data
+     is read, and for a server with no categories, the two first tabs (a third tab only comes from the data) */
+  function kindList() {
+    var c = cats();
+    if (c) return c.filter(function (x) { return x && typeof x.key === 'string'; }).map(function (x) {
+      var K = KIND_BY[x.key] || {};
+      return { k: x.key, label: str(x.title) || K.label || cap(x.key), short: K.short || str(x.title) || cap(x.key), in: K.in || str(x.title).toLowerCase(), lead: K.lead || '' };
+    });
+    var pre = S && S.built ? null : (function () { try { return JSON.parse(sessionStorage.getItem('vdm-approve-tabs') || 'null'); } catch (e) { return null; } })();
+    if (pre && arr(pre).length) return pre.map(function (k) { return KIND_BY[k] || { k: k, label: cap(k), short: cap(k), in: k, lead: '' }; });
+    return S && S.built ? KINDS.slice(0, 2) : KINDS;
+  }
+  function kindOf(k) { return kindList().filter(function (x) { return x.k === k; })[0] || null; }
+  function hasReview() { return !!(S.idx && S.idx.runs.some(function (e) { return e.sweep === 'review'; })); }
+
+  /* ==================================================================== WHERE EACH THING GOES
+     placeOf decides the first level: which tab ('site' or 'new'), whether it sits under the closed line "More we
+     looked at and are not recommending" (more), and whether it is the foot of its tab (foot). This is the page's
+     interim split; WHEN THE CONTRACT WRITES THE SPLIT, change only the body of this function to read it (for example
+     return { category: g.category, more: !!g.more, foot: !!g.foot } from the run's "groups"). */
+  function placeOf(run, group, item) {
+    var sw = run && run.sweep;
+    if (sw === 'review') {
+      if (group === 'Taken off as finished') return { category: 'site', more: false, foot: true };
+      if (group === 'Added by us, on the map now' || group === 'For your yes or no') return { category: 'new', more: false, foot: false };
+      return { category: 'new', more: true, foot: false };
+    }
+    if (sw === 'daily') return { category: 'new', more: false, foot: false };     // read only when there is no review set
+    return { category: 'site', more: false, foot: false };                        // the weekly runs, and the partner's own set when it comes
+  }
+  /* a project's change notes, when the partner's own set brings them: today no field carries them. WHEN THE FIELD
+     IS KNOWN, return its list here as [{ label, before, after }]. */
+  function notesOf(item) { return arr(item.changes); }
+  /* THE CATEGORIES FROM THE DATA (contract section 7): the review run's "categories", else its index entry's; when
+     neither carries them the page falls back on placeOf above (the bridge) */
+  function reviewEntry() { return S.idx ? S.idx.runs.filter(function (e) { return e.sweep === 'review'; })[0] || null : null; }
+  function cats() {
+    var rv = reviewEntry(); if (!rv) return null;
+    var run = S.runs[rv.key], c = run && arr(run.categories).length ? run.categories : arr(rv.categories).length ? rv.categories : null;
+    return c && run ? c : null;
+  }
+  /* the project's own type for the card: "category" (Transportation, Tourism ...); while a copy of the data still
+     carries the screen's split in it ("site" or "new"), the fact labelled Category or Group is used instead */
+  function typeOf(it) {
+    var c = str(it.category); if (c && c !== 'site' && c !== 'new' && c !== 'daily') return c;
+    var f = arr(it.facts).filter(function (x) { return x && /^(category|group)$/i.test(str(x.label)); })[0];
+    return f ? str(f.text) : '';
+  }
+  function catOf(k) { var c = cats(); return c ? c.filter(function (x) { return x && x.key === k; })[0] || null : null; }
+  /* is this the partner's own set of projects? (not yet in the data) */
+  function isSiteSet(e) { return !!e && e.sweep !== 'review' && e.sweep !== 'daily' && e.sweep !== 'weekly'; }
+  var KIND_WORD = { 'candidate': 'New project', 'change': 'Change', 'bulletin change': 'Bulletin line', 'bulletin candidate': 'In the bulletin, not on your list', 'photo': 'Picture' };
+  var FOUND = {
+    'found word for word': { c: 'ok', t: 'Found word for word on the page', i: '<path d="m3.5 8.5 3 3 6-7"/>' },
+    'numbers only': { c: 'amber', t: 'Only the numbers found on the page', i: '<path d="M4 6h8M4 10h8M6.5 3.5 5.5 12.5M10.5 3.5l-1 9"/>' },
+    'not found': { c: 'warn', t: 'Not found on the page', i: '<path d="M8 3.5v5.5M8 12v.5"/>' },
+    'not checked': { c: 'mute', t: 'Not checked against the page', i: '<circle cx="8" cy="8" r="4.5"/>' }
+  };
+  var STRENGTH = { record: 'public record', own: 'their own words', press: 'news report' };
+
+  /* ==================================================================== the words of an answer
+     The button's words come from the item's "answer_labels" and what each does from "answer_does" (both in the
+     contract). The plain fallback below is only for an item that carries none. The foot bar counts each answer by a
+     short word: the label's own word where one is known below, else the label itself, lower case. */
+  var ANSWER_FALLBACK = { yes: 'Yes', no: 'No', edit: 'Edit' };
+  var TALLY = { 'keep it on the map': 'kept', 'take it off': 'taken off', 'add this': 'to add', 'leave it out': 'left out',
+    'you were right to leave it out': 'left out', 'add this after all': 'to add', 'right, leave it off': 'left off', 'put it back': 'to put back',
+    'yes': 'yes', 'no': 'no', 'edit': 'edited', 'type the right value': 'with your value', 'approve': 'approved',
+    'no, leave it': 'said no', 'no, leave it out': 'said no' };
+  function answerText(item, answer) {
+    var L = item.answer_labels && typeof item.answer_labels === 'object' ? item.answer_labels : {};
+    var D = item.answer_does && typeof item.answer_does === 'object' ? item.answer_does : {};
+    // ONE WORD FOR EVERY YES (the owner, 2026-12-22): "Approve", whatever an older copy of the data says
+    var label = answer === 'yes' ? 'Approve' : String(L[answer] || ANSWER_FALLBACK[answer] || answer);
+    var does = String(D[answer] || (answer === 'yes' && !item.answer_does ? item.on_yes || '' : ''));
+    var low = label.toLowerCase();
+    return { label: label, does: does, tally: TALLY[low] || low.replace(/^it /, '').replace(/,.*$/, '') };
+  }
+
+  /* -------------------------------------------------------------- small helpers */
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  /* text for the page: escaped, the last two words held together (never one word alone on a last line), and never
+     broken at a hyphen between letters. The pair is held only while it is short enough to fit the narrowest place
+     text sits in (a fact's cell, at least 150 px), so a held pair never forces a word to be cut in two; a longer pair
+     is left to the browser's own even wrapping (text-wrap: pretty). */
+  var HOLD = 20;
+  function T(s) {
+    // a long code or address at the end (a path, a web address) is held to the word before it too: it is the one
+    // thing that may break inside itself, and only where it would otherwise not fit
+    var t = String(s == null ? '' : s).trim().replace(/(\S+)\s+(\S+)$/, function (m, a, b) { return a.length + b.length + 1 <= HOLD || (b.length > HOLD && /[\/._-]/.test(b) && a.length <= 12) ? a + '\u00a0' + b : a + ' ' + b; });
+    return esc(t).replace(/(\S*\w-\w\S*)/g, function (w) { return w.length <= 30 ? '<span class="nb">' + w + '</span>' : w; });
+  }
+  /* a note's words with each web address printed as a short link: its site's name, opening in a new tab */
+  var URL_RE = /https?:\/\/[^\s<>"]+/g;
+  function TL(s) {
+    var urls = [];
+    var t = String(s == null ? '' : s).replace(URL_RE, function (u) {
+      var tail = /[.,;:)\]]+$/.exec(u); tail = tail ? tail[0] : ''; if (tail) u = u.slice(0, -tail.length);
+      urls.push(u); return '\u0001' + (urls.length - 1) + '\u0001' + tail;
+    });
+    return T(t).replace(/\u0001(\d+)\u0001/g, function (m, i) {
+      var u = urls[+i], host = u.replace(/^https?:\/\//i, '').split(/[\/?#]/)[0].replace(/^www\./i, '');
+      return '<a href="' + esc(u) + '" target="_blank" rel="noopener">' + esc(host) + '<span class="sr"> (opens in a new tab)</span></a>';
+    });
+  }
+  function str(v) { return v == null ? '' : String(v).trim(); }
+  function cap(s) { s = String(s || ''); return s.charAt(0).toUpperCase() + s.slice(1); }
+  function plural(n, one, many) { return n + '\u00a0' + (n === 1 ? one : (many || one + 's')); }
+  function dmy(s) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s || '')); return m ? MONTHS[+m[2] - 1] + '\u00a0' + (+m[3]) + ', ' + m[1] : String(s || ''); }
+  function dm(s) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s || '')); return m ? MONTHS[+m[2] - 1] + '\u00a0' + (+m[3]) : String(s || ''); }
+  function clock(s) { var m = /(\d{1,2}):(\d{2})/.exec(String(s || '').split(/[ T]/)[1] || ''); if (!m) return ''; var h = +m[1]; return (h % 12 || 12) + ':' + m[2] + '\u00a0' + (h < 12 ? 'am' : 'pm'); }
+  function when(s) { var c = clock(s); return dm(s) + (c ? ' at ' + c : ''); }
+  function cid(key, item) { return 'it-' + String(key + '-' + item).replace(/[^A-Za-z0-9_-]/g, '-'); }
+  function sweepName(e) { return e.sweep === 'daily' ? 'Daily sweep' : e.sweep === 'weekly' ? 'Weekly sweep' : e.sweep === 'review' ? (e.title || 'Everything that was not on your original list') : cap(e.sweep || 'Sweep'); }
+  function isOK(e) { return /^SWEEP OK/i.test(String(e.result || '')); }
+  function isFailed(e) { return /^SWEEP FAILED/i.test(String(e.result || '')); }
+  function answered(it) { return !!(it.decision && it.decision.answer); }
+  function mapLink(id) { return '../site/?sel=' + encodeURIComponent(id); }
+  function mapTarget() { return LAYER ? ' target="_top"' : ''; }
+  function safeURL(u) { return /^https?:\/\//i.test(String(u || '')) ? String(u) : ''; }
+  function arr(a) { return Object.prototype.toString.call(a) === '[object Array]' ? a : []; }
+  var ICON = {
+    out: '<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5H3.5v9h9V10M9 3.5h3.5V7M12.5 3.5 7 9"/></svg>',
+    chev: '<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>',
+    arrow: '<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg>',
+    info: '<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 7.5V11M8 5v.5"/></svg>',
+    warn: '<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5 14 13H2z"/><path d="M8 6.5v3M8 11.2v.3"/></svg>',
+    x: '<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"/></svg>',
+    pin: '<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 14s4.5-4.2 4.5-7.5a4.5 4.5 0 0 0-9 0C3.5 9.8 8 14 8 14z"/><circle cx="8" cy="6.5" r="1.6"/></svg>',
+    done: '<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7"/></svg>'
+  };
+
+  /* -------------------------------------------------------------- talking to the server */
+  function getJSON(url) {
+    return fetch(url, { cache: 'no-store', credentials: 'same-origin' }).then(function (r) {
+      return r.text().then(function (t) { var j = null; try { j = JSON.parse(t); } catch (e) { /* not JSON */ } return { ok: r.ok, status: r.status, j: j }; });
+    });
+  }
+  function post(url, body) {
+    return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), credentials: 'same-origin', cache: 'no-store' })
+      .then(function (r) {
+        return r.text().then(function (t) {
+          var j = null; try { j = JSON.parse(t); } catch (e) { /* not JSON */ }
+          if (r.ok && j && j.ok === true) return { ok: true, j: j };
+          return { ok: false, why: (j && j.why) || 'The server did not take this. Please try again.' };
+        });
+      }, function () { return { ok: false, why: 'The server did not answer. Nothing was saved. Please try again.' }; });
+  }
+  function hasRuns(j) { return j && j.ok !== false && Object.prototype.toString.call(j.runs) === '[object Array]'; }
+  function loadIndex() {
+    function fromFiles(base, src, why) {
+      return getJSON(base + (src === 'example' ? EX_INDEX : 'index.json')).then(function (b) { if (b.ok && hasRuns(b.j)) return { src: src, d: b.j }; throw { why: why }; },
+        function () { throw { why: why }; });
+    }
+    if (EXAMPLE) return fromFiles('./example/', 'example', '');
+    if (PUBLIC) return fromFiles('./data/', 'static', 'This copy of the approvals could not be read. Please try again in a moment.');   // the online copy: never the server's addresses
+    return getJSON('/api/approve/index').then(function (a) {
+      if (a.ok && hasRuns(a.j)) return { src: 'server', d: a.j };
+      if (a.j && a.j.ok === false) throw { why: a.j.why || '' };      // the server answered, with its reason
+      return fromFiles('./data/', 'static', '');                      // no server here: a static copy, if it was made with its files
+    }, function () { return fromFiles('./data/', 'static', ''); });
+  }
+  function runURL(key) {
+    if (S.src === 'server') return '/api/approve/run?key=' + encodeURIComponent(key);
+    if (!KEY_RE.test(key)) return '';
+    if (S.src === 'example' && EX_RUN && /\/weekly$/.test(key)) return './example/' + EX_RUN;
+    return (S.src === 'example' ? './example/' : './data/') + 'run-' + key.replace('/', '-') + '.json';
+  }
+  function loadRun(key) {
+    var u = runURL(key);
+    if (!u) return Promise.reject({ why: 'This set is not in this copy.' });
+    return getJSON(u).then(function (a) {
+      if (a.ok && a.j && a.j.ok !== false && Object.prototype.toString.call(a.j.items) === '[object Array]') { S.runs[key] = a.j; delete S.runErr[key]; ingest(key, a.j); mergeEntry(a.j); return a.j; }
+      throw { why: (a.j && a.j.why) || 'This set could not be read.' };
+    }, function () { throw { why: 'The server did not answer. Please try again.' }; });
+  }
+  /* a run's entry as it now stands (from a run read or a decision's answer) goes into the index too */
+  function mergeEntry(r) {
+    if (!S.idx || !r || !r.key) return;
+    S.idx.runs.forEach(function (e, i) {
+      if (e.key !== r.key) return;
+      var n = {}; for (var k in e) n[k] = e[k];
+      for (var k2 in r) if (k2 !== 'items' && k2 !== 'ok' && k2 !== 'groups') n[k2] = r[k2];
+      S.idx.runs[i] = n;
+    });
+  }
+
+  /* -------------------------------------------------------------- state */
+  var S = {
+    src: '', idx: null, token: '', canWrite: false, canApply: false,
+    runs: {}, runErr: {}, cur: {}, open: {}, opening: {}, runOpen: {},
+    kind: (function () {
+      var q = Q.get('kind'); if (q === 'changes' || q === 'bulletin') q = 'site';
+      if (/^[a-z]{1,20}$/.test(q || '')) return q;                      // checked against the data's tabs once read
+      try { var s = sessionStorage.getItem('vdm-approve-kind'); if (/^[a-z]{1,20}$/.test(s || '')) return s; } catch (e) { /* this visit only */ }
+      return 'new';
+    })(),
+    busy: {}, err: {}, edit: {}, note: {}, rul: {}, exp: {}, fold: {}, ev: {}, desc: {}, lim: {},
+    inView: null, pv: null, built: false, state: '', more: {},
+    local: false, store: null, setKey: '', older: [], olderAsk: false, sheet: '', clearAsk: false, copied: 0,
+    by: (function () { try { return sessionStorage.getItem('vdm-approve-by') === 'partner' ? 'partner' : 'owner'; } catch (e) { return 'owner'; } })()
+  };
+  var WHO = { owner: 'the owner', partner: 'the partner' };
+  function entry(key) { var r = null; (S.idx ? S.idx.runs : []).forEach(function (e) { if (e.key === key) r = e; }); return r; }
+  /* the entry of a set, or a plain stand-in for a proposal's weekly run that the index does not list */
+  function entryOr(key) { return entry(key) || { key: key, sweep: /\/weekly$/.test(key) ? 'weekly' : /\/daily$/.test(key) ? 'daily' : 'review' }; }
+
+  /* ---- THE ONE RECORD OF EACH ANSWER (tester's fault 1) ----
+     uidOf names one stored decision: a review item "2026-12-21/daily/D-004" is the daily run's "D-004" (contract
+     section 6), a proposal is its weekly run's item. LIVE[uid] = { decision, applied }, written by every read and every
+     answer, newest last; every copy is drawn from it. */
+  var LIVE = {};
+  function uidOf(key, id) {
+    var m = /^(\d{4}-\d{2}-\d{2}\/(?:daily|weekly))\/(.+)$/.exec(String(id));
+    return key === 'review' && m ? m[1] + '|' + m[2] : key + '|' + id;
+  }
+  function note1(key, it) {
+    if (!it || it.item == null) return;
+    var u = uidOf(key, it.item), L = S.local ? LOCAL[u] : null;
+    LIVE[u] = { decision: L ? localDec(L) : it.decision || {}, applied: !!it.applied };
+  }
+
+  /* ---- THE ONLINE COPY'S ANSWERS, KEPT IN THIS BROWSER (brief approve-3, part 1) ----
+     LOCAL[uid] = { answer, value, note, when, key, item, title, field, label }: the one stored decision, written to
+     localStorage under one key per page set ("vdm-approve-answers|" + the index's "made", or its date and the list's
+     as_of). key and item are the data's own, sent back in the text; title, field and label let an earlier set's answers
+     be shown even when this set no longer holds them. When storage is blocked they live for this visit only. */
+  var LOCAL = {}, STORE_P = 'vdm-approve-answers|';
+  function localDec(L) { return { answer: L.answer, value: L.value || '', note: L.note || '', by: '', when: L.when || '', local: true }; }
+  function storeOpen(idx) {
+    S.setKey = STORE_P + (str(idx.made) || (str(idx.date) || '') + '/' + str(idx.list && idx.list.as_of));
+    S.store = null; S.older = []; LOCAL = {};
+    try {
+      var ls = window.localStorage, probe = STORE_P + 'probe';
+      ls.setItem(probe, '1'); ls.removeItem(probe); S.store = ls;
+      var raw = ls.getItem(S.setKey), j = raw ? JSON.parse(raw) : null;
+      if (j && typeof j === 'object') Object.keys(j).forEach(function (u) { var v = j[u]; if (v && /^(yes|no|edit)$/.test(v.answer)) LOCAL[u] = v; });
+      for (var i = 0; i < ls.length; i++) {
+        var k = ls.key(i); if (!k || k.indexOf(STORE_P) !== 0 || k === S.setKey || k === probe) continue;
+        var o = null; try { o = JSON.parse(ls.getItem(k)); } catch (e) { /* not ours to read */ }
+        if (o && typeof o === 'object' && Object.keys(o).length) S.older.push(k);
+      }
+    } catch (e) { S.store = null; }
+  }
+  function storeSave() {
+    if (!S.store) return;
+    try { if (Object.keys(LOCAL).length) S.store.setItem(S.setKey, JSON.stringify(LOCAL)); else S.store.removeItem(S.setKey); }
+    catch (e) { S.store = null; bars(); }
+  }
+  function olderAnswers() {
+    var all = [];
+    S.older.forEach(function (k) { var o = null; try { o = JSON.parse(S.store.getItem(k)); } catch (e) { /* skip */ } if (o) Object.keys(o).forEach(function (u) { all.push({ uid: u, L: o[u] }); }); });
+    return all;
+  }
+  function olderClear() { S.older.forEach(function (k) { try { S.store.removeItem(k); } catch (e) { /* gone */ } }); S.older = []; S.olderAsk = false; }
+  function ingest(key, run) {
+    arr(run.items).forEach(function (it) {
+      note1(key, it);
+      arr(it.proposals).forEach(function (p) { if (p && p.key) note1(p.key, p); });
+    });
+  }
+  /* an item as it now stands: its own words, with the answer from the one record */
+  function cur(key, it) {
+    if (!it) return it;
+    var L = LIVE[uidOf(key, it.item)]; if (!L) return it;
+    var n = {}; for (var k in it) n[k] = it[k];
+    n.decision = L.decision; if (L.applied) n.applied = true;
+    return n;
+  }
+  function findItem(key, id) {
+    var run = S.runs[key], r = null; (run ? run.items : []).forEach(function (it) { if (it.item === id) r = it; });
+    if (!r) Object.keys(S.runs).forEach(function (k) { S.runs[k].items.forEach(function (it) { arr(it.proposals).forEach(function (p) { if (p.key === key && p.item === id) r = p; }); }); });
+    return cur(key, r);
+  }
+  /* a proposal on one of your projects: the weekly run's own copy when it has been read, with the one record's answer */
+  function liveProp(p) { var run = S.runs[p.key], r = null; (run ? run.items : []).forEach(function (it) { if (it.item === p.item) r = it; }); return cur(p.key, r || p); }
+  function canAct(e) { return (S.local || S.canWrite && !!S.token) && e && !e.applied && !isFailed(e); }
+  /* answers can be given here: on the server, or kept in this browser on the online copy */
+  function writable() { return S.canWrite || S.local; }
+
+  /* ---- THE ONE RULE FOR "STILL OPEN" (tester's faults 2, 3 and 7) ----
+     a thing takes an answer when it is not applied, not in a read-only group and has answers to give (in a copy that
+     can only be read: the answers its labels name); it is open while it takes one and has none. */
+  function takes(e, it, g) {
+    if (!it || (e && e.applied) || it.applied || (g && g.read_only)) return false;
+    if (arr(it.answers).length) return true;
+    return !writable() && !!it.answer_labels && Object.keys(it.answer_labels).length > 0;
+  }
+  function isOpen(e, it, g) { return takes(e, it, g) && !answered(it); }
+  var OPEN_W = function () { return writable() ? 'to answer' : 'open'; };
+  function setIndex(r) {
+    S.src = r.src; S.idx = r.d;
+    S.token = r.src === 'server' && typeof r.d.token === 'string' ? r.d.token : '';
+    S.canWrite = r.src === 'server' && r.d.can_write === true && !!S.token;
+    S.canApply = S.canWrite && r.d.can_apply === true;
+    // the online copy: answers kept in this browser and sent as a message (never with a server, never without the flag)
+    var was = S.local;
+    S.local = PUBLIC && r.src === 'static' && r.d.answers_by_message === true && r.d.can_write !== true;
+    if (S.local && (!was || S.setKey !== STORE_P + (str(r.d.made) || (str(r.d.date) || '') + '/' + str(r.d.list && r.d.list.as_of)))) storeOpen(r.d);
+  }
+  /* the sets read at once: the review set, the newest run of each sweep, and if that one did not finish, the one
+     before it too. With a review set, the daily candidates are read there (the same items), not again. */
+  function firstKeys() {
+    var seen = {}, keys = [], rev = hasReview();
+    (S.idx.runs || []).forEach(function (e) {
+      var s = e.sweep || '?';
+      if (rev && s === 'daily') return;
+      if (seen[s] === 'done') return;
+      keys.push(e.key);
+      seen[s] = isFailed(e) && !seen[s] ? 'again' : 'done';
+    });
+    return keys;
+  }
+  function open(e, it) { return isOpen(e, it, null); }
+  /* the runs a tab shows: the ones read at once and the older ones opened */
+  function shownRuns() { return (S.idx ? S.idx.runs : []).filter(function (e) { return (S.cur[e.key] || S.open[e.key]) && S.runs[e.key]; }); }
+  /* every thing of a tab that can take an answer or be counted, with its place: the items and, on a project, its
+     proposals (each once, by its uid); `pj` names the project it sits on. An applied run's items are not counted. */
+  function tabItems(kind) {
+    var out = [], seen = {};
+    function add(key, e, it, g, pl, pj, prop) { var u = uidOf(key, it.item); if (seen[u]) return; seen[u] = true; out.push({ key: key, e: e, it: it, g: g, pl: pl, pj: pj, uid: u, prop: !!prop }); }
+    if (cats()) {
+      var rv = reviewEntry(), run = S.runs[rv.key];
+      var inTab = {}, C = catOf(kind);
+      if (C) arr(C.groups).concat(C.more ? arr(C.more.groups) : []).forEach(function (g) { inTab[g] = true; });
+      run.items.forEach(function (raw) {
+        if (!inTab[raw.group]) return;                                       // the split comes from "categories", matched by heading
+        var it = cur(rv.key, raw), pl = { category: kind, more: !!raw.more };
+        add(rv.key, rv, it, groupFor(rv.key, it), pl, raw.item);
+        arr(raw.proposals).forEach(function (p) { var lp = liveProp(p); add(p.key, entryOr(p.key), lp, groupFor(p.key, lp), pl, raw.item, true); });
+      });
+      return out;
+    }
+    shownRuns().forEach(function (e) {
+      if (e.applied) return;
+      S.runs[e.key].items.forEach(function (raw) { var it = cur(e.key, raw), pl = placeOf(e, it.group, it); if (pl.category === kind) add(e.key, e, it, groupFor(e.key, it), pl, it.project_id || it.item); });
+    });
+    return out;
+  }
+  function openList(kind, more) { return tabItems(kind).filter(function (x) { return !!x.pl.more === !!more && isOpen(x.e, x.it, x.g); }); }
+  function waitingIn(kind, more) { return openList(kind, more).length; }
+  function countIn(kind, more) { return tabItems(kind).filter(function (x) { return !!x.pl.more === !!more && !x.prop; }).length; }
+  /* everything still open, for the map's menu button, by the same rule: each stored decision once; a run not read
+     yet adds its own "waiting" (a daily run is read inside the review set, so it is not added twice) */
+  function totalWaiting() {
+    if (!S.idx) return 0;
+    var rev = hasReview(), seen = {}, n = 0;
+    Object.keys(S.runs).forEach(function (k) {
+      var e = entryOr(k), run = S.runs[k];
+      if (e.applied || isFailed(e)) return;
+      run.items.forEach(function (raw) {
+        var it = cur(k, raw), u = uidOf(k, it.item);
+        if (!seen[u]) { seen[u] = true; if (isOpen(e, it, groupFor(k, it))) n++; }
+        arr(raw.proposals).forEach(function (p) { var lp = liveProp(p), up = uidOf(p.key, lp.item); if (!seen[up]) { seen[up] = true; if (isOpen(entryOr(p.key), lp, groupFor(p.key, lp))) n++; } });
+      });
+    });
+    S.idx.runs.forEach(function (e) { if (!S.runs[e.key] && !e.applied && !isFailed(e) && !(rev && e.sweep === 'daily')) n += Math.max(0, +e.waiting || 0); });
+    return n;
+  }
+  /* THE ONE TOTAL (contract section 9): what waits for an approval, each thing once, by tab; the closed lines' ones are
+     not in it. Worked out from the one record by the same rule as every other count, so it moves with each answer; at
+     load it is the index's waiting_total and waiting_by (checked against the real data and the online export). */
+  function waitSplit() { return kindList().map(function (k) { return { k: k.k, w: k.in, n: waitingIn(k.k, false) }; }); }
+  function oneTotal() { return cats() ? waitSplit().reduce(function (s, x) { return s + x.n; }, 0) : totalWaiting(); }
+  function totalDraw() {
+    var el = $('total'); if (!el) return;
+    if (!S.idx || S.state || !cats()) { el.hidden = true; return; }
+    var sp = waitSplit(), n = sp.reduce(function (s, x) { return s + x.n; }, 0);
+    var who = writable() ? 'your approval' : 'an approval';
+    el.innerHTML = n ? '<b class="num">' + n + '</b> <span>' + T('waiting for ' + who + ': ' + sp.map(function (x) { return x.n + '\u00a0' + x.w; }).join(', ')) + '</span>'
+      : ICON.done + '<span>' + T('Nothing is waiting for ' + who + '.') + '</span>';
+    el.classList.toggle('is-0', !n);
+    el.hidden = false;
+  }
+
+  /* -------------------------------------------------------------- start */
+  if (LAYER) HTML.classList.add('is-layer');
+  var waitT = 0;
+  function start() {
+    $('wait').hidden = true; clearTimeout(waitT);
+    kindsDraw();
+    waitT = setTimeout(function () { if (!S.built) $('wait').hidden = false; }, 500);
+    loadIndex().then(function (r) {
+      setIndex(r);
+      S.cur = {}; firstKeys().forEach(function (k) { S.cur[k] = true; });
+      return Promise.all(Object.keys(S.cur).map(function (k) { return loadRun(k).catch(function (e) { S.runErr[k] = (e && e.why) || 'This set could not be read.'; }); }));
+    }).then(function () { build(''); }, function (e) { build('down', e && e.why); });
+  }
+
+  function build(state, why) {
+    clearTimeout(waitT); $('wait').hidden = true;
+    S.built = true;
+    bars();
+    var main = $('main');
+    main.hidden = false;
+    if (state === 'down' || !S.idx) { S.state = 'down'; downDraw(why); }
+    else if (!S.idx.runs.length) { S.state = 'empty'; emptyDraw(); }
+    else { S.state = ''; kindFix(); kindsDraw(); topDraw(); listDraw(); }
+    whoDraw(); totalDraw();
+    main.setAttribute('aria-busy', 'false');
+    HTML.classList.remove('is-load');
+    HTML.setAttribute('data-ready', '1');
+    pickView(); footDraw();
+    entranceStart();
+    requestAnimationFrame(function () { requestAnimationFrame(function () { HTML.classList.add('is-live'); }); });
+    tell({ vdmApprove: 'ready' });
+    postCount();
+  }
+  /* the tab asked for must be one the data lists; the list of tabs is kept for the next visit's first moment */
+  function kindFix() {
+    var L = kindList();
+    if (!L.some(function (k) { return k.k === S.kind; })) S.kind = L.some(function (k) { return k.k === 'new'; }) ? 'new' : L[0] ? L[0].k : 'new';
+    try { sessionStorage.setItem('vdm-approve-tabs', JSON.stringify(L.map(function (k) { return k.k; }))); } catch (e) { /* this visit only */ }
+  }
+  function bars() {
+    var tb = $('testbar');
+    if (EXAMPLE) { tb.hidden = false; tb.textContent = 'Example data, read only'; }
+    else if (TEST) { tb.hidden = false; tb.innerHTML = T('Test data (' + TEST + '). Nothing here is real.'); }
+    var b = $('banner');
+    if (S.idx && S.local) { b.hidden = false; b.innerHTML = ICON.info + '<span>' + T(LINE_LOCAL) + '</span>'; }
+    else if (S.idx && !S.canWrite && !EXAMPLE) { b.hidden = false; b.innerHTML = ICON.info + '<span>' + T(LINE_READONLY) + '</span>'; }
+    else b.hidden = true;
+    notesDraw();
+  }
+  /* the online copy's quiet lines: storage blocked; answers from an earlier version of the page */
+  function notesDraw() {
+    var el = $('notes'); if (!el) return;
+    var h = '';
+    if (S.idx && S.local && !S.store) h += '<p class="note-l">' + ICON.warn + '<span>' + T(LINE_NOSTORE) + '</span></p>';
+    if (S.idx && S.local && S.store && S.older.length) {
+      h += '<div class="note-l is-older">' + ICON.info + '<span>' + T(S.olderAsk ? 'Clear the answers from the earlier version? This cannot be undone.' : 'You have answers from an earlier version of this page.') + '</span>' +
+        '<span class="note-a">' + (S.olderAsk ? '<button type="button" class="lk" data-act="older-clear-yes">Yes, clear them</button><button type="button" class="lk" data-act="older-clear-no">Keep them</button>'
+          : '<button type="button" class="lk" data-act="older-show">Show them</button><button type="button" class="lk" data-act="older-clear">Clear them</button>') + '</span></div>';
+    }
+    el.innerHTML = h; el.hidden = !h;
+  }
+
+  /* -------------------------------------------------------------- the header's tabs */
+  function kindsDraw() {
+    var nav = $('kinds'), on = !!(S.idx && S.idx.runs.length && S.state === '');
+    if (!S.built) {
+      // while the list is read: the header's tabs at once (last visit's, else the usual three), without their numbers
+      // and with the same height as when drawn (no empty band and no jump on a phone)
+      var pre = kindList();
+      nav.hidden = false; $('hdr').classList.remove('no-kinds'); HTML.classList.remove('no-kinds');
+      $('kinds-in').style.setProperty('--nk', pre.length);
+      $('kinds-in').innerHTML = pre.map(function (k) { return '<button type="button" class="kb" data-kind="' + esc(k.k) + '" aria-pressed="' + (S.kind === k.k) + '" disabled><span class="kb-r"><span class="l">' + esc(k.label) + '</span><span class="s">' + esc(k.short) + '</span></span></button>'; }).join('');
+      hdrFit(); return;
+    }
+    nav.hidden = !on; $('hdr').classList.toggle('no-kinds', !on); HTML.classList.toggle('no-kinds', !on);
+    if (!on) return;
+    var L = kindList();
+    $('kinds-in').style.setProperty('--nk', L.length);
+    $('kinds-in').innerHTML = L.map(function (k) {
+      // ONE number per tab: what still waits in it by the page's one rule (at load the data's to_answer); none: a check
+      var w = waitingIn(k.k, false);
+      return '<button type="button" class="kb" data-kind="' + esc(k.k) + '" aria-pressed="' + (S.kind === k.k) + '"><span class="kb-r"><span class="l">' + esc(k.label) + '</span><span class="s">' + esc(k.short) + '</span>' +
+        (w ? '<b class="num">' + w + '</b><span class="sr"> ' + esc(OPEN_W()) + '</span>' : '<i class="kb-ok" aria-hidden="true">' + ICON.done + '</i><span class="sr"> nothing ' + esc(OPEN_W()) + '</span>') + '</span></button>';
+    }).join('');
+    hdrFit();
+  }
+  /* who is answering: one small switch, remembered for this visit only */
+  function whoDraw() {
+    var el = $('who'); if (!el) return;
+    var on = !!(S.idx && S.idx.runs.length && S.state === '' && S.canWrite && !S.local && !PUBLIC);
+    el.hidden = !on; if (!on) { el.innerHTML = ''; return; }
+    el.innerHTML = '<span class="who-k" id="who-k">Answering as</span><div class="seg" role="group" aria-labelledby="who-k">' +
+      [['owner', 'The owner'], ['partner', 'The partner']].map(function (x) { return '<button type="button" data-by="' + x[0] + '" aria-pressed="' + (S.by === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div>';
+  }
+  function setBy(b) {
+    if (b !== 'owner' && b !== 'partner' || b === S.by) return;
+    S.by = b; try { sessionStorage.setItem('vdm-approve-by', b); } catch (e) { /* for this page only */ }
+    whoDraw(); var f = $('who').querySelector('[data-by="' + b + '"]'); if (f) f.focus();
+  }
+  function setKind(k) {
+    if (!kindOf(k) || k === S.kind) return;
+    S.kind = k;
+    try { sessionStorage.setItem('vdm-approve-kind', k); } catch (e) { /* this page only */ }
+    if (!LAYER) { try { var u = new URL(location.href); u.searchParams.set('kind', k); history.replaceState(history.state, '', u.pathname + u.search + u.hash); } catch (e) { /* the address stays */ } }
+    kindsDraw(); topDraw(); listDraw();
+    window.scrollTo(0, 0);
+    S.inView = null; pickView(); footDraw(); totalDraw();
+  }
+
+  /* -------------------------------------------------------------- the opening */
+  function topDraw(title, lead) {
+    var C = catOf(S.kind);
+    if (C && !title) {
+      $('top-e').innerHTML = T(reviewEntry().as_of ? 'As of ' + dmy(reviewEntry().as_of) : 'Approvals'); $('top-e').hidden = false;
+      $('top-h').innerHTML = T(str(C.title) || (kindOf(S.kind) || {}).label || 'Approvals');
+      $('top-l').innerHTML = (str(C.about) ? T(C.about) : '') + (str(C.line) ? '<span class="top-n">' + T(C.line) + '</span>' : '');
+      $('top-l').hidden = !str(C.about) && !str(C.line);
+      return;
+    }
+    var K = kindOf(S.kind) || KINDS[1], rev = S.kind === 'new' ? S.idx.runs.filter(function (e) { return e.sweep === 'review'; })[0] : null;
+    var L = S.idx && S.idx.list;
+    var eb = rev && rev.as_of ? 'As of ' + dmy(rev.as_of) : L && L.count ? 'Your list: ' + L.count + ' projects' + (L.as_of ? ', as of ' + dmy(L.as_of) : '') : 'Approvals';
+    $('top-e').innerHTML = T(eb); $('top-e').hidden = false;
+    $('top-h').innerHTML = T(title || K.label);
+    var l = lead === undefined ? (rev && str(rev.line) ? str(rev.line) : S.kind === 'new' && !rev ? 'Projects the sweeps found that are not on the list. An answer here is your opinion and is kept; it does not put a project on the map.' : K.lead) : lead;
+    $('top-l').innerHTML = T(l || ''); $('top-l').hidden = !l;
+  }
+
+  /* -------------------------------------------------------------- the list */
+  function listDraw() {
+    GW = [];
+    if (cats()) { $('list').innerHTML = catsHTML(); loadPics($('list')); clampCheck($('list')); return; }
+    var k = S.kind, h = '';
+    var cur = S.idx.runs.filter(function (e) { return S.cur[e.key]; });
+    var mine = function (e) { var run = S.runs[e.key]; if (!run) return placeOf(e, '', null).category === k; return groupsOf(run).some(function (g) { return placeOf(e, g.group, null).category === k; }) || placeOf(e, '', null).category === k; };
+    if (k === 'site') {
+      var hasSet = S.idx.runs.some(isSiteSet);
+      if (!hasSet) h += '<p class="soon">' + ICON.info + '<span>' + T('The full list of your projects is being added here. For now this shows what waits on them.') + '</span></p>';
+      cur.filter(function (e) { return e.sweep !== 'review' && mine(e); }).forEach(function (e) { h += runHTML(e); });
+      cur.filter(function (e) { return e.sweep === 'review'; }).forEach(function (e) { var b = groupsHTML(e, S.runs[e.key], 'foot'); if (b) h += sectionHTML(e, b); });
+      var older = S.idx.runs.filter(function (e) { return !S.cur[e.key] && e.sweep === 'weekly'; });
+      if (older.length) h += olderBlock(older);
+    } else {
+      cur.filter(function (e) { return mine(e); }).forEach(function (e) { h += runHTML(e); });
+      var olderD = hasReview() ? [] : S.idx.runs.filter(function (e) { return !S.cur[e.key] && e.sweep === 'daily'; });
+      if (olderD.length) h += olderBlock(olderD);
+    }
+    if (!h || h.indexOf('class="soon"') === 0 && h.indexOf('<section') < 0) h += msgHTML('Nothing here yet', k === 'site' ? 'Nothing waits on your projects right now.' : 'Nothing new waits for your approval right now.', '', 'is-sm');
+    $('list').innerHTML = h;
+    loadPics($('list')); clampCheck($('list'));
+  }
+  /* a description held to about three lines offers "More" only when it is longer than that */
+  function clampCheck(root) {
+    Array.prototype.forEach.call((root || document).querySelectorAll('.desc.is-clamp'), function (p) {
+      var b = p.parentNode.querySelector('[data-act="desc"]'); if (!b) return;
+      b.hidden = !(p.scrollHeight > p.clientHeight + 2);
+    });
+  }
+  /* the first level from the data: the tab's groups in order, then (New) the one closed line, then the sweeps */
+  function catsHTML() {
+    var C = catOf(S.kind), rv = reviewEntry(), run = S.runs[rv.key], h = '';
+    if (!C) return msgHTML('Nothing here yet', '', '', 'is-sm') + sweepsHTML();
+    var G = {}; groupsOf(run).forEach(function (g) { G[g.group] = g; });
+    var items = function (name) { return run.items.filter(function (it) { return it.group === name; }); };
+    h += arr(C.groups).map(function (name) { return groupHTML(rv, G[name] || { group: name, about: '', folded: false, read_only: false }, items(name)); }).join('');
+    var M = C.more;
+    if (M && arr(M.groups).length) {
+      var fk = rv.key + '|more|' + S.kind, on = S.fold[fk] === false;
+      h += '<details class="morex" data-fold="' + esc(fk) + '"' + (on ? ' open' : '') + '><summary>' + ICON.chev + '<span data-moreline="' + esc(S.kind) + '">' + moreLine(S.kind) + '</span></summary>' +
+        '<div class="morex-in">' + (str(M.about) ? '<p class="gl">' + T(M.about) + '</p>' : '') +
+        (on ? arr(M.groups).map(function (name) { return groupHTML(rv, G[name] || { group: name, about: '', folded: false, read_only: false }, items(name)); }).join('') : '') + '</div></details>';
+    }
+    return sectionHTML(rv, h) + sweepsHTML();
+  }
+  /* the closed line's words: the data's count, and what is still open there by the page's one rule */
+  function moreLine(kind) {
+    var C = catOf(kind), M = C && C.more; if (!M) return '';
+    var n = +M.count || 0, w = waitingIn(kind, true);
+    return T((str(M.title) || 'More we looked at and are not recommending') + ': ' + n + (w && w !== n ? ', ' + w + ' ' + OPEN_W() : ''));
+  }
+  /* the sweeps behind the two tabs: one quiet closed line at the foot, every run reachable, built only when opened */
+  var ALL_GROUPS = false;
+  function sweepsHTML() {
+    var runs = S.idx.runs.filter(function (e) { return e.sweep !== 'review'; });
+    if (!runs.length) return '';
+    var on = S.fold.sweeps === false, body = '';
+    if (on) {
+      ALL_GROUPS = true;
+      try { body = runs.map(function (e) { return (S.cur[e.key] || S.open[e.key]) && S.runs[e.key] ? runHTML(e) : olderHTML(e); }).join(''); } finally { ALL_GROUPS = false; }
+    }
+    return '<details class="sweeps" data-fold="sweeps"' + (on ? ' open' : '') + '><summary>' + ICON.chev + '<span>' + T('The sweeps behind this: ' + plural(runs.length, 'run')) + '</span></summary><div class="sweeps-in">' + body + '</div></details>';
+  }
+  function olderBlock(older) {
+    return '<section class="older" aria-labelledby="older-h"><h2 id="older-h">Earlier sweeps</h2>' + older.map(function (e) { return S.open[e.key] && S.runs[e.key] ? runHTML(e) : olderHTML(e); }).join('') + '</section>';
+  }
+  function sectionHTML(e, body) {
+    return '<section class="run is-review" data-key="' + esc(e.key) + '" aria-labelledby="' + cid(e.key, 'h') + '"><h2 class="sr" id="' + cid(e.key, 'h') + '">' + esc(sweepName(e)) + '</h2>' + body + '</section>';
+  }
+  function msgHTML(head, text, extra, cls) {
+    return '<div class="msg ' + (cls || '') + '"><h2>' + T(head) + '</h2>' + (text ? '<p>' + T(text) + '</p>' : '') + (extra || '') + '</div>';
+  }
+  function emptyDraw() {
+    kindsDraw(); topDraw('Approvals', '');
+    $('top-e').hidden = true;
+    $('list').innerHTML = msgHTML('Nothing is waiting', 'The sweeps have left nothing to decide in the last 30 days.');
+  }
+  function downDraw(why) {
+    kindsDraw();
+    $('top-e').hidden = true; $('top-h').textContent = 'Approvals'; $('top-l').hidden = true;
+    $('list').innerHTML = msgHTML('The approvals are not answering', why || 'The program that serves them may be off. Please try again in a moment.',
+      '<button type="button" class="btn pri" data-act="retry">Try again</button>', 'is-warn');
+  }
+
+  function runHTML(e) {
+    var run = S.runs[e.key], body;
+    if (isFailed(e)) body = msgHTML('This sweep did not finish', e.message || 'It gave no reason.', '', 'is-warn is-sm');
+    else if (S.runErr[e.key] || !run) body = msgHTML('This could not be read', S.runErr[e.key] || '', '<button type="button" class="btn" data-act="open-run" data-key="' + esc(e.key) + '">Try again</button>', 'is-sm');
+    else if (e.applied && !S.runOpen[e.key]) body = '<div class="shut"><p>' + T('Its approved lines were applied' + (e.applied_when ? ' ' + when(e.applied_when) : '') + '. Nothing here takes an answer now.') + '</p>' +
+      '<button type="button" class="btn sm" data-act="show-run" data-key="' + esc(e.key) + '">' + T('Show its ' + run.items.length + ' lines') + '</button></div>';
+    else body = groupsHTML(e, run, 'main');
+    return '<section class="run' + (e.sweep === 'review' ? ' is-review' : '') + '" data-key="' + esc(e.key) + '" aria-labelledby="' + cid(e.key, 'h') + '">' + headHTML(e) + body + '</section>';
+  }
+  function resultTag(e) {
+    if (isOK(e)) return '<span class="tag ok"><i></i>Finished well</span>';
+    if (isFailed(e)) return '<span class="tag warn"><i></i>Did not finish</span>';
+    return e.result ? '<span class="tag mute"><i></i>' + T('Result: ' + e.result) + '</span>' : '';
+  }
+  /* a run's own numbers: worked out from the one record when the run has been read, else as its entry says */
+  function runNums(e) {
+    var run = S.runs[e.key]; if (!run) return { w: +e.waiting || 0, d: +e.decided || 0 };
+    var w = 0, d = 0;
+    run.items.forEach(function (raw) { var it = cur(e.key, raw), g = groupFor(e.key, it); if (isOpen(e, it, g)) w++; else if (answered(it)) d++; });
+    return { w: w, d: d };
+  }
+  function numsHTML(e) {
+    var N = runNums(e);
+    return '<div class="rh-n"><div><b>' + N.w + '</b><span>' + OPEN_W() + '</span></div><div><b>' + N.d + '</b><span>answered</span></div></div>';
+  }
+  function headHTML(e) {
+    if (e.sweep === 'review') {
+      // the set's name is the page's heading; here only its numbers, with the name kept for a screen reader
+      if (!str(e.message)) return '<h2 class="sr" id="' + cid(e.key, 'h') + '">' + esc(sweepName(e)) + '</h2>';   // nothing to show: no empty block
+      return '<header class="rh is-review" id="' + cid(e.key, 'rh') + '"><h2 class="sr" id="' + cid(e.key, 'h') + '">' + esc(sweepName(e)) + '</h2>' +
+        '<p class="rh-msg">' + T(e.message) + '</p></header>';
+    }
+    var m = [resultTag(e)];
+    if (isFailed(e)) { var step = String(e.result).replace(/^SWEEP FAILED\s*(at\s*)?/i, ''); if (step) m.push('<span>' + T('Stopped at: ' + step) + '</span>'); }
+    if (e.finished) { var c = clock(e.finished), d = String(e.finished).slice(0, 10); m.push('<span>' + T((d === e.date && c ? 'Finished at ' + c : 'Finished ' + when(e.finished)) + (e.from ? ' on ' + e.from : '')) + '</span>'); }
+    if (e.sweep === 'weekly' && e.bulletin) m.push(e.bulletin === 'read' ? '<span class="tag mute"><i></i>Bulletin read</span>' : e.bulletin === 'not read' ? '<span class="tag amber"><i></i>Bulletin not read</span>' : '<span class="tag mute"><i></i>No bulletin this week</span>');
+    if (e.applied) m.unshift('<span class="tag done">' + ICON.done + T('Applied' + (e.applied_when ? ' ' + when(e.applied_when) : '')) + '</span>');
+    else if (partWords(e)) m.unshift('<span class="tag mute">' + ICON.done + esc(partWords(e)) + '</span>');
+    var lines = '';
+    if (e.message && !isFailed(e)) lines += '<p class="rh-msg">' + T(e.message) + '</p>';
+    if (e.bulletin_note) lines += '<p class="rh-msg">' + T(e.bulletin_note) + '</p>';
+    return '<header class="rh" id="' + cid(e.key, 'rh') + '"><div><h2 class="rh-t" id="' + cid(e.key, 'h') + '">' + (str(e.title) ? T(e.title) : esc(sweepName(e)) + ' <small class="nb">' + esc(dmy(e.date)) + '</small>') + '</h2>' +
+      '<p class="rh-m">' + m.filter(Boolean).join('') + '</p>' + lines + pvActs(e, 'head') + '</div>' + (isFailed(e) ? '' : numsHTML(e)) + '</header>';
+  }
+  function olderHTML(e) {
+    var busy = S.opening[e.key], err = S.runErr[e.key];
+    return '<div class="orow"><div><b>' + T(str(e.title) || sweepName(e) + ', ' + dmy(e.date)) + '</b><p class="rh-m">' + resultTag(e) + (e.applied ? '<span class="tag done">' + ICON.done + 'Applied</span>' : partWords(e) ? '<span class="tag mute">' + ICON.done + esc(partWords(e)) + '</span>' : '') + '</p>' +
+      (err ? '<p class="err" role="alert">' + T(err) + '</p>' : '') + '</div>' +
+      (isFailed(e) ? '<span class="on">' + T(e.message || '') + '</span>' : '<span class="on">' + T(runNums(e).w + ' ' + OPEN_W() + ', ' + runNums(e).d + ' answered') + '</span>') +
+      '<button type="button" class="btn sm" data-act="open-run" data-key="' + esc(e.key) + '"' + (busy ? ' disabled' : '') + '>' + (busy ? 'Opening...' : 'Open') + '</button></div>';
+  }
+
+  /* the groups as the data gives them, in its order, with its line, folded and read-only by its flags. In a weekly
+     run a tab shows the groups whose items belong to it; an empty group is never dropped. */
+  function groupsOf(run) {
+    var G = arr(run.groups).filter(function (g) { return g && typeof g.group === 'string'; });
+    var have = {}; G.forEach(function (g) { have[g.group] = true; });
+    run.items.forEach(function (it) { if (!have[it.group]) { have[it.group] = true; G.push({ group: it.group, about: '', folded: false, read_only: false }); } });
+    return G;
+  }
+  /* a run's groups in a tab. part 'main': the groups of this tab (the weekly runs' items gathered by project); then,
+     in the New tab, the groups under the closed line; part 'foot': the groups placed at the foot of this tab */
+  function groupsHTML(e, run, part) {
+    var k = S.kind, G = groupsOf(run);
+    if (ALL_GROUPS) return G.map(function (g) { return groupHTML(e, g, run.items.filter(function (it) { return it.group === g.group; })); }).join('');
+    var placed = G.map(function (g) { return { g: g, pl: placeOf(e, g.group, null) }; }).filter(function (x) { return x.pl.category === k && (part === 'foot' ? x.pl.foot : !x.pl.foot); });
+    if (part === 'foot') return placed.map(function (x) { return groupHTML(e, x.g, run.items.filter(function (it) { return it.group === x.g.group; })); }).join('');
+    if (e.sweep === 'weekly') return projectsHTML(e, run, placed.map(function (x) { return x.g.group; }));
+    var main = placed.filter(function (x) { return !x.pl.more; }), more = placed.filter(function (x) { return x.pl.more; });
+    var h = main.map(function (x) { return groupHTML(e, x.g, run.items.filter(function (it) { return it.group === x.g.group; })); }).join('');
+    if (more.length) {
+      var n = more.reduce(function (s, x) { return s + run.items.filter(function (it) { return it.group === x.g.group; }).length; }, 0), fk = e.key + '|more';
+      h += '<details class="morex" data-fold="' + esc(fk) + '"' + (S.fold[fk] === false ? ' open' : '') + '><summary>' + ICON.chev + '<span>' + T('More we looked at and are not recommending: ' + n) + '</span></summary><div class="morex-in">' +
+        (S.fold[fk] === false ? more.map(function (x) { return groupHTML(e, x.g, run.items.filter(function (it) { return it.group === x.g.group; })); }).join('') : '') + '</div></details>';
+    }
+    return h;
+  }
+  /* the weekly run's proposals gathered on the project they touch, the project's name as the head */
+  function projectsHTML(e, run, groups) {
+    var order = []; groups.forEach(function (g) { run.items.forEach(function (it) { if (it.group === g) order.push(it); }); });
+    var by = {}, keys = [];
+    order.forEach(function (it) { var pk = it.project_id ? 'p:' + it.project_id : 't:' + (it.title || it.item); if (!by[pk]) { by[pk] = []; keys.push(pk); } by[pk].push(it); });
+    if (!keys.length) return '<p class="none">Nothing waits on your projects from this sweep.</p>';
+    return keys.map(function (pk) { var its = by[pk]; return groupHTML(e, { group: its[0].title || 'A project', about: '', folded: false, read_only: false, project: true }, its); }).join('');
+  }
+  /* a group's "N to answer", from the one record: the things in it (its items and, on a project, its proposals) */
+  function groupThings(e, g, items) {
+    var out = [];
+    items.forEach(function (it) {
+      out.push({ key: e.key, item: it.item, ro: !!(g && g.read_only) });
+      arr(it.proposals).forEach(function (p) { out.push({ key: p.key, item: p.item, ro: false }); });
+    });
+    return out;
+  }
+  function gwText(things) {
+    var w = 0, d = 0, t = 0, ro = things.length && things.every(function (x) { return x.ro; });
+    things.forEach(function (x) {
+      var e = entryOr(x.key), it = findItem(x.key, x.item); if (!it) return;
+      var g = x.ro ? { read_only: true } : groupFor(x.key, it);
+      if (!takes(e, it, g) && !answered(it)) return;
+      t++; if (isOpen(e, it, g)) w++; else if (answered(it)) d++;
+    });
+    if (!things.length) return '';
+    if (ro) return 'Nothing to decide yet';
+    return t ? (d === t ? 'All ' + t + ' answered' : d + ' of ' + t + ' answered') : d ? d + ' answered' : '';
+  }
+  var GW = [];
+  function gwDraw() {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-gw]'), function (el) {
+      var r = GW[+el.getAttribute('data-gw')]; if (!r) return;
+      var t = gwText(r); el.textContent = t; el.hidden = !t;
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-moreline]'), function (el) { el.innerHTML = moreLine(el.getAttribute('data-moreline')); });
+  }
+  /* the group's own "on_yes", printed once at its top when every item that takes an answer says the same */
+  function sharedOnYes(items) {
+    var ans = items.filter(function (it) { return it.answer_labels && Object.keys(it.answer_labels).length; });
+    if (!ans.length) return '';
+    var s = str(ans[0].on_yes);
+    return s && items.every(function (it) { return str(it.on_yes) === s; }) ? s : '';
+  }
+  function groupOnYes(key, name) {
+    var run = S.runs[key]; if (!run || !name) return '';
+    return sharedOnYes(run.items.filter(function (it) { return it.group === name; }));
+  }
+  /* AFTER AN APPLY (tester's fault 4): one of your projects that sat in a group only for the weekly sweep's lines on
+     it, and whose lines now all take no answer (applied, or the run is done), has nothing left to answer here. When
+     every project of a group is like that, the group says so in its calm line, and the projects stay one click away. */
+  function spentItem(e, it) {
+    if (e.sweep !== 'review' || !it.project_id || answered(it) || takes(e, it, groupFor(e.key, it)) || arr(it.proposals).length) return false;
+    var lines = 0, open = 0;
+    Object.keys(S.runs).forEach(function (k) {
+      var we = entryOr(k); if (we.sweep !== 'weekly') return;
+      S.runs[k].items.forEach(function (raw) { if (raw.project_id !== it.project_id) return; var l = cur(k, raw); lines++; if (takes(we, l, groupFor(k, l))) open++; });
+    });
+    return lines > 0 && open === 0;
+  }
+  function groupHTML(e, g, items) {
+    items = items.map(function (it) { return cur(e.key, it); });
+    if (!g.project && !g.read_only && items.length && items.every(function (it) { return spentItem(e, it); })) return spentHTML(e, g, items);
+    var fk = e.key + '|' + (g.project ? 'p|' : '') + g.group;
+    var things = groupThings(e, g, items), gn = GW.push(things) - 1, gw = gwText(things);
+    var head = '<h3>' + T(g.group || 'Other') + '</h3><span class="cnt">' + items.length + '</span><span class="gw" data-gw="' + gn + '"' + (gw ? '' : ' hidden') + '>' + esc(gw) + '</span>';
+    var props = []; items.forEach(function (it) { arr(it.proposals).forEach(function (p) { props.push(liveProp(p)); }); });
+    var oy = g.project ? '' : sharedOnYes(items) || sharedOnYes(props);
+    var line = (g.about ? '<p class="gl">' + T(g.about) + '</p>' : '') + (oy ? '<p class="gl onyes-g">' + T(oy) + '</p>' : '');
+    // the undecided first, so the eye goes to what is left; the answered ones follow, smaller
+    var order = items.filter(function (it) { return !answered(it); }).concat(items.filter(answered));
+    // a long group comes twenty at a time; a project with proposals is a compact block of answerable lines
+    var lim = S.lim[fk] || 20, cut = order.length > 25 ? order.slice(0, lim) : order, isBlk = function (it) { return arr(it.proposals).length > 0; };
+    var left = order.length - cut.length, unit = cut.some(isBlk) ? 'projects' : 'lines';
+    var body = order.length ? '<div class="cards" data-gfk="' + esc(fk) + '">' + cut.map(function (it) { return isBlk(it) ? blockHTML(e, it, g) : itemHTML(e, it, g.project ? groupFor(e.key, it) || g : g); }).join('') + '</div>' +
+      (left > 0 ? '<button type="button" class="btn next" data-act="next" data-fk="' + esc(fk) + '">' + T('Show the next ' + Math.min(20, left) + ' ' + unit + ' (' + left + ' more)') + '</button>' : '') : '<p class="none">Nothing here right now.</p>';
+    var folded = S.fold[fk] !== undefined ? S.fold[fk] : !!g.folded;
+    if (g.folded && folded) body = '';                                          // built only when opened
+    if (g.folded) return '<details class="grp" data-fold="' + esc(fk) + '"' + (folded ? '' : ' open') + '><summary>' + '<span class="gh">' + ICON.chev + head + '</span>' + line + '</summary>' + body + '</details>';
+    return '<section class="grp"><div class="gh">' + head + '</div>' + line + body + '</section>';
+  }
+
+  function spentHTML(e, g, items) {
+    var fk = e.key + '|spent|' + g.group, on = S.fold[fk] === false;
+    var head = '<h3>' + T(g.group || 'Other') + '</h3><span class="cnt">0</span>';
+    return '<section class="grp"><div class="gh">' + head + '</div>' + (g.about ? '<p class="gl">' + T(g.about) + '</p>' : '') + '<p class="none">Nothing here right now.</p>' +
+      '<details class="spent" data-fold="' + esc(fk) + '"' + (on ? ' open' : '') + '><summary>' + ICON.chev + '<span>' + T('The ' + plural(items.length, 'project') + ' that were here: nothing on ' + (items.length === 1 ? 'it' : 'them') + ' takes an answer now') + '</span></summary>' +
+      (on ? '<div class="cards">' + items.map(function (it) { return itemHTML(e, it, g); }).join('') + '</div>' : '') + '</details></section>';
+  }
+
+  /* -------------------------------------------------------------- one card
+     Every copy of an item carries data-uid (its one stored decision), data-key and data-item (the set it was read
+     from, sent back with an answer) and data-nest when it sits on a project's card. cardDraw draws EVERY copy again. */
+  var CN = 0;
+  function itemHTML(e, it, g, nest) {
+    it = cur(e.key, it);
+    var uid = uidOf(e.key, it.item), id = 'c' + (++CN), dec = answered(it), big = !dec || S.exp[uid], line = isLine(it);
+    var inner = line ? lineHTML(e, it, id, uid, g, nest) : big ? mainHTML(e, it, id, uid, nest) : doneMainHTML(e, it, id);
+    // a project that takes no answer (one of your own, with nothing waiting on the card itself) has no answer panel;
+    // an answered line carries its Undo in its one row
+    var none = line && !big || !dec && !arr(it.answers).length && !Object.keys(it.answer_labels || {}).length && !(g && g.read_only) && !e.applied && !it.applied && !S.err[uid];
+    return '<article class="it' + (line ? ' is-line' : '') + (dec ? ' is-dec' : '') + (big ? '' : ' is-sm') + (none ? ' no-side' : '') + '" id="' + id + '" data-uid="' + esc(uid) + '" data-key="' + esc(e.key) + '" data-item="' + esc(it.item) + '"' + (nest ? ' data-nest="1"' : '') + ' aria-labelledby="' + id + '-t">' +
+      inner + (none ? '' : '<div class="it-side"><div class="side-in">' + sideHTML(e, it, id, uid, g, nest) + '</div></div>') + '</article>';
+  }
+  /* ---- A PROPOSED CHANGE AS ONE TIDY LINE (the real weekly run: 136 lines on 64 of your projects) ----
+     the field, "Now on your site" beside "Proposed" (or, where the two readings did not agree word for word, what
+     each reading says), the quoted words with their found mark, the source and date; the rest behind "Show".
+     Answered, it settles to one calm row: the field, the answer in its word, who and when, Undo. */
+  function isLine(it) { return !!it && (it.kind === 'change' || it.kind === 'bulletin change') && ('proposed' in it || 'ours' in it); }
+  function factText(it, re) { var f = arr(it.facts).filter(function (x) { return x && re.test(str(x.label)); })[0]; return f ? str(f.text) : ''; }
+  function readings(it) {
+    var a = factText(it, /^first reader$/i), b = factText(it, /^second reader$/i);
+    return [a, b].filter(Boolean);
+  }
+  function lineHTML(e, it, id, uid, g, nest) {
+    var dec = answered(it), field = cap(str(it.field) || 'A change'), grpw = it.group ? it.group : '';
+    var head = nest ? '<p class="it-k"><span>' + esc(grpw) + '</span>' + (it.applied ? '<span class="tag done">' + ICON.done + 'Applied</span>' : '') + '</p><h4 class="it-t ln-f" id="' + id + '-t">' + T(field) + '</h4>'
+      : '<p class="it-k"><span>' + esc(field + (grpw ? ', ' + grpw.charAt(0).toLowerCase() + grpw.slice(1) : '')) + '</span>' + (it.applied ? '<span class="tag done">' + ICON.done + 'Applied</span>' : '') + '</p><h4 class="it-t" id="' + id + '-t">' + T(it.title || 'No name given') + '</h4>';
+    if (dec && !S.exp[uid]) {
+      var d = it.decision || {}, t = answerText(it, d.answer);
+      var who = byLine(d);
+      var can = canAct(e) && !it.applied, busy = S.busy[uid];
+      return '<div class="ln-row"><header class="it-h">' + head + '</header><p class="ln-a' + (d.answer === 'no' ? ' is-no' : '') + '">' + (d.answer === 'no' ? ICON.x : ICON.done) + '<span>' + T(decShort(it, d)) + '</span></p>' +
+        '<p class="dec-w">' + T(who + (d.note ? '. Note: ' + d.note : '')) + '</p><div class="ln-b">' +
+        (!e.applied && !it.applied && !isFailed(e) && undoable(d) ? '<button type="button" class="lk" data-act="undo"' + (can && !busy ? '' : ' disabled') + '>' + (busy === 'undo' ? 'Undoing...' : 'Undo') + '</button>' : '') +
+        '<button type="button" class="lk" data-act="expand" aria-expanded="false">' + ICON.chev + 'Show</button></div>' +
+        (S.err[uid] ? '<p class="err" role="alert"><b>Not saved</b>' + T(S.err[uid]) + '</p>' : '') + '</div>';
+    }
+    var h = ['<header class="it-h">' + head + '</header>'];
+    var ours = str(it.ours), prop = str(it.proposed), R = readings(it), dd = diff(ours, prop);
+    var now = '<div class="cmp-b"><p class="lbl">Now on your site</p>' + (ours ? '<p>' + (prop ? dd[0] : T(ours)) + '</p>' : '<p class="is-empty">Nothing yet</p>') + '</div>';
+    if (prop) h.push('<div class="cmp"><div class="cmp-g">' + now + '<div class="cmp-a">' + ICON.arrow + '</div><div class="cmp-b is-new"><p class="lbl">Proposed</p><p>' + dd[1] + '</p></div></div></div>');
+    else h.push('<div class="cmp"><div class="cmp-g">' + now + '<div class="cmp-a">' + ICON.arrow + '</div><div class="cmp-b is-read"><p class="lbl">' + (R.length > 1 ? 'What the two readings say' : 'What the reading says') + '</p>' +
+      (R.length ? R.map(function (r) { return '<p>' + T(r) + '</p>'; }).join('') : '<p class="is-empty">' + T(factText(it, /^proposed/i) || 'No single value') + '</p>') + '</div></div></div>');
+    var words = str(it.words).replace(/^["\u201c]+/, '').replace(/["\u201d]+$/, '').trim(), f = FOUND[it.words_found];
+    var src = arr(it.sources).filter(Boolean);
+    var srcl = src.slice(0, 1).map(function (s) {
+      var u = safeURL(s.url), name = s.site || u || 'A source', meta = [s.published ? dmy(s.published) : '', STRENGTH[s.strength] || ''].filter(Boolean).join(', ');
+      return (u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener">' + esc(name) + ICON.out + '<span class="sr"> (opens in a new tab)</span></a>' : '<span>' + esc(name) + '</span>') + (meta ? '<span class="st">' + esc(meta) + '</span>' : '');
+    }).join('');
+    if (words || srcl) h.push('<div class="ln-q">' + (words ? '<blockquote>' + T('\u201c' + words + '\u201d') + '</blockquote>' : '') +
+      '<p class="ln-s">' + (f && words ? '<span class="wf ' + f.c + '"><svg class="i" viewBox="0 0 16 16" aria-hidden="true">' + f.i + '</svg>' + esc(f.t) + '</span>' : '') + srcl + '</p></div>');
+    // behind "Show": why it is here, the other sources and the readers' own notes (each thing once)
+    var shown = {}; R.forEach(function (r) { shown[r.toLowerCase()] = true; });
+    var rest = splitFacts(e, it).rest.filter(function (r) { return !shown[r[1].toLowerCase()] && !/^(first|second) reader$/i.test(r[0]); });
+    var more = [];
+    if (str(it.why)) more.push('<div class="why"><p class="lbl">Why it is here</p><p>' + T(it.why) + '</p></div>');
+    if (src.length > 1) more.push('<div class="src"><p class="lbl">Other sources</p><ul>' + src.slice(1).map(function (s) { var u = safeURL(s.url), name = s.site || u || 'A source'; return '<li>' + (u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener">' + esc(name) + ICON.out + '<span class="sr"> (opens in a new tab)</span></a>' : '<span>' + esc(name) + '</span>') + (s.published ? '<span class="st">' + esc(dmy(s.published)) + '</span>' : '') + '</li>'; }).join('') + '</ul></div>');
+    if (rest.length) more.push('<dl class="more-f">' + rest.map(function (r) { return '<div><dt class="lbl">' + T(r[0]) + '</dt><dd>' + T(r[1]) + '</dd></div>'; }).join('') + '</dl>');
+    if (more.length) h.push('<details class="ev ln-ev" data-ev="' + esc(uid) + '"' + (S.ev[uid] ? ' open' : '') + '><summary><span class="ev-s">' + T(str(it.why) || 'Why it is here') + '</span><span class="ev-o">' + ICON.chev + '</span></summary><div class="ev-in">' + more.join('') + '</div></details>');
+    if (dec) h.push('<button type="button" class="lk" data-act="expand" aria-expanded="true">' + ICON.chev + 'Hide</button>');
+    return '<div class="it-main">' + h.join('') + '</div>';
+  }
+  /* a project in "A change is waiting for your answer": a compact block, its lines one under another, the project's
+     own facts and description behind one opener */
+  function blockHTML(e, it, g) {
+    var uid = uidOf(e.key, it.item), id = 'c' + (++CN), props = arr(it.proposals);
+    var FX = splitFacts(e, it), desc = str(it.description), notes = notesOf(it);
+    var about = (FX.grid.length ? '<dl class="facts">' + FX.grid.map(function (r) { return '<div' + (r[1].length > HOLD - 4 ? ' class="w2"' : '') + '><dt>' + T(r[0]) + '</dt><dd>' + T(r[1]) + '</dd></div>'; }).join('') + '</dl>' : '') +
+      (desc ? '<p class="desc">' + T(desc) + '</p>' : '') +
+      (notes.length ? '<p class="chg-note">' + T('Changed on our copy: ' + notes.map(function (c) { return str(c.field).toLowerCase(); }).filter(Boolean).join(', ')) + '</p>' : '');
+    var links = [];
+    if (it.project_id && str(it.dot) !== 'none') links.push('<a class="go" href="' + esc(mapLink(it.project_id)) + '"' + mapTarget() + '>' + ICON.pin + 'See it on the map</a>');
+    if (about) links.push('<details class="about" data-ev="' + esc(uid + '|about') + '"' + (S.ev[uid + '|about'] ? ' open' : '') + '><summary class="chg-o ab-o">' + ICON.chev + '</summary><div class="about-in">' + about + '</div></details>');
+    return '<article class="blk" id="' + id + '" data-blk="' + esc(uid) + '" aria-labelledby="' + id + '-t"><header class="blk-h"><div class="it-h">' + kindLine(e, it) + '<h4 class="it-t" id="' + id + '-t">' + T(it.title || 'No name given') + '</h4></div>' +
+      '<div class="golinks">' + links.join('') + '</div></header>' +
+      '<div class="lines">' + props.map(function (p) { var lp = liveProp(p); return itemHTML(entryOr(p.key), lp, groupFor(p.key, lp) || { group: lp.group || '', read_only: false }, true); }).join('') + '</div></article>';
+  }
+  /* the small line above the name: the project's own type on the review set, else what kind of line it is */
+  function headType(e, it) { return e.sweep === 'review' ? typeOf(it) : (KIND_WORD[it.kind] || cap(it.kind)) + (e.sweep === 'weekly' && it.group ? ', ' + it.group.charAt(0).toLowerCase() + it.group.slice(1) : ''); }
+  function kindLine(e, it) {
+    var w = headType(e, it);
+    var bits = (w ? '<span>' + esc(w) + '</span>' : '') + (it.applied ? '<span class="tag done">' + ICON.done + 'Applied</span>' : '');
+    return bits ? '<p class="it-k">' + bits + '</p>' : '';
+  }
+  function doneMainHTML(e, it, id) {
+    return '<div class="it-main"><header class="it-h">' + kindLine(e, it) + '<h4 class="it-t" id="' + id + '-t">' + T(it.title || 'No name given') + '</h4></header>' +
+      '<button type="button" class="lk" data-act="expand" aria-expanded="false">' + ICON.chev + 'Show the details</button></div>';
+  }
+  /* WHICH FACTS ARE THE MAP'S OWN (brief part 2, contract section 8): the facts marked "map": true go in the card's
+     grid, every other fact in the evidence. Data with no mark yet: the review set's own fields (status, cost, finish,
+     place), else the first five facts by position. The type is not printed twice when the head shows it. */
+  var CARD_FIELDS = [['status', 'Status'], ['cost', 'Cost'], ['finish', 'Finish'], ['category', 'Category'], ['place', 'Place']];
+  var TYPE_L = /^(category|group|kind)$/i;
+  function splitFacts(e, it) {
+    var grid = [], rest = [], seen = {}, F = arr(it.facts).filter(function (f) { return f && str(f.text); });
+    var typeShown = !!headType(e, it) && e.sweep === 'review';
+    var marked = F.some(function (f) { return 'map' in f; }), desc = str(it.description).toLowerCase();
+    function skip(l, t) {
+      if (/^the dot$/i.test(l) && it.dot) return true;                              // said by the note on the card's face
+      if (/^changed on our copy$/i.test(l) && arr(it.changes).length) return true;  // said once, by the quiet note
+      if (/^description$/i.test(l)) return true;
+      if (t.length > 2 && desc.indexOf(t.toLowerCase()) >= 0) return true;        // said by the description already
+      return false;
+    }
+    [str(it.description), str(it.ours), str(it.proposed), str(it.field), str(it.why), str(it.publisher), str(it.caption), str(it.credit)].forEach(function (v) { if (v) seen[v.toLowerCase()] = true; });
+    if (marked) {
+      F.forEach(function (f) {
+        var l = str(f.label), t = str(f.text);
+        if (f.map === true) { if (!(typeShown && TYPE_L.test(l))) grid.push([l, t]); return; }
+        if (skip(l, t) || seen[t.toLowerCase()]) return;
+        rest.push([l, t]);
+      });
+      return own(it, grid, rest);
+    }
+    CARD_FIELDS.forEach(function (f) {
+      var v = f[0] === 'category' ? typeOf(it) : str(it[f[0]]);
+      if (v && !(f[0] === 'category' && typeShown)) grid.push([f[1], v]);
+      if (v) { seen[f[1].toLowerCase()] = true; seen[v.toLowerCase()] = true; }
+    });
+    var byField = grid.length > 0, change = 'proposed' in it || 'ours' in it;   // a change's facts are about the change, not the map's own
+    F.forEach(function (f) {
+      var l = str(f.label), t = str(f.text);
+      if (skip(l, t) || seen[t.toLowerCase()]) return;
+      if (byField && (seen[l.toLowerCase()] || /^(status|cost|category|group|place|expected finish|finish)$/i.test(l))) return;
+      if (typeShown && TYPE_L.test(l)) return;
+      if (!byField && !change && grid.length < 5) grid.push([l, t]); else rest.push([l, t]);
+      seen[t.toLowerCase()] = true;
+    });
+    return own(it, grid, rest);
+  }
+  /* one of your own projects: its other facts are about the project itself, not evidence, so they join its list and
+     no thin evidence panel is opened for them (an own project shows "Where this comes from" only with real evidence) */
+  function own(it, grid, rest) { return it.kind === 'original' ? { grid: grid.concat(rest), rest: [] } : { grid: grid, rest: rest }; }
+  function mainHTML(e, it, id, uid, nest) {
+    var h = [], desc = str(it.description), own = it.kind === 'original';
+    // on its project's card a proposal does not print the project's name again (kept for a screen reader)
+    h.push('<header class="it-h">' + kindLine(e, it) + '<h4 class="it-t' + (nest ? ' sr' : '') + '" id="' + id + '-t">' + T(it.title || 'No name given') + '</h4></header>');
+    if ('proposed' in it || 'ours' in it) h.push(cmpHTML(it));
+    if (it.picture) h.push(picHTML(it));
+    var FX = splitFacts(e, it);
+    if (FX.grid.length) h.push('<dl class="facts">' + FX.grid.map(function (r) { return '<div' + (r[1].length > HOLD - 4 ? ' class="w2"' : '') + '><dt>' + T(r[0]) + '</dt><dd>' + T(r[1]) + '</dd></div>'; }).join('') + '</dl>');
+    // the description: about three lines with "More"; on your own projects it sits behind "More"
+    var moreBtn = '';
+    if (desc) {
+      var dOpen = !!S.desc[uid];
+      if (own && !dOpen) moreBtn = '<button type="button" class="lk" data-act="desc" aria-expanded="false">' + ICON.chev + 'More</button>';
+      else h.push('<div class="desc-w"><p class="desc' + (dOpen ? '' : ' is-clamp') + '">' + T(desc) + '</p>' +
+        '<button type="button" class="lk" data-act="desc" aria-expanded="' + dOpen + '"' + (dOpen ? '' : ' hidden') + '>' + (dOpen ? 'Less' : 'More') + '</button></div>');
+    }
+    // what we changed on our copy: said ONCE, as the quiet note, with the before and after one click away
+    var notes = notesOf(it);
+    if (notes.length) {
+      var fl = []; notes.forEach(function (c) { var f = str(c.field).toLowerCase(); if (f && fl.indexOf(f) < 0) fl.push(f); });
+      h.push('<details class="chgs"><summary><span class="chg-note">' + T('Changed on our copy: ' + (fl.join(', ') || plural(notes.length, 'change'))) + '</span><span class="chg-o">' + ICON.chev + '</span></summary><div class="chgs-in">' + notes.map(function (c) {
+        var dd = diff(str(c.before), str(c.after)), src = c.source || {}, u = safeURL(src.url);
+        var sl = src.site ? (u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener">' + esc(src.site) + '<span class="sr"> (opens in a new tab)</span></a>' : esc(src.site)) + (src.published ? ', ' + esc(dmy(src.published)) : '') : '';
+        return '<div class="chg"><p class="chg-t">' + T(cap(c.field || 'A change')) + (c.when ? ' <span>' + T(when(c.when)) + '</span>' : '') + '</p><div class="cmp-g">' +
+          '<div class="cmp-b"><p class="lbl">Before</p>' + (str(c.before) ? '<p>' + dd[0] + '</p>' : '<p class="is-empty">Empty</p>') + '</div><div class="cmp-a">' + ICON.arrow + '</div>' +
+          '<div class="cmp-b is-new"><p class="lbl">Now</p>' + (str(c.after) ? '<p>' + dd[1] + '</p>' : '<p class="is-empty">Empty</p>') + '</div></div>' +
+          (sl ? '<p class="chg-s">Source: ' + sl + '</p>' : '') + '</div>';
+      }).join('') + '</div></details>');
+    }
+    var props = arr(it.proposals);
+    if (props.length) h.push('<div class="props"><p class="lbl">' + T(props.length === 1 ? 'A change the weekly sweep proposes' : props.length + ' changes the weekly sweep proposes') + '</p>' +
+      props.map(function (p) { var lp = liveProp(p); return itemHTML(entryOr(p.key), lp, groupFor(p.key, lp) || { group: lp.group || '', read_only: false }, true); }).join('') + '</div>');
+    var links = [], dot = str(it.dot);
+    if (dot === 'approximate') links.push('<p class="approx">' + ICON.pin + '<span>' + T(str(it.dot_note) || 'Its place on the map is approximate.') + '</span></p>');
+    else if (dot === 'none') links.push('<p class="approx">' + ICON.pin + '<span>' + T('It has no place on the map yet.') + '</span></p>');
+    if (it.project_id && dot !== 'none') links.push('<a class="go" href="' + esc(mapLink(it.project_id)) + '"' + mapTarget() + '>' + ICON.pin + 'See it on the map</a>');
+    // your own project's description behind "More" sits on one row with the way to the map
+    if (moreBtn) links.unshift(moreBtn);
+    if (links.length) h.push('<div class="golinks">' + links.join('') + '</div>');
+    var ev = evidenceHTML(it, FX.rest, uid);
+    if (ev) h.push(ev);
+    if (answered(it)) h.push('<button type="button" class="lk" data-act="expand" aria-expanded="true">' + ICON.chev + 'Hide the details</button>');
+    return '<div class="it-main">' + h.join('') + '</div>';
+  }
+  /* the evidence, closed to one line that says what is inside; opened, each thing once. Never shown as fact, always
+     with its source and its why. Nothing at all when the item has nothing to show (one of your own projects). */
+  function evidenceHTML(it, rest, uid) {
+    var words = str(it.words).replace(/^["\u201c]+/, '').replace(/["\u201d]+$/, '').trim();
+    var src = arr(it.sources).filter(Boolean), cl = it.closest && typeof it.closest === 'object' && str(it.closest.name) ? it.closest : null;
+    var judged = rest.some(function (r) { return /^judged by/i.test(r[0]); });
+    var verdict = judged ? '' : str(it.verdict);
+    if (!words && !src.length && !verdict && !str(it.tip) && !cl && !rest.length) return '';
+    var h = [];
+    var f = FOUND[it.words_found];
+    if (words) h.push('<div class="q"><blockquote>' + T('\u201c' + words + '\u201d') + '</blockquote>' + (f ? '<span class="wf ' + f.c + '"><svg class="i" viewBox="0 0 16 16" aria-hidden="true">' + f.i + '</svg>' + esc(f.t) + '</span>' : '') + '</div>');
+    if (src.length) h.push('<div class="src"><p class="lbl">' + (src.length > 1 ? 'Sources' : 'Source') + '</p><ul>' + src.map(function (s) {
+      var u = safeURL(s.url), name = s.site || u || 'A source';
+      var a = u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener">' + esc(name) + ICON.out + '<span class="sr"> (opens in a new tab)</span></a>' : '<span>' + esc(name) + '</span>';
+      var meta = [s.published ? dmy(s.published) : '', STRENGTH[s.strength] || s.strength || ''].filter(Boolean).join(', ');
+      return '<li>' + a + (meta ? '<span class="st">' + esc(meta) + '</span>' : '') + '</li>';
+    }).join('') + '</ul></div>');
+    var v = [];
+    if (cl) v.push('<div><p class="lbl">Closest on your list</p><p>' + (cl.id ? '<a href="' + esc(mapLink(cl.id)) + '"' + mapTarget() + '>' + T(cl.name) + '</a>' : T(cl.name)) + '</p></div>');
+    if (verdict) v.push('<div><p class="lbl">Our reading</p><p>' + T(cap(verdict)) + '</p></div>');
+    if (str(it.tip)) v.push('<div><p class="lbl">What would tip it</p><p>' + T(it.tip) + '</p></div>');
+    if (v.length) h.push('<div class="view">' + v.join('') + '</div>');
+    if (str(it.why)) h.push('<div class="why"><p class="lbl">Why it is here</p><p>' + T(it.why) + '</p></div>');
+    if (rest.length) h.push('<dl class="more-f">' + rest.map(function (r) { return '<div><dt class="lbl">' + T(r[0]) + '</dt><dd>' + T(r[1]) + '</dd></div>'; }).join('') + '</dl>');
+    // the one closed line, in a few computed words
+    var recs = src.filter(function (s) { return s.strength === 'record'; }).length, sum = [];
+    if (src.length) sum.push(plural(src.length, 'source') + (recs ? ', ' + plural(recs, 'public record') : '') + '.');
+    else if (words) sum.push(f && it.words_found !== 'not checked' ? f.t + '.' : 'Their own words.');
+    if (cl) sum.push('Closest on your list: ' + cl.name + '.');
+    if (!sum.length) sum.push(verdict ? 'Our reading: ' + verdict + '.' : cap(rest.map(function (r) { return r[0]; }).slice(0, 3).join(', ').toLowerCase()) + '.');
+    var on = !!S.ev[uid];
+    return '<details class="ev" data-ev="' + esc(uid) + '"' + (on ? ' open' : '') + '><summary><span class="ev-h">Where this comes from</span><span class="ev-s">' + T(sum.join(' ')) + '</span>' +
+      '<span class="ev-o">' + ICON.chev + '</span></summary><div class="ev-in">' + h.join('') + '</div></details>';
+  }
+  /* ours beside proposed, what changed marked (struck out and underlined, never colour alone) */
+  function cmpHTML(it) {
+    var a = str(it.ours), b = str(it.proposed), d = diff(a, b);
+    return '<div class="cmp"><p class="cmp-k">' + (it.field ? 'Would change: <b>' + T(it.field) + '</b>' : 'Would change') + '</p><div class="cmp-g">' +
+      '<div class="cmp-b"><p class="lbl">On your list now</p>' + (a ? '<p>' + d[0] + '</p>' : '<p class="is-empty">Empty</p>') + '</div>' +
+      '<div class="cmp-a">' + ICON.arrow + '</div>' +
+      '<div class="cmp-b is-new"><p class="lbl">Proposed</p>' + (b ? '<p>' + d[1] + '</p>' : '<p class="is-empty">Empty</p>') + '</div></div></div>';
+  }
+  function diff(a, b) {
+    var A = a.split(/\s+/).filter(Boolean), B = b.split(/\s+/).filter(Boolean), n = A.length, m = B.length, i, j;
+    if (n * m > 40000) return [words(A, null, 'del'), words(B, null, 'ins')];
+    var L = []; for (i = 0; i <= n; i++) L.push(new Array(m + 1).fill(0));
+    for (i = n - 1; i >= 0; i--) for (j = m - 1; j >= 0; j--) L[i][j] = A[i] === B[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+    var keepA = new Array(n).fill(false), keepB = new Array(m).fill(false);
+    i = 0; j = 0;
+    while (i < n && j < m) { if (A[i] === B[j]) { keepA[i] = keepB[j] = true; i++; j++; } else if (L[i + 1][j] >= L[i][j + 1]) i++; else j++; }
+    return [words(A, keepA, 'del'), words(B, keepB, 'ins')];
+  }
+  function words(W, keep, tag) {
+    var out = '', on = false;
+    W.forEach(function (w, k) {
+      var mark = !keep || !keep[k], sep = k === 0 ? '' : (k === W.length - 1 ? '\u00a0' : ' ');
+      if (mark && !on) { out += sep + '<' + tag + '>'; on = true; }
+      else if (!mark && on) { out += '</' + tag + '>' + sep; on = false; }
+      else out += sep;
+      out += /\w-\w/.test(w) && w.length <= 30 ? '<span class="nb">' + esc(w) + '</span>' : esc(w);
+    });
+    if (on) out += '</' + tag + '>';
+    return out;
+  }
+  /* a photo item's picture, fetched from the address the item gives and shown from memory (so it is asked once) */
+  var PICS = {};
+  function loadPics(root) {
+    Array.prototype.forEach.call((root || document).querySelectorAll('img[data-pic]:not([src])'), function (img) {
+      var u = img.getAttribute('data-pic');
+      fetch(u, { cache: 'no-store', credentials: 'same-origin' }).then(function (r) { if (!r.ok) throw new Error('picture ' + r.status); return r.blob(); })
+        .then(function (b) { PICS[u] = PICS[u] || URL.createObjectURL(b); document.querySelectorAll('img[data-pic]').forEach(function (i) { if (i.getAttribute('data-pic') === u) i.src = PICS[u]; }); })
+        .catch(function () { var f = img.closest('.pic-f'); if (f) f.classList.add('is-err'); });
+    });
+  }
+  function picHTML(it) {
+    var u = str(it.picture), ok = u.indexOf('/api/approve/picture?') === 0;
+    var meta = [['Publisher', it.publisher], ['Caption', it.caption], ['Credit', it.credit]].filter(function (x) { return str(x[1]); });
+    return '<div class="pic"><div class="pic-f' + (ok ? '' : ' is-err') + '">' + (ok ? '<img data-pic="' + esc(u) + '"' + (PICS[u] ? ' src="' + esc(PICS[u]) + '"' : '') + ' alt=""' + esc('The picture found for ' + (it.title || 'this project')) + '" decoding="async">' : '') +
+      '<p class="pic-e">' + T('The picture could not be shown here.') + '</p></div>' +
+      (meta.length ? '<dl>' + meta.map(function (x) { return '<div><dt class="lbl">' + x[0] + '</dt><dd>' + T(x[1]) + '</dd></div>'; }).join('') + '</dl>' : '') + '</div>';
+  }
+
+  /* -------------------------------------------------------------- deciding */
+  function sideHTML(e, it, id, uid, g, nest) {
+    var h = [], dec = it.decision || {}, a = dec.answer || '', can = canAct(e) && !it.applied, busy = S.busy[uid];
+    var answers = arr(it.answers).filter(function (x) { return x === 'yes' || x === 'no' || x === 'edit'; });
+    if (a) {
+      // ANSWERED: "Approved" (or "You said no") with a quiet Undo
+      h.push('<div class="dec' + (a === 'no' ? ' is-no' : '') + '"><p class="lbl">' + (it.applied ? 'Answered and applied' : 'Your answer') + '</p>' + decWords(it, dec) +
+        (dec.note ? '<p class="dec-n">' + TL('Note: ' + dec.note) + '</p>' : '') +
+        '<p class="dec-w">' + T(byLine(dec)) + '</p></div>');
+      if (!e.applied && !it.applied && !isFailed(e) && undoable(dec)) h.push('<button type="button" class="lk" data-act="undo"' + (can && !busy ? '' : ' disabled') + '>' + (busy === 'undo' ? 'Undoing...' : 'Undo') + '</button>');
+      // a ruling for the standard: only a new project's yes or no (contract section 5), by default only the partner's;
+      // never on the online copy
+      if (it.kind === 'candidate' && (a === 'yes' || a === 'no') && can && S.canWrite && !S.local) {
+        if (dec.by === 'partner' || S.more[uid] || S.rul[uid]) h.push(rulingHTML(e, it, uid, can));
+        else h.push('<button type="button" class="lk" data-act="more" aria-expanded="false">' + T('More') + '</button>');
+      }
+    } else if (!writable() && !e.applied && !it.applied && !(g && g.read_only) && Object.keys(it.answer_labels || {}).length) {
+      // a copy that can only be read: what each answer would do, with no button that cannot be pressed
+      var ks = ['yes', 'no', 'edit'].filter(function (x) { return it.answer_labels[x]; });
+      h.push('<p class="off is-wait">' + T('Answering is not open in this copy.') + '</p>');
+      var dz = ks.map(function (x) { var t = answerText(it, x); return t.does ? '<p><b>' + T(t.label) + ':</b> ' + T(t.does) + '</p>' : ''; }).join('');
+      if (dz) h.push('<div class="does">' + dz + '</div>');
+      if (onYesHere(e, it, nest)) h.push('<p class="onyes">' + T(it.on_yes) + '</p>');
+    } else if (e.applied || it.applied) {
+      h.push('<p class="off">' + T('Not answered before the changes were applied. It takes no more answers.') + '</p>');
+    } else if (!answers.length || (g && g.read_only)) {
+      h.push('<p class="off is-wait">' + T('Nothing to decide yet') + '</p>');
+    } else {
+      var hasYes = answers.indexOf('yes') >= 0, hasNo = answers.indexOf('no') >= 0, hasEd = answers.indexOf('edit') >= 0;
+      // no plain yes here: the value field is open at once, and Approve takes the typed value
+      var needVal = !hasYes && hasEd;
+      if (needVal && !S.edit[uid]) S.edit[uid] = { v: str(it.proposed), auto: true };
+      var ed = hasEd ? S.edit[uid] : null, EL = (it.answer_labels || {}).edit;
+      if (needVal) h.push('<p class="need">' + ICON.info + '<span>' + T(needWhy(it, g)) + '</span></p>');
+      if (ed) h.push('<div class="fld"><label for="' + id + '-ed">' + T(it.field ? 'The right value for ' + it.field : EL || 'The right value') + '</label><textarea id="' + id + '-ed" data-in="edit" maxlength="500" rows="2"' + (busy || !can ? ' disabled' : '') + '>' + esc(ed.v) + '</textarea></div>');
+      // THE ONE GREEN BUTTON
+      if (ed) h.push('<button type="button" class="btn ok ans-b" data-act="edit-save"' + (!busy && ed.v.trim() && can ? '' : ' disabled') + '>' + (busy === 'edit' ? 'Saving...' : 'Approve') + '</button>');
+      else if (hasYes) h.push('<button type="button" class="btn ok ans-b" data-act="answer" data-a="yes"' + (can && !busy ? '' : ' disabled') + '>' + (busy === 'yes' ? 'Saving...' : 'Approve') + '</button>');
+      var dy = hasYes ? answerText(it, 'yes').does : hasEd ? answerText(it, 'edit').does : '';
+      if (dy && (hasYes || hasEd)) h.push('<p class="does-y">' + T(dy) + '</p>');
+      if (!hasYes && !hasEd && hasNo) h.push('<button type="button" class="btn ans-b" data-act="answer" data-a="no"' + (can && !busy ? '' : ' disabled') + '>' + T(busy === 'no' ? 'Saving...' : answerText(it, 'no').label) + '</button>');
+      // the quiet ways: the no in the data's own words, a value of your own, a note
+      var q = [];
+      if (hasNo && (hasYes || hasEd)) q.push('<button type="button" class="lk" data-act="answer" data-a="no"' + (can && !busy ? '' : ' disabled') + '>' + T(busy === 'no' ? 'Saving...' : answerText(it, 'no').label) + '</button>');
+      if (hasYes && hasEd && !ed) q.push('<button type="button" class="lk" data-act="answer" data-a="edit"' + (can && !busy ? '' : ' disabled') + '>' + T(EL || 'Type the right value') + '</button>');
+      if (ed && !ed.auto) q.push('<button type="button" class="lk" data-act="edit-cancel"' + (busy ? ' disabled' : '') + '>' + T('Cancel the value') + '</button>');
+      var nt = noteHTML(it, id, uid, busy, false, can);
+      if (nt && nt.indexOf('<div') !== 0) q.push(nt);
+      if (q.length) h.push('<div class="quiet">' + q.join('') + '</div>');
+      if (nt && nt.indexOf('<div') === 0) h.push(nt);
+      var dn = hasNo && (hasYes || hasEd) ? answerText(it, 'no') : null;
+      if (dn && dn.does) h.push('<p class="does-q"><b>' + T(dn.label) + ':</b> ' + T(dn.does) + '</p>');
+      if (onYesHere(e, it, nest)) h.push('<p class="onyes">' + T(it.on_yes) + '</p>');
+    }
+    if (S.err[uid]) h.push('<p class="err" role="alert"><b>Not saved</b>' + T(S.err[uid]) + '</p>');
+    return h.join('');
+  }
+  /* the answer as it reads once given: "Approved", "Approved with your value", "You said no" (with the data's words) */
+  function decWords(it, d) {
+    var a = d.answer;
+    if (a === 'yes') return '<p class="dec-a">' + ICON.done + '<span>Approved</span></p>';
+    if (a === 'edit') return '<p class="dec-a">' + ICON.done + '<span>' + T('Approved with your value') + '</span></p>' + (d.value ? '<p class="dec-v">' + T('\u201c' + d.value + '\u201d') + '</p>' : '');
+    if (a === 'no') { var l = answerText(it, 'no').label; return '<p class="dec-a">' + ICON.x + '<span>' + T('You said no') + '</span></p>' + (l && !/^no$/i.test(l) ? '<p class="dec-v is-q">' + T(l) + '</p>' : ''); }
+    return '<p class="dec-a"><span>' + T(answerText(it, a).label) + '</span></p>';
+  }
+  function decShort(it, d) {
+    var a = d.answer;
+    return a === 'yes' ? 'Approved' : a === 'edit' ? 'Approved with your value' + (d.value ? ': \u201c' + d.value + '\u201d' : '') : a === 'no' ? 'You said no' : answerText(it, a).label;
+  }
+  /* who and when: on the online copy "Answered on this device" and the time, never a person */
+  function byLine(d) {
+    if (S.local || PUBLIC) return d.local ? 'Answered on this device' + (d.when ? ', ' + when(d.when) : '') : 'Answered before this copy was made' + (d.when ? ', ' + when(d.when) : '');
+    return cap([d.by ? 'answered by ' + (WHO[d.by] || d.by) : '', d.when ? when(d.when) : ''].filter(Boolean).join(', ')) || 'Answer recorded';
+  }
+  /* on the online copy only an answer given on this device can be taken back there */
+  function undoable(d) { return !S.local || !!d.local; }
+  /* why a line takes no plain yes, in a few words */
+  function needWhy(it, g) {
+    var R = readings(it);
+    if (!str(it.proposed) && R.length > 1) return 'The two readings put it differently: type the right value to approve it.';
+    if (!str(it.proposed)) return 'No single value was found: type the right one to approve it.';
+    if (g && /one reader/i.test(str(g.group))) return 'Only one reader found this: check the value, then approve it.';
+    return 'A plain yes is not enough here: check the value, then approve it.';
+  }
+  /* on_yes on the card: only where its group does not already print it once at the top, and never twice with a
+     line that already says the same */
+  function onYesHere(e, it, nest) {
+    var s = str(it.on_yes); if (!s) return false;
+    var D = it.answer_does || {}; if (Object.keys(D).some(function (k) { return str(D[k]) === s; })) return false;
+    // on a project's card, and in the older layout where a weekly run is gathered by project, no group top says it
+    // a line on a project's block: said once at the top of the block's group when every proposal there says the same
+    if (nest) { var rv = reviewEntry(), run = rv && S.runs[rv.key], ps = [];
+      if (run) run.items.forEach(function (x) { arr(x.proposals).forEach(function (p) { if (p.key === e.key && p.item === it.item) ps = arr(x.proposals); }); });
+      var grpItems = run ? run.items.filter(function (x) { return arr(x.proposals).some(function (p) { return p.key === e.key && p.item === it.item; }); }) : [];
+      var gname = grpItems[0] && grpItems[0].group, all = [];
+      if (run && gname) run.items.forEach(function (x) { if (x.group === gname) arr(x.proposals).forEach(function (p) { all.push(p); }); });
+      return !(all.length && sharedOnYes(all) === s); }
+    return (!cats() && e.sweep === 'weekly') || !groupOnYes(e.key, it.group);
+  }
+  /* the reason box: open with its hint where the data asks for a reason, else behind a quiet link */
+  function noteHTML(it, id, uid, busy, inEdit, can) {
+    if (!writable()) return '';
+    var n = S.note[uid], want = it.want_note === true;
+    if (want && !n) n = S.note[uid] = { open: true, v: '' };
+    if (n && n.open) {
+      var hint = str(it.note_hint);
+      return '<div class="fld"><label for="' + id + '-nt">' + (want ? 'Your reason' : 'A note, sent with your answer') + '</label><textarea id="' + id + '-nt" class="is-note" data-in="note" maxlength="500" rows="2"' +
+        (hint ? ' placeholder="' + esc(cap(hint)) + '"' : '') + (busy || can === false ? ' disabled' : '') + '>' + esc(n.v) + '</textarea></div>';
+    }
+    return '<button type="button" class="lk" data-act="note"' + (busy || (!inEdit && can === false) ? ' disabled' : '') + '>Add a note</button>';
+  }
+  function rulingHTML(e, it, uid, can) {
+    var R = S.rul[uid];
+    if (!R) return '<button type="button" class="lk" data-act="ruling"' + (can ? '' : ' disabled') + '>Use this answer as a ruling for the standard</button>';
+    if (R.busy === 'preview') return '<p class="off">Getting the ruling ready...</p>';
+    var d = R.d || {}, r = d.ruling || {};
+    var rows = [['Name', r.name], ['Kind', r.kind], ['Cost', r.cost], ['Answer', r.answer], ['Why', r.why]].filter(function (x) { return str(x[1]); });
+    var dl = rows.length ? '<dl>' + rows.map(function (x) { return '<dt>' + x[0] + '</dt><dd>' + T(x[1]) + '</dd>'; }).join('') + '</dl>' : (d.text ? '<div class="txt">' + lines(d.text) + '</div>' : '');
+    if (R.done) return '<div class="rul"><p class="ok-l">' + T('Added to your standard as a ruling.') + '</p>' + dl + '</div>';
+    return '<div class="rul"><h5>' + T('The ruling it would make') + '</h5>' + dl + '<p class="off">' + T('Nothing changes until you confirm. A ruling should be your own answer, or the owner\u2019s when it speaks for you.') + '</p>' +
+      (R.err ? '<p class="err" role="alert"><b>Not made</b>' + T(R.err) + '</p>' : '') +
+      '<div class="row2"><button type="button" class="btn pri" data-act="ruling-commit"' + (R.busy ? ' disabled' : '') + '>' + (R.busy === 'commit' ? 'Saving...' : 'Make it a ruling') + '</button><button type="button" class="btn" data-act="ruling-cancel"' + (R.busy ? ' disabled' : '') + '>Cancel</button></div></div>';
+  }
+  function lines(t) { return String(t || '').split('\n').map(function (l) { return '<div>' + (l.trim() ? T(l) : '') + '</div>'; }).join(''); }
+
+  function groupFor(key, it) { var run = S.runs[key], r = null; if (run && it) groupsOf(run).forEach(function (g) { if (g.group === it.group) r = g; }); return r; }
+  /* draw EVERY copy of one stored decision again from the one record; `from` is the copy that was used, which keeps
+     the focus */
+  function cardDraw(uid, from, focusSel) {
+    var els = Array.prototype.slice.call(document.querySelectorAll('.it[data-uid="' + cssq(uid) + '"]')), back = null;
+    els.forEach(function (el) {
+      if (!document.contains(el)) return;
+      var key = el.getAttribute('data-key'), item = el.getAttribute('data-item'), nest = el.getAttribute('data-nest') === '1';
+      var e = entryOr(key), it = findItem(key, item); if (!it) return;
+      var g = groupFor(key, it) || (nest ? { group: it.group || '', read_only: false } : null);
+      var tmp = document.createElement('div'); tmp.innerHTML = itemHTML(e, it, g, nest);
+      var nu = tmp.firstChild; el.parentNode.replaceChild(nu, el);
+      loadPics(nu); clampCheck(nu);
+      if (el === from) back = nu;
+    });
+    if (back && focusSel) { var f = back.querySelector(focusSel); if (f && !f.disabled) { try { f.focus({ preventScroll: true }); } catch (x) { f.focus(); } } }
+    return back;
+  }
+  function headDraw(key) {
+    var e = entry(key), el = document.getElementById(cid(key, 'rh')); if (!e || !el) return;
+    var tmp = document.createElement('div'); tmp.innerHTML = headHTML(e);
+    el.parentNode.replaceChild(tmp.firstChild, el);
+  }
+  /* after ANY change: every count on the page from the one record */
+  function afterChange() {
+    Object.keys(S.runs).forEach(headDraw);
+    gwDraw(); kindsDraw(); if (cats()) topDraw(); footDraw(); totalDraw(); postCount();
+  }
+  /* the sets that hold a copy of this stored decision and have been read: they are read again after an answer */
+  function setsOf(uid, key) {
+    var ks = [key], m = /^(.*)\|/.exec(uid); if (m && ks.indexOf(m[1]) < 0) ks.push(m[1]);
+    var rv = reviewEntry(); if (rv && ks.indexOf(rv.key) < 0) ks.push(rv.key);
+    return ks.filter(function (k) { return !!S.runs[k]; });
+  }
+
+  /* the online copy: the same rules as the server's (an answer the item takes, a value on an edit, 500 letters at
+     most), kept in this browser; every copy of the line is drawn again and every count moves at once */
+  var MAXL = 500;
+  function decideHere(key, item, answer, value, from) {
+    var uid = uidOf(key, item), it = findItem(key, item), e = entryOr(key);
+    if (!it || !canAct(e) || it.applied) return;
+    var n = S.note[uid], note = answer && n && n.open ? n.v.replace(/\s+/g, ' ').trim() : '', why = '';
+    value = answer === 'edit' ? String(value || '').trim() : '';
+    if (answer && arr(it.answers).indexOf(answer) < 0) why = 'This line does not take that answer.';
+    else if (answer === 'edit' && !value) why = 'Type the value first: approving with your own value needs one.';
+    else if (value.length > MAXL) why = 'The value is too long: ' + MAXL + ' letters at most, and it has ' + value.length + '.';
+    else if (note.length > MAXL) why = 'The note is too long: ' + MAXL + ' letters at most, and it has ' + note.length + '.';
+    if (why) { S.err[uid] = why; cardDraw(uid, from, '[data-act="edit-save"], [data-act="answer"]'); return; }
+    delete S.err[uid];
+    if (answer) {
+      var pk = printKey(key, item), d = new Date(), pad = function (x) { return (x < 10 ? '0' : '') + x; };
+      LOCAL[uid] = { answer: answer, value: value, note: note, when: d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()),
+        key: pk.key, item: pk.item, title: str(it.title), field: str(it.field), label: str((it.answer_labels || {})[answer]) || answerText(it, answer).label };
+    } else delete LOCAL[uid];
+    storeSave();
+    LIVE[uid] = { decision: LOCAL[uid] ? localDec(LOCAL[uid]) : { answer: '', value: '', note: '', by: '', when: '' }, applied: false };
+    delete S.edit[uid]; delete S.note[uid];
+    cardDraw(uid, from, answer ? '[data-act="undo"], [data-act="expand"]' : '[data-act="answer"], [data-act="edit-save"]');
+    afterChange();
+  }
+  /* the key and id to send back for one stored decision, exactly as in the data: a daily find as the review set holds
+     it ("review" and "2026-12-21/daily/NEW-6") when that set holds it, a proposal with its own key and item */
+  function printKey(key, item) {
+    var m = /^(\d{4}-\d{2}-\d{2}\/daily)$/.exec(key), rv = reviewEntry(), run = rv && S.runs[rv.key];
+    if (m && run && run.items.some(function (x) { return x.item === key + '/' + item; })) return { key: rv.key, item: key + '/' + item };
+    return { key: key, item: item };
+  }
+  function decide(key, item, answer, value, from) {
+    if (S.local) { decideHere(key, item, answer, value, from); return; }
+    var uid = uidOf(key, item), it = findItem(key, item), e = entryOr(key);
+    if (!it || S.busy[uid] || !canAct(e)) return;
+    var n = S.note[uid], note = answer && n && n.open ? n.v.trim() : '';
+    S.busy[uid] = answer || 'undo'; delete S.err[uid];
+    from = cardDraw(uid, from) || from;
+    post('/api/approve/decide', { key: key, item: item, answer: answer, value: answer === 'edit' ? value : '', note: note, by: S.by, token: S.token }).then(function (r) {
+      if (r.ok) {
+        if (r.j.item && r.j.item.item === item) { note1(key, r.j.item); replaceItem(key, r.j.item); }
+        if (r.j.run) mergeEntry(r.j.run);
+        delete S.edit[uid]; delete S.note[uid]; delete S.rul[uid]; delete S.more[uid];
+      } else S.err[uid] = r.why;
+      var ks = setsOf(uid, key);
+      return ks.reduce(function (p, k) { return p.then(function () { return reread(k, uid); }); }, Promise.resolve()).then(function () { return r; });
+    }).then(function (r) {
+      delete S.busy[uid];
+      cardDraw(uid, from, r.ok ? (answer ? '[data-act="undo"], [data-act="expand"]' : '[data-act="answer"]') : '[data-act="answer"], [data-act="edit-save"], [data-act="undo"]');
+      afterChange();
+    });
+  }
+  function replaceItem(key, it) {
+    var run = S.runs[key]; if (!run) return;
+    run.items = run.items.map(function (x) { return x.item === it.item ? it : x; });
+  }
+  /* read a set again (after every POST and on coming back): every stored decision that changed is drawn again in
+     every place it shows, except `skip` (drawn by the caller) */
+  function reread(key, skip) {
+    var before = {}, sig = function (k, it) { var L = LIVE[uidOf(k, it.item)]; return JSON.stringify([it, L]); };
+    function each(run, fn) { (run ? run.items : []).forEach(function (it) { fn(key, it); arr(it.proposals).forEach(function (p) { fn(p.key, p); }); }); }
+    each(S.runs[key], function (k, it) { before[uidOf(k, it.item)] = sig(k, it); });
+    return loadRun(key).then(function (run) {
+      each(run, function (k, it) { var u = uidOf(k, it.item); if (u !== skip && before[u] !== sig(k, it)) cardDraw(u); });
+    }, function () { /* the set stays as it was; the answer already shown stands */ });
+  }
+
+  function ruling(key, item, commit, from) {
+    var uid = uidOf(key, item), R = S.rul[uid] || (S.rul[uid] = {});
+    if (R.busy) return;
+    R.busy = commit ? 'commit' : 'preview'; delete R.err;
+    from = cardDraw(uid, from) || from;
+    var body = { key: key, item: item, token: S.token }; if (commit) body.commit = true;
+    post('/api/approve/ruling', body).then(function (r) {
+      if (r.ok) { R.d = r.j; if (commit) R.done = r.j.added !== false; }
+      else if (!commit) { delete S.rul[uid]; S.err[uid] = r.why; }
+      else R.err = r.why;
+      return reread(key, uid);
+    }).then(function () { if (S.rul[uid]) delete S.rul[uid].busy; cardDraw(uid, from, commit ? '.rul .btn, .rul' : '[data-act="ruling-commit"], [data-act="ruling"]'); afterChange(); });
+  }
+
+  function openRun(key) {
+    if (S.opening[key]) return;
+    S.opening[key] = true; delete S.runErr[key];
+    listKeep(function () { listDraw(); });
+    loadRun(key).then(function () { S.open[key] = true; }, function (e) { S.runErr[key] = (e && e.why) || 'This could not be read.'; })
+      .then(function () {
+        delete S.opening[key];
+        listKeep(function () { listDraw(); });
+        var sec = document.querySelector('.run[data-key="' + cssq(key) + '"]');
+        if (sec) { var h = sec.querySelector('h2'); if (h) { h.setAttribute('tabindex', '-1'); try { h.focus({ preventScroll: true }); } catch (x) { h.focus(); } } }
+        pickView(); footDraw();
+      });
+  }
+  function cssq(s) { return String(s).replace(/["\\]/g, '\\$&'); }
+  /* redraw the list without the window jumping */
+  function listKeep(fn) { var y = window.pageYOffset; fn(); window.scrollTo(0, y); }
+
+  /* -------------------------------------------------------------- the foot bar */
+  function pickView() {
+    if (!S.idx || S.state) { S.inView = null; S.inSweeps = false; return; }
+    var secs = $('list').querySelectorAll('.run[data-key]'), line = window.innerHeight * 0.45, on = null;
+    for (var i = 0; i < secs.length; i++) { if (!on) on = secs[i]; if (secs[i].getBoundingClientRect().top <= line) on = secs[i]; }
+    var key = on ? on.getAttribute('data-key') : null, sw = !!(on && on.closest('.sweeps'));
+    if (key !== S.inView || sw !== S.inSweeps) { S.inView = key; S.inSweeps = sw; footDraw(); }
+  }
+  /* the tab's answers, in their own words, and what is still open by the one rule (the same as the tab's badge) */
+  function tallies() {
+    var list = tabItems(S.kind).filter(function (x) { return !x.pl.more; }), words = [], count = {}, und = 0, pj = {};
+    list.forEach(function (x) {
+      var a = x.it.decision && x.it.decision.answer;
+      if (!a) { if (isOpen(x.e, x.it, x.g)) { und++; pj[x.pj] = true; } return; }
+      var w = answerText(x.it, a).tally;
+      if (!(w in count)) { count[w] = 0; words.push(w); }
+      count[w]++;
+    });
+    var np = Object.keys(pj).length, hasProps = list.some(function (x) { return x.prop; });
+    var last = { w: OPEN_W() + (S.kind === 'site' && hasProps && und && np > 1 ? ', in ' + np + ' projects' : ''), n: und };
+    var done = words.reduce(function (n, w) { return n + count[w]; }, 0), all = done + und;
+    var prog = writable() && all ? [{ w: 'of ' + all + ' answered', n: done }] : [];
+    return prog.concat(words.map(function (w) { return { w: w, n: count[w] }; })).concat([last]);
+  }
+  /* a weekly run's lines approved and not yet applied: Preview is offered only when there is one */
+  function approvedIn(key) {
+    var run = S.runs[key]; if (!run) return 0;
+    return run.items.filter(function (raw) { var it = cur(key, raw), a = it.decision && it.decision.answer; return !it.applied && (a === 'yes' || a === 'edit'); }).length;
+  }
+  /* a weekly run applied in part: "2 applied, last on Dec 21 at 9:15 pm" (a run fully done says "Applied" instead) */
+  function partWords(e) {
+    if (!e || e.applied || e.sweep !== 'weekly' || !e.applied_when) return '';
+    var n = +e.applied_count || 0;
+    return (n ? n + ' applied' : 'Applied in part') + ', last on ' + when(e.applied_when);
+  }
+  /* the weekly runs still open for answers and applying, newest first (the index's order) */
+  function openWeekly() { return (S.idx ? S.idx.runs : []).filter(function (e) { return e.sweep === 'weekly' && !e.applied && !isFailed(e); }); }
+  /* Preview (and, after it, Apply in the sheet) for one weekly run: offered only when it has an approved line not
+     applied yet, or a preview of it is under way. `where` is 'head' (the run's own head) or 'foot' (the site tab). */
+  function pvActs(e, where) {
+    if (!e || e.sweep !== 'weekly' || !S.canWrite || e.applied || isFailed(e) || !S.runs[e.key]) return '';
+    var pv = S.pv && S.pv.key === e.key ? S.pv : null, n = approvedIn(e.key);
+    if (!n && !pv) return '';
+    var a = '';
+    if (where === 'foot' && openWeekly().length > 1) a += '<p class="ft-l">' + T(sweepName(e) + ', ' + dm(e.date) + (partWords(e) ? ': ' + partWords(e) : '')) + '</p>';
+    else if (where === 'foot' && partWords(e)) a += '<p class="ft-l">' + T(cap(partWords(e))) + '</p>';
+    if (pv && pv.err) a += '<p class="' + (where === 'foot' ? 'ft-l ' : 'rh-msg ') + 'is-err" role="alert">' + T(pv.err) + '</p>';
+    else if (!S.canApply) a += '<p class="' + (where === 'foot' ? 'ft-l' : 'rh-msg') + '">' + T(LINE_ELSEWHERE) + '</p>';
+    a += '<button type="button" class="btn pri' + (where === 'head' ? ' sm' : '') + '" data-act="preview" data-key="' + esc(e.key) + '"' + (pv && pv.busy ? ' disabled' : '') + '>' + (pv && pv.busy ? 'Preparing the preview...' : 'Preview what will change') + '</button>';
+    return where === 'head' ? '<div class="rh-act">' + a + '</div>' : a;
+  }
+  function footDraw() {
+    var foot = $('foot');
+    if (!S.idx || S.state || !S.local && !tabItems(S.kind).length && !(entry(S.inView) || {}).applied) { foot.hidden = true; HTML.style.setProperty('--foot', '0px'); return; }
+    var e = entry(S.inView), t = tallies(), a = '';
+    // the foot speaks about the tab in view. On "On your site today" it offers Preview for the newest open weekly run
+    // (answers given on a project's card are applied from there); on "New, for your approval" it never offers
+    // Preview or Apply. The weekly run's own head, under "The sweeps behind this", offers its Preview on either tab.
+    // Only the older layout without tabs from the data (the bridge) still speaks about the run in view.
+    var runInView = e && e.sweep !== 'review' && !cats();
+    if (S.local) a = sendFoot();
+    else if (!S.canWrite) a = '<p class="ft-l">' + T(LINE_READONLY) + '</p>';
+    else if (cats()) { if (S.kind === 'site') a = pvActs(openWeekly()[0], 'foot'); }
+    else if (runInView) {
+      var nm = sweepName(e) + ', ' + dm(e.date);
+      if (isFailed(e)) a = '<p class="ft-l">' + T(nm + ': it did not finish, so there is nothing to decide.') + '</p>';
+      else if (e.sweep === 'daily') a = '<p class="ft-l">' + T(nm + ': an answer here records your opinion. It adds nothing to your list.') + '</p>';
+      else if (e.applied) a = '<p class="ft-l">' + T(nm + ': its approved changes were applied' + (e.applied_when ? ' ' + when(e.applied_when) : '') + '.') + '</p>';
+      else if (S.kind === 'site') a = pvActs(e, 'foot');
+    }
+    foot.innerHTML = '<div class="ft-w"><p class="ft-r">' + T(writable() ? 'Your answers on this tab' : 'What is open here') + '</p><div class="ft-n">' +
+      t.map(function (x) { return '<div><b>' + x.n + '</b><span>' + esc(x.w) + '</span></div>'; }).join('') + '</div></div>' + (a ? '<div class="ft-a">' + a + '</div>' : '');
+    foot.hidden = false;
+    HTML.style.setProperty('--foot', foot.offsetHeight + 'px');
+  }
+
+
+  /* -------------------------------------------------------------- the online copy: "Send my answers" */
+  var FULLM = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  function longDate(s) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s || '')); return m ? FULLM[+m[2] - 1] + ' ' + (+m[3]) + ', ' + m[1] : String(s || ''); }
+  function sendFoot() {
+    var n = Object.keys(LOCAL).length;
+    return '<p class="ft-l">' + T(n ? plural(n, 'answer') + ' on this device' : 'Nothing answered yet') + '</p>' +
+      '<button type="button" class="btn ok" data-act="send">Send my answers</button>';
+  }
+  /* every stored answer in the page's order: the tabs as the data lists them, the review set's order inside (a project's
+     proposals after it), then the sweeps' own runs, then anything stored that this set no longer shows */
+  function sendOrder() {
+    var out = [], seen = {}, rv = reviewEntry(), run = rv && S.runs[rv.key];
+    function add(key, it) { var u = uidOf(key, it.item); if (seen[u] || !LOCAL[u]) return; seen[u] = true; out.push({ uid: u, L: LOCAL[u], it: it }); }
+    if (run) {
+      var order = kindList().map(function (k) { return k.k; }), rank = function (x) { var i = order.indexOf(x.tab || ''); return i < 0 ? order.length : i; };
+      run.items.map(function (x, i) { return { x: x, i: i }; }).sort(function (a, b) { return rank(a.x) - rank(b.x) || a.i - b.i; })
+        .forEach(function (o) { add(rv.key, o.x); arr(o.x.proposals).forEach(function (p) { add(p.key, liveProp(p)); }); });
+    }
+    (S.idx ? S.idx.runs : []).forEach(function (e) { if (e.key !== (rv && rv.key) && S.runs[e.key]) S.runs[e.key].items.forEach(function (x) { add(e.key, x); }); });
+    Object.keys(LOCAL).forEach(function (u) { if (!seen[u]) { seen[u] = true; out.push({ uid: u, L: LOCAL[u], it: null }); } });
+    return out;
+  }
+  /* one line per answer, readable by a person and read back by a program:
+     <project name>[, <field>]: <answer words>[ "<value>"][. Note: "<note>"]. [<run key> <item id>] */
+  function sendLine(x) {
+    var L = x.L, it = x.it, lab = it ? str((it.answer_labels || {})[L.answer]) : '';
+    lab = lab || str(L.label) || answerText(it || {}, L.answer).label;
+    var title = (it && str(it.title)) || str(L.title) || 'A project', field = it ? str(it.field) : str(L.field);
+    var one = function (s) { return String(s || '').replace(/\s+/g, ' ').trim(); };
+    var pk = L.key && L.item ? { key: L.key, item: L.item } : { key: x.uid.split('|')[0], item: x.uid.split('|').slice(1).join('|') };
+    return one(title) + (field ? ', ' + one(field) : '') + ': ' + one(lab) + (L.answer === 'edit' && str(L.value) ? ' "' + one(L.value) + '"' : '') +
+      (str(L.note) ? '. Note: "' + one(L.note) + '"' : '') + '. [' + pk.key + ' ' + pk.item + ']';
+  }
+  function sendText(list, date) {
+    return 'Answers to the Vegas Dev Map approvals, ' + longDate(date) + ', ' + plural(list.length, 'answer').replace('\u00a0', ' ') + '\n\n' + list.map(sendLine).join('\n');
+  }
+  function setDate() { return S.idx ? str(S.idx.made) || str(reviewEntry() && reviewEntry().as_of) || str(S.idx.list && S.idx.list.as_of) : ''; }
+  var SUBJ = 'Answers to the Vegas Dev Map approvals';
+  function sendDraw() {
+    var old = S.sheet === 'older', list = old ? olderAnswers() : sendOrder(), n = list.length;
+    var text = n ? sendText(list, old ? String(S.older[0] || '').slice(STORE_P.length) : setDate()) : '';
+    var h = ['<button type="button" class="sh-x" data-act="sheet-close" aria-label="Close">' + ICON.x + '</button>'];
+    h.push('<header class="sh-h"><h2 id="sheet-h">' + (old ? 'Your earlier answers' : 'Send my answers') + '</h2><p>' +
+      T(n ? (old ? plural(n, 'answer') + ' from an earlier version of this page, kept on this device.' : plural(n, 'answer') + '. Send them by any of the ways below: nothing is sent by this page itself.') : 'You have not answered anything yet. Your answers show here as you give them.') + '</p></header>');
+    if (n) {
+      h.push('<label class="sr" for="send-tx">Your answers as text</label><textarea class="send-tx" id="send-tx" readonly rows="' + Math.min(12, n + 3) + '">' + esc(text) + '</textarea>');
+      var mail = 'mailto:?subject=' + encodeURIComponent(SUBJ) + '&body=' + encodeURIComponent(text), ways = [];
+      if (typeof navigator.share === 'function') ways.push('<button type="button" class="btn ok" data-act="share">Share</button>');
+      ways.push('<button type="button" class="btn' + (ways.length ? '' : ' ok') + '" data-act="copy" aria-describedby="copied">' + (S.copied ? 'Copied' : 'Copy') + '</button>');
+      if (mail.length <= 1800) ways.push('<a class="btn" href="' + esc(mail) + '" data-mail="' + mail.length + '">Email</a>');
+      h.push('<div class="ways">' + ways.join('') + '</div>');
+      h.push('<p class="sh-n" id="copied" role="status">' + (S.copied ? T('Copied. Paste it into a message to us.') : '') + '</p>');
+      if (mail.length > 1800) h.push('<p class="sh-n is-long">' + T('Too long for an email link: copy the text and paste it into an email.') + '</p>');
+    }
+    var f = [];
+    if (n && !old) f.push(S.clearAsk ? '<p class="ft-l">' + T('Clear all ' + plural(n, 'answer') + ' from this device? This cannot be undone.') + '</p><button type="button" class="btn" data-act="clear-no">Keep them</button><button type="button" class="btn warn" data-act="clear-yes">Yes, clear them</button>'
+      : '<button type="button" class="lk" data-act="clear-ask">Clear all my answers</button>');
+    if (n && old) f.push(S.clearAsk ? '<p class="ft-l">' + T('Clear the earlier answers? This cannot be undone.') + '</p><button type="button" class="btn" data-act="clear-no">Keep them</button><button type="button" class="btn warn" data-act="older-clear-yes">Yes, clear them</button>'
+      : '<button type="button" class="lk" data-act="clear-ask">Clear them</button>');
+    if (!S.clearAsk) f.push('<button type="button" class="btn" data-act="sheet-close">Close</button>');
+    h.push('<div class="sh-f">' + f.join('') + '</div>');
+    $('sheet-in').innerHTML = h.join('');
+  }
+  function sendCopy() {
+    var ta = $('send-tx'); if (!ta) return;
+    var done = function () { S.copied = Date.now(); sendRedraw('[data-act="copy"]'); setTimeout(function () { if (Date.now() - S.copied >= 1900) { S.copied = 0; if (S.sheet) sendRedraw(); } }, 2000); };
+    var fall = function () { try { ta.focus(); ta.select(); ta.setSelectionRange(0, ta.value.length); if (document.execCommand('copy')) { done(); return; } } catch (e) { /* below */ } var c = $('copied'); if (c) c.textContent = 'Select the text above and copy it.'; };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(ta.value).then(done, fall); else fall();
+  }
+  function sendShare() {
+    var ta = $('send-tx'); if (!ta || typeof navigator.share !== 'function') return;
+    try { navigator.share({ title: SUBJ, text: ta.value }).catch(function () { /* a cancelled share is not an error */ }); } catch (e) { /* the browser said no */ }
+  }
+  function sendRedraw(focusSel) {
+    var sc = $('sheet-in').scrollTop; sendDraw(); $('sheet-in').scrollTop = sc;
+    var f = focusSel && $('sheet-in').querySelector(focusSel); if (f) { try { f.focus({ preventScroll: true }); } catch (x) { f.focus(); } }
+  }
+  /* every answer on this device cleared: every card and count drawn again */
+  function clearAll() {
+    LOCAL = {}; storeSave(); S.clearAsk = false;
+    Object.keys(S.runs).forEach(function (k) { ingest(k, S.runs[k]); });
+    S.edit = {}; S.note = {}; S.err = {};
+    listKeep(function () { listDraw(); }); afterChange(); sendRedraw('[data-act="sheet-close"]');
+  }
+
+  /* -------------------------------------------------------------- preview and apply (weekly runs only) */
+  function preview(key) {
+    var e = entry(key); if (!e || e.sweep !== 'weekly' || !S.canWrite || (S.pv && S.pv.busy)) return;
+    var again = !$('sheet').hidden;
+    S.pv = { key: key, busy: true };
+    headDraw(key); footDraw();
+    if (again) { $('sheet-in').innerHTML = '<div class="sh-h"><h2 id="sheet-h">What will change</h2><p>Getting a new preview...</p></div><div class="sh-f"></div>'; }
+    post('/api/approve/preview', { key: key, token: S.token }).then(function (r) {
+      return reread(key).then(function () { return r; });
+    }).then(function (r) {
+      S.pv.busy = false;
+      if (r.ok) { S.pv.d = r.j; afterChange(); if (again) { sheetDraw(); $('sheet-in').focus(); } else sheetOpen(); }
+      else { S.pv.err = r.why; headDraw(key); footDraw(); if (again) sheetClose(); }
+    });
+  }
+  function apply() {
+    var pv = S.pv; if (!pv || !pv.d || pv.applying || !S.canApply) return;
+    var n = arr(pv.d.changes).length;
+    pv.applying = true; delete pv.aerr; sheetDraw();
+    post('/api/approve/apply', { key: pv.key, token: S.token, confirm: 'apply ' + n + ' changes' }).then(function (r) {
+      if (r.ok) pv.done = r.j; else pv.aerr = r.why;
+      return quietIndex().then(function () {
+        var ks = [pv.key].concat(Object.keys(S.runs).filter(function (k) { return k !== pv.key; }));
+        return ks.reduce(function (p, k) { return p.then(function () { return reread(k); }); }, Promise.resolve());
+      });
+    }).then(function () {
+      pv.applying = false;
+      sheetDraw();
+      listKeep(function () { listDraw(); });
+      kindsDraw(); topDraw(); pickView(); footDraw(); postCount();
+      var f = $('sheet-in').querySelector('.sh-f .btn.pri') || $('sheet-in').querySelector('.sh-f .btn'); if (f) f.focus();
+    });
+  }
+  function titleOf(key, item) { var it = findItem(key, item); return it ? it.title : ''; }
+  function sheetDraw() {
+    var pv = S.pv, e = entry(pv.key), d = pv.d || {}, h = [];
+    var name = sweepName(e) + ', ' + dmy(e.date);
+    h.push('<button type="button" class="sh-x" data-act="sheet-close" aria-label="Close">' + ICON.x + '</button>');
+    if (pv.done) {
+      var n = +pv.done.applied || 0;
+      h.push('<header class="sh-h"><h2 id="sheet-h">' + T('Applied ' + plural(n, 'change')) + '</h2><p>' + T(name) + '</p></header>');
+      h.push('<p class="donebox">' + T(LINE_APPLIED) + '</p>');
+      if (pv.done.text) h.push('<section class="sh-s"><h3>What the program said</h3><div class="txt">' + lines(pv.done.text) + '</div></section>');
+      h.push('<div class="sh-f"><button type="button" class="btn pri" data-act="sheet-close">Close</button></div>');
+    } else {
+      var ch = arr(d.changes), rw = arr(d.reword), rf = arr(d.refused);
+      h.push('<header class="sh-h"><h2 id="sheet-h">What will change</h2><p>' + T(name + '. Nothing has changed yet.') + '</p></header>');
+      h.push('<section class="sh-s"><h3>Changes<b>' + ch.length + '</b></h3>' + (ch.length ? ch.map(function (c) {
+        var dd = diff(str(c.before), str(c.after));
+        return '<div class="chg"><p class="chg-t">' + T(c.title || c.project_id || '') + (c.field ? ' <span>' + T(c.field) + '</span>' : '') + '</p><div class="cmp-g">' +
+          '<div class="cmp-b"><p class="lbl">Before</p>' + (str(c.before) ? '<p>' + dd[0] + '</p>' : '<p class="is-empty">Empty</p>') + '</div><div class="cmp-a">' + ICON.arrow + '</div>' +
+          '<div class="cmp-b is-new"><p class="lbl">After</p>' + (str(c.after) ? '<p>' + dd[1] + '</p>' : '<p class="is-empty">Empty</p>') + '</div></div>' +
+          (c.source ? '<p class="chg-s">' + T('Source: ' + c.source) + '</p>' : '') + '</div>';
+      }).join('') : '<p class="none">' + T('No approved changes yet.') + '</p>') + '</section>');
+      if (rw.length) h.push('<section class="sh-s"><h3>Wording to write<b>' + rw.length + '</b></h3>' + rw.map(function (x) {
+        if (typeof x === 'string') return '<div class="chg"><p>' + T(x) + '</p></div>';
+        return '<div class="chg"><p class="chg-t">' + T(x.title || x.project_id || '') + (x.field ? ' <span>' + T(x.field) + '</span>' : '') + '</p><div class="cmp-g">' +
+          '<div class="cmp-b"><p class="lbl">Now</p>' + (str(x.before) ? '<p>' + T(x.before) + '</p>' : '<p class="is-empty">Empty</p>') + '</div><div class="cmp-a">' + ICON.arrow + '</div>' +
+          '<div class="cmp-b is-new"><p class="lbl">New wording</p>' + (str(x.after) ? '<p>' + T(x.after) + '</p>' : '<p class="is-empty">Still to be written by a person</p>') + '</div></div>' +
+          (x.source ? '<p class="chg-s">' + T('Source: ' + x.source) + '</p>' : '') + '</div>';
+      }).join('') + '</section>');
+      // list_changed_since_sweep: a line you approved was refused because its own value changed on the list since
+      // the sweep. Said beside the refused line: the one whose reason speaks of a change, else every refused line.
+      var chg = !!d.list_changed_since_sweep, byWhy = rf.filter(function (x) { return x.changed === true || /chang/i.test(str(x.why)); });
+      var CHG = 'Not applied: this value changed on the list since the sweep.';
+      if (chg && !rf.length) h.push('<div class="warnbox" role="alert">' + ICON.warn + '<div>' + T('A value you approved changed on the list since the sweep, so it is not applied.') + '</div></div>');
+      if (rf.length) h.push('<section class="sh-s"><h3>Lines it will not take<b>' + rf.length + '</b></h3>' + rf.map(function (x) {
+        var said = chg && (byWhy.length ? byWhy.indexOf(x) >= 0 : true);
+        return '<div class="chg"><p class="chg-t">' + T(titleOf(pv.key, x.item) || x.item || '') + '</p>' + (said ? '<p class="err"><b>' + T(CHG) + '</b>' + (str(x.why) ? T(x.why) : '') + '</p>' : '<p class="err">' + T(x.why || '') + '</p>') + '</div>';
+      }).join('') + '</section>');
+      var u = +d.undecided || 0, no = +d.said_no || 0;
+      h.push('<p class="sh-n">' + T((u ? plural(u, 'line') + ' not answered yet: they stay open for later.' : 'Every line is answered.') + (no ? ' ' + no + ' answered no: they change nothing.' : '')) + '</p>');
+      if (d.text) h.push('<details class="sh-tx"><summary>' + ICON.chev + 'The whole preview as text</summary><div class="txt">' + lines(d.text) + '</div></details>');
+      var f = [];
+      if (pv.aerr) f.push('<p class="err" role="alert"><b>Not applied</b>' + T(pv.aerr) + '</p>', '<button type="button" class="btn" data-act="preview" data-key="' + esc(pv.key) + '">See the preview again</button>');
+      if (!S.canApply) f.push('<p class="ft-l">' + T(LINE_ELSEWHERE) + '</p>');
+      else if (!ch.length) f.push('<p class="ft-l">' + T('Nothing approved to apply yet.') + '</p>');
+      f.push('<button type="button" class="btn" data-act="sheet-close">Close</button>');
+      if (S.canApply && ch.length && !e.applied && !pv.aerr) f.push('<button type="button" class="btn pri" data-act="apply"' + (pv.applying ? ' disabled' : '') + '>' + (pv.applying ? 'Applying...' : 'Apply ' + ch.length + ' approved change' + (ch.length === 1 ? '' : 's')) + '</button>');
+      h.push('<div class="sh-f">' + f.join('') + '</div>');
+    }
+    $('sheet-in').innerHTML = h.join('');
+  }
+  var sheetFrom = null;
+  function sheetOpen(mode) {
+    sheetFrom = document.activeElement;
+    S.sheet = mode || 'pv'; S.clearAsk = false; S.copied = 0;
+    if (S.sheet === 'pv') sheetDraw(); else sendDraw();
+    $('sheet').hidden = false;
+    ['main', 'foot', 'hdr'].forEach(function (k) { $(k).inert = true; });
+    HTML.style.overflow = 'hidden';
+    $('sheet-in').scrollTop = 0;
+    try { $('sheet-in').focus({ preventScroll: true }); } catch (x) { $('sheet-in').focus(); }
+  }
+  function sheetClose() {
+    if ($('sheet').hidden) return;
+    $('sheet').hidden = true; S.sheet = ''; S.clearAsk = false; S.copied = 0;
+    ['main', 'foot', 'hdr'].forEach(function (k) { $(k).inert = false; });
+    HTML.style.overflow = '';
+    if (S.pv && S.pv.done) { var dk = S.pv.key; S.pv = null; headDraw(dk); }
+    footDraw();
+    var to = sheetFrom && document.contains(sheetFrom) ? sheetFrom : $('foot').querySelector('.btn') || $('list');
+    try { to.focus({ preventScroll: true }); } catch (x) { /* nothing to return to */ }
+  }
+
+  /* -------------------------------------------------------------- coming back: read again, quietly */
+  function quietIndex() {
+    if (!S.idx) return Promise.resolve();
+    return loadIndex().then(function (r) {
+      if (r.src !== S.src) return;
+      var keep = S.idx.runs; setIndex(r);
+      // the entries a run read filled in stay, the index's own fields win
+      S.idx.runs = S.idx.runs.map(function (e) { var o = keep.filter(function (k) { return k.key === e.key; })[0], n = {}, k; if (o) for (k in o) n[k] = o[k]; for (k in e) n[k] = e[k]; return n; });
+    }, function () { /* keep what we have */ });
+  }
+  var refreshing = false;
+  function refresh() {
+    if (!S.built || refreshing) return;
+    if (!S.idx || S.state === 'down') { S.built = false; start(); return; }
+    var sig = JSON.stringify([S.idx, S.runs]);
+    refreshing = true;
+    quietIndex().then(function () {
+      var keys = firstKeys(), want = {};
+      keys.forEach(function (k) { want[k] = true; });
+      Object.keys(S.open).forEach(function (k) { if (entry(k)) want[k] = true; });
+      S.cur = {}; keys.forEach(function (k) { S.cur[k] = true; });
+      return Promise.all(Object.keys(want).map(function (k) { return loadRun(k).catch(function () { /* keep */ }); }));
+    }).then(function () {
+      refreshing = false;
+      if (JSON.stringify([S.idx, S.runs]) === sig) { postCount(); return; }
+      var a = document.activeElement;
+      if (a && a.tagName === 'TEXTAREA') { kindsDraw(); footDraw(); postCount(); return; }   // never pull a field from under his thumb
+      bars();
+      if (!S.idx.runs.length) { S.state = 'empty'; emptyDraw(); }
+      else { S.state = ''; kindsDraw(); topDraw(); listKeep(function () { listDraw(); }); }
+      whoDraw(); pickView(); footDraw(); postCount();
+    });
+  }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) refresh(); });
+
+  /* -------------------------------------------------------------- one listener for every control */
+  document.addEventListener('click', function (ev) {
+    var wb = ev.target.closest('#who [data-by]');
+    if (wb) { setBy(wb.getAttribute('data-by')); return; }
+    var kb = ev.target.closest('.kb[data-kind]');
+    if (kb) { setKind(kb.getAttribute('data-kind')); return; }
+    var b = ev.target.closest('[data-act]'); if (!b || b.disabled) return;
+    var act = b.getAttribute('data-act'), card = b.closest('.it'), key = card ? card.getAttribute('data-key') : b.getAttribute('data-key'), item = card ? card.getAttribute('data-item') : '';
+    var uid = card ? card.getAttribute('data-uid') : '';
+    switch (act) {
+      case 'answer':
+        var a = b.getAttribute('data-a');
+        if (a === 'edit') { var it = findItem(key, item); S.edit[uid] = { v: str(it && it.proposed) }; delete S.err[uid]; cardDraw(uid, card, 'textarea[data-in="edit"]'); }
+        else decide(key, item, a, '', card);
+        break;
+      case 'edit-save': if (S.edit[uid]) decide(key, item, 'edit', S.edit[uid].v.trim(), card); break;
+      case 'edit-cancel': delete S.edit[uid]; cardDraw(uid, card, '[data-act="answer"]'); break;
+      case 'note': S.note[uid] = { open: true, v: '' }; cardDraw(uid, card, 'textarea[data-in="note"]'); break;
+      case 'undo': decide(key, item, '', '', card); break;
+      case 'more': S.more[uid] = true; cardDraw(uid, card, '[data-act="ruling"]'); break;
+      case 'expand': S.exp[uid] = !S.exp[uid]; cardDraw(uid, card, '[data-act="expand"]'); break;
+      case 'desc': S.desc[uid] = !S.desc[uid]; cardDraw(uid, card, '[data-act="desc"]'); break;
+      case 'ruling': ruling(key, item, false, card); break;
+      case 'ruling-commit': ruling(key, item, true, card); break;
+      case 'ruling-cancel': delete S.rul[uid]; cardDraw(uid, card, '[data-act="ruling"]'); break;
+      case 'open-run': openRun(key); break;
+      case 'next':
+        var nfk = b.getAttribute('data-fk'), had = (S.lim[nfk] || 20);
+        S.lim[nfk] = had + 20;
+        listKeep(function () { listDraw(); });
+        var cardsIn = null; Array.prototype.forEach.call(document.querySelectorAll('[data-gfk]'), function (x) { if (x.getAttribute('data-gfk') === nfk) cardsIn = x; });
+        var nth = cardsIn && cardsIn.children[had]; if (nth) { nth.setAttribute('tabindex', '-1'); try { nth.focus({ preventScroll: true }); } catch (x) { /* old browsers */ } }
+        pickView(); footDraw();
+        break;
+      case 'show-run': S.runOpen[key] = true; listKeep(function () { listDraw(); }); var sh = document.querySelector('.run[data-key="' + cssq(key) + '"] .grp'); if (sh) { sh.setAttribute('tabindex', '-1'); sh.focus({ preventScroll: true }); } pickView(); break;
+      case 'preview': preview(key); break;
+      case 'apply': apply(); break;
+      case 'sheet-close': sheetClose(); break;
+      case 'send': if (S.local) sheetOpen('send'); break;
+      case 'share': sendShare(); break;
+      case 'copy': sendCopy(); break;
+      case 'clear-ask': S.clearAsk = true; sendRedraw('[data-act="clear-no"]'); break;
+      case 'clear-no': S.clearAsk = false; sendRedraw('[data-act="clear-ask"]'); break;
+      case 'clear-yes': clearAll(); break;
+      case 'older-show': if (S.local && S.older.length) sheetOpen('older'); break;
+      case 'older-clear': S.olderAsk = true; notesDraw(); var oc = $('notes').querySelector('[data-act="older-clear-no"]'); if (oc) oc.focus(); break;
+      case 'older-clear-no': S.olderAsk = false; notesDraw(); break;
+      case 'older-clear-yes': olderClear(); notesDraw(); if (S.sheet === 'older') sheetClose(); break;
+      case 'retry': S.built = false; $('main').hidden = true; start(); break;
+    }
+  });
+  document.addEventListener('input', function (ev) {
+    var t = ev.target, card = t.closest && t.closest('.it'); if (!card) return;
+    var w = t.getAttribute('data-in'), uid = card.getAttribute('data-uid');
+    var twins = Array.prototype.filter.call(document.querySelectorAll('.it[data-uid="' + cssq(uid) + '"]'), function (c) { return c !== card; });
+    if (w === 'edit' && S.edit[uid]) {
+      S.edit[uid].v = t.value;
+      // the other copies of the same line show the same words and the same Save state
+      [card].concat(twins).forEach(function (c) {
+        var ta = c.querySelector('textarea[data-in="edit"]'); if (ta && ta !== t) ta.value = t.value;
+        var s = c.querySelector('[data-act="edit-save"]'); if (s) s.disabled = !t.value.trim() || !!S.busy[uid] || !canAct(entryOr(c.getAttribute('data-key')));
+      });
+    } else if (w === 'note' && S.note[uid]) {
+      S.note[uid].v = t.value;
+      twins.forEach(function (c) { var ta = c.querySelector('textarea[data-in="note"]'); if (ta) ta.value = t.value; });
+    }
+  });
+  document.addEventListener('toggle', function (ev) {
+    var d = ev.target; if (!d.getAttribute) return;
+    if (d.getAttribute('data-ev')) { S.ev[d.getAttribute('data-ev')] = d.open; return; }
+    if (!d.getAttribute('data-fold')) return;
+    S.fold[d.getAttribute('data-fold')] = !d.open;
+    if (d.open && (d.classList.contains('grp') && !d.querySelector('.it, .none') || d.classList.contains('spent') && !d.querySelector('.it') || d.classList.contains('sweeps') && !d.querySelector('.run, .orow'))) { var fid = d.getAttribute('data-fold'); listKeep(function () { listDraw(); }); var nd = document.querySelector('details[data-fold="' + cssq(fid) + '"] .it, details[data-fold="' + cssq(fid) + '"] .run'); if (nd) { nd.setAttribute('tabindex', '-1'); try { nd.focus({ preventScroll: true }); } catch (x) { /* old browsers */ } } }
+    else if (d.classList.contains('morex') && d.open && !d.querySelector('.grp')) { listKeep(function () { listDraw(); }); var m = document.querySelector('.morex .grp'); if (m) { m.setAttribute('tabindex', '-1'); try { m.focus({ preventScroll: true }); } catch (x) { /* old browsers */ } } }
+    pickView();
+  }, true);
+  /* a picture that does not load says so in its frame */
+  document.addEventListener('error', function (ev) {
+    var t = ev.target; if (!t || t.tagName !== 'IMG') return;
+    var f = t.closest('.pic-f'); if (f) f.classList.add('is-err');
+  }, true);
+  var ticking = false;
+  window.addEventListener('scroll', function () { if (ticking) return; ticking = true; requestAnimationFrame(function () { ticking = false; pickView(); }); }, { passive: true });
+  window.addEventListener('resize', function () { pickView(); footDraw(); hdrFit(); clampCheck(document); });
+
+  /* -------------------------------------------------------------- the header: the name on one line or not at all */
+  function hdrFit() {
+    var cell = document.querySelector('.hbw'), hb = document.querySelector('.hb'), h = $('hdr');
+    if (!cell || !hb) return;
+    h.classList.remove('no-t');
+    if (hb.offsetWidth > cell.clientWidth + 0.5) h.classList.add('no-t');
+  }
+  hdrFit();
+  window.addEventListener('load', hdrFit);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { hdrFit(); footDraw(); clampCheck(document); });
+
+  /* -------------------------------------------------------------- the entrance, as the dashboard's */
+  var ENT = { wait: 0, done: 0 };
+  var PICTURE = /Headless/.test(navigator.userAgent) && !/[?&]motion=1\b/.test(location.search + (LAYER ? (function () { try { return window.parent.location.search; } catch (e) { return ''; } })() : ''));
+  function entranceStart() {
+    if (PICTURE) return;
+    if (!LAYER) { entrancePlay(); return; }
+    entranceReset();
+    var t0 = Date.now();
+    clearInterval(ENT.wait);
+    ENT.wait = setInterval(function () {
+      if (!HTML.classList.contains('is-pre')) { clearInterval(ENT.wait); return; }
+      if (Date.now() - t0 >= 1500 && frameSeen()) { clearInterval(ENT.wait); entrancePlay(); }
+    }, 250);
+  }
+  function frameSeen() {
+    try {
+      var el = window.frameElement; if (!el || !el.getClientRects().length) return false;
+      for (; el && el.nodeType === 1; el = el.parentElement) {
+        var cs = el.ownerDocument.defaultView.getComputedStyle(el);
+        if (cs.visibility === 'hidden' || cs.display === 'none' || +cs.opacity < 0.05) return false;
+      }
+      return true;
+    } catch (e) { return true; }
+  }
+  function entranceReset() {
+    if (PICTURE) return;
+    clearTimeout(ENT.done); HTML.classList.remove('is-play'); HTML.classList.add('is-pre');
+  }
+  function entrancePlay() {
+    clearInterval(ENT.wait); clearTimeout(ENT.done);
+    if (PICTURE || RM.matches) { HTML.classList.remove('is-pre', 'is-play'); return; }
+    HTML.classList.remove('is-play'); HTML.classList.add('is-pre');
+    void HTML.offsetWidth;
+    HTML.classList.remove('is-pre'); HTML.classList.add('is-play');
+    ENT.done = setTimeout(function () { HTML.classList.remove('is-play'); }, 700);
+  }
+
+  /* -------------------------------------------------------------- the layer over the map */
+  function tell(msg) { if (!LAYER) return; try { window.parent.postMessage(msg, location.origin); } catch (e) { /* the map page is gone */ } }
+  function postCount() { if (S.idx) tell({ vdmApprove: 'count', waiting: oneTotal() }); }
+  document.addEventListener('click', function (ev) {
+    if (!LAYER || ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+    var a = ev.target.closest('a[data-back]'); if (!a) return;
+    ev.preventDefault(); tell({ vdmApprove: 'close' });
+  });
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key !== 'Escape' || ev.defaultPrevented) return;
+    if (!$('sheet').hidden) { ev.preventDefault(); sheetClose(); return; }
+    if (LAYER) { ev.preventDefault(); tell({ vdmApprove: 'close' }); }
+  });
+  window.addEventListener('message', function (ev) {
+    if (!LAYER || ev.origin !== location.origin || !ev.data) return;
+    if (ev.data.vdmApprove === 'hidden') { sheetClose(); entranceReset(); return; }
+    if (ev.data.vdmApprove !== 'shown') return;
+    entrancePlay();
+    refresh();
+    try { window.focus(); } catch (e) { /* keys reach the page once it is clicked */ }
+  });
+
+  start();
+})();

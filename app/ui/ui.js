@@ -1180,7 +1180,7 @@
      value). Dev mode is remembered in this browser (localStorage 'vdm-dev' = '1'), <html> carries the class vdm-dev while
      it is on, and each flip by the door or the address sends window event 'vdm-dev' with detail { on: true | false }
      (after the class and the stored value are set).
-     In dev mode only, one more button, "Approvals", sits under "Project Dashboard" (out of dev mode it does not exist in
+     In dev mode only, one more button, "Dev mode" (the owner, 2026-12-22; it said "Approvals"), sits under "Project Dashboard" (out of dev mode it does not exist in
      the page). Its number: from window.VDMApprovals.waiting, the window event 'vdm-approvals' { detail: { waiting: n } },
      the approvals page's own { vdmApprove: 'count', waiting: n } message, and, whenever dev mode comes on, the answer of
      /api/approve/index on this origin (the sum of runs[].waiting when ok is true; any failure shows no number, quietly).
@@ -1195,9 +1195,11 @@
      does not exist: the clicks and the chord do nothing, the stored value is neither read nor written, <html> never gets
      vdm-dev, no Approvals button is made, #approve and ?dev= are ignored, nothing is ever asked of /api/, and no "Added"
      mark shows. Without the flag (this Mac) everything below works as built. */
-  var PUBLIC = window.VDM_PUBLIC === true;
+  /* One exception (owner, 2026-12-22): a published copy made WITH the approvals page also sets window.VDM_APPROVE = true.
+     The door then works there too, and the count is read from that copy's own files; nothing is asked of /api/. */
+  var PUBLIC = window.VDM_PUBLIC === true && window.VDM_APPROVE !== true;
   var DEV_KEY = 'vdm-dev', DEV = false, devTaps = [], devNoteEl = null, devNoteT = 0, apprA = null, apprN = null;
-  var APPR = new URL('../../approve/', ASSETS).href, APPR_COUNT = '/api/approve/index';
+  var APPR = new URL('../../approve/', ASSETS).href, APPR_COUNT = window.VDM_PUBLIC === true ? APPR + 'data/index.json' : '/api/approve/index';
   var APR = { el: null, fr: null, open: false, pushed: false, ready: false, paused: false, told: false, tm: 0, tm2: 0 };
   function devStored() { try { return localStorage.getItem(DEV_KEY) === '1'; } catch (e) { return false; } }
   function devStore(on) { try { if (on) localStorage.setItem(DEV_KEY, '1'); else localStorage.removeItem(DEV_KEY); } catch (e) { /* storage blocked: this visit only */ } }
@@ -1248,12 +1250,13 @@
   function apprShowN() {
     if (!apprA) return; var b = apprA.querySelector('.vdm-appr-n'), n = apprCount();
     b.hidden = n == null; b.textContent = n == null ? '' : String(Math.round(n));
-    apprA.setAttribute('aria-label', n == null ? 'Approvals' : 'Approvals, ' + Math.round(n) + ' waiting');
+    apprA.setAttribute('aria-label', n == null ? 'Dev mode' : 'Dev mode, ' + Math.round(n) + ' waiting for approval');
   }
   function apprFetch() {
     if (!window.fetch) return;
     fetch(APPR_COUNT, { cache: 'no-store', credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
       if (!d || d.ok !== true || !Array.isArray(d.runs)) return;
+      if (apprValid(d.waiting_total)) { if (!apprValid(apprN)) apprSetN(d.waiting_total); return; }   // the one total, each thing counted once
       var n = 0; d.runs.forEach(function (r) { var w = r ? +r.waiting : 0; if (isFinite(w) && w > 0) n += w; });
       apprSetN(n);
     }).catch(function () { /* no count service (tonight there is none): no number, nothing printed */ });
@@ -1262,7 +1265,7 @@
   function apprButton() {
     if (apprA || !root) return; var dash = root.querySelector('.vdm-dash'); if (!dash) return;
     var a = document.createElement('a'); a.className = 'vdm-appr'; a.href = APPR;
-    a.innerHTML = '<span>Approvals</span><span class="vdm-appr-n" aria-hidden="true" hidden></span>';
+    a.innerHTML = '<span>Dev mode</span><span class="vdm-appr-n" aria-hidden="true" hidden></span>';
     a.addEventListener('pointerenter', apprBuild); a.addEventListener('focus', apprBuild);
     a.addEventListener('click', function (e) {
       if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -1275,9 +1278,9 @@
   function apprBuild() {
     if (APR.el || !DEV) return;
     var el = document.createElement('div'); el.className = 'vdm-approvelayer is-loading'; el.hidden = true;
-    el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Approvals');
-    el.innerHTML = '<p class="vdm-approvelayer-wait">Opening approvals</p>';
-    var fr = document.createElement('iframe'); fr.title = 'Approvals'; fr.src = APPR + 'index.html?layer=1';
+    el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Dev mode');
+    el.innerHTML = '<p class="vdm-approvelayer-wait">Opening dev mode</p>';
+    var fr = document.createElement('iframe'); fr.title = 'Dev mode'; fr.src = APPR + 'index.html?layer=1';
     el.appendChild(fr); document.body.appendChild(el); APR.el = el; APR.fr = fr;
   }
   function apprOpen(fromHistory, noPause) {

@@ -33,10 +33,10 @@ VDMModels.define('90006', {
   status: 'Under Construction',
   clear: 70,
   rot: 0,
-  offset: [88, 264],
-  note: 'PLACEHOLDER, not the design. The record\'s map point is about 270 m south-west of the site; the model stands where ' +
-    'the state\'s own geotechnical report puts its test line on the building\'s parcel (36.1551, -115.2268), 88 m east ' +
-    'and 264 m north of the point. Size from the same report: a footprint of about 82,332 square feet (7,650 square ' +
+  offset: [0, 0],                       // the list's point was moved onto the site on 2026-12-21 (change log M-001); before that this was [88, 264]
+  note: 'PLACEHOLDER, not the design. The model stands where the state\'s own geotechnical report puts its test line on the ' +
+    'building\'s parcel (36.1551, -115.2268); the list\'s map point was moved there on 2026-12-21 (it had been about ' +
+    '270 m to the south-west). Size from the same report: a footprint of about 82,332 square feet (7,650 square ' +
     'metres), four storeys; drawn as one 102 x 75 m block, 19 m tall (four hospital floors of about 4.75 m), with faint ' +
     'lines at the floors. Assumed: the block centred on the test line and square to the street grid. The architect\'s ' +
     'branching wings are not drawn because their plan could not be read; when it can, the real model replaces this.',

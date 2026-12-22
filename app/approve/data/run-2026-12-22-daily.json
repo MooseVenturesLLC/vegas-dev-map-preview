@@ -1,0 +1,37 @@
+{
+ "key": "2026-12-22/daily",
+ "sweep": "daily",
+ "title": "New projects found by the morning sweep of 2026-12-22",
+ "date": "2026-12-22",
+ "result": "SWEEP FAILED at read-first-1",
+ "message": "Claude stopped with an error (exit code 1) during read-first-1. Its words: You've hit your Fable limit · resets 6pm (America/Los_Angeles). Trying again at once would not help, so the run stops here.",
+ "finished": "2026-12-22 08:26",
+ "from": "the in-house computer",
+ "judged": false,
+ "counts": {
+  "belongs": 0,
+  "borderline": 0,
+  "does not belong": 0,
+  "not confirmed": 0
+ },
+ "waiting": 0,
+ "decided": 0,
+ "groups": [
+  {
+   "group": "Confirmed by a second reader",
+   "count": 0,
+   "about": "Confirmed by a second reader; not judged against your standard this time.",
+   "folded": false,
+   "read_only": false
+  },
+  {
+   "group": "Not confirmed by a second reader",
+   "count": 0,
+   "about": "A second reader did not confirm what and where, so these are leads only.",
+   "folded": false,
+   "read_only": false
+  }
+ ],
+ "ok": true,
+ "items": []
+}
