@@ -10,8 +10,10 @@ VDMModels.define('3816', {
   note: 'The rendering shows a white parking structure of open decks lit by cool LED light, with tall yellow screen ' +
     'panels covered in black dots of many sizes (one at each end, wrapping the corner, and a wide one in the middle), each ' +
     'carrying the name in white on a black box, light poles on the top deck, and in front a low white building with a ' +
-    'glass front over a planted car park. Reported (Fox5 and KSNV, December 2026): more than 1,300 stalls, ten stories, ' +
-    'ground broken on 8 December 2026, completion early 2028, on Paradise Road just south of Tropicana Avenue. Assumed: ' +
+    'glass front over a planted car park. Reported (NVBEX, 2026-12-11, read 2026-12-22): "The 10-story garage" at ' +
+    '"5030 Paradise Road" will "accommodate 1,327 vehicles", ground broken on 8 December, "expected to open in early ' +
+    '2028"; the model stands by the record\'s map point on Paradise Road (not checked against the county\'s ' +
+    'address points). Assumed: ' +
     'about 110 x 44 m and 31 m (10 decks of 3.1 m, about 130 stalls a deck), the long side along Paradise Road, about 10 ' +
     'degrees off north; the west face (the one the map shows) carries the same panels as the road face; the white ' +
     'building 46 x 30 m and 7.5 m.',

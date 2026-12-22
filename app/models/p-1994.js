@@ -1,8 +1,12 @@
 /* Widening of the 215 Project (id 1994), Transportation, Under Construction. Picture: _photos/1994/gallery-1.jpg (a plan
-   diagram of the diverging diamond at Green Valley Parkway). Research: the diamond is rebuilt on the existing bridge, the 215
-   gains lanes each way between St. Rose Parkway and Stephanie Street, and a pedestrian bridge is going up over Green Valley
-   Parkway at Village Walk Drive (FOX5, 2026-10-21). Geometry: the real roads from the OpenStreetMap data the city layer draws
-   (z14 tiles, read 2026-12-18), in local metres round the map point (x east, y north). */
+   diagram of the diverging diamond at Green Valley Parkway). Research (read 2026-12-22): the project's own page
+   (https://henderson215.com/overview/): "Widen I-215 from Pecos Road to Stephanie Street", "adding two lanes in each
+   direction", "conversion of the Green Valley Pkwy bridge over I-215 into a diverging diamond interchange", "a new
+   pedestrian bridge will be built over Green Valley Pkwy. at Village Walk Dr." (its design "Subject to Change"); the
+   RTC's page (https://www.seeingorangenv.com/henderson-215-project/) says the same. Walls: retaining walls about 97
+   percent and sound walls about 85 percent complete, October 2026 (search summary of the Review-Journal's Road Warrior
+   column; that site refuses our reader). Geometry: the real roads from the OpenStreetMap data the city layer draws (z14
+   tiles, read 2026-12-18), in local metres round the map point (x east, y north). */
 VDMModels.define('1994', {
   name: 'Widening of the 215 Project',
   archetype: 'transport (freeway widening and interchange works)',
@@ -10,20 +14,19 @@ VDMModels.define('1994', {
   clear: 0,
   rot: 0,
   note: 'The freeway, the parkway and its bridge are drawn by the city layer from the map, which already shows the new ' +
-    'crossover layout. Research: "We didn\'t have to widen the bridge. We didn\'t have to take it down" (City of Henderson, ' +
-    'FOX5 2026-10-21); the widening adds "two travel lanes in each direction, plus new LED lighting"; the city "is building a ' +
-    'pedestrian bridge at Village Walk Drive, over Green Valley Parkway"; "A lot of the improvements are very visual, there ' +
-    'are walls going up" (same report, at the halfway point); completion "by April 2028". Modelled: only the new work, on ' +
+    'crossover layout. Research: the project widens the 215 from Pecos Road to Stephanie Street, "adding two lanes in each ' +
+    'direction", converts "the Green Valley Pkwy bridge over I-215 into a diverging diamond interchange" and builds "a new ' +
+    'pedestrian bridge ... over Green Valley Pkwy. at Village Walk Dr." (henderson215.com, read 2026-12-22); retaining and ' +
+    'sound walls were going up in October 2026 (search summary of the Review-Journal). Modelled: only the new work, on ' +
     'the real geometry: the two stretches of new freeway lane the map marks as under construction (base course, concrete ' +
-    'barriers, the new walls part built, machines, site lights), new LED high masts, signal masts at the two crossovers on ' +
+    'barriers, the new walls part built, machines, site lights), signal masts at the two crossovers on ' +
     'the bridge, and the pedestrian bridge over the parkway (stair and lift towers up, main girder set, deck not yet roofed). ' +
     'The crossover signals stand on the bridge deck (8 m, as the city layer draws it). Assumed: the pedestrian bridge design (none is published): a 64 m steel box girder 7.5 m above the road between two ' +
-    'concrete towers; walls 4 m high.',
+    'concrete towers; walls 4 m high; how far each part has gone.',
   build: function (K, info) {
     var R = K.begin(info, { color: '#f2f4ff', material: 'precast' });
     var PI = Math.PI, uc = R.status === 'uc';
     var Lc = R.L.concrete(.04, '#c9c3b8'), Lbase = R.L.concrete(.01, '#6e675c'), Lkr = R.L.concrete(.06, '#d8d4cc'), Lwall = R.L.concrete(.05, '#cbbfa8');
-    var Lpole = R.L.paint('#8a8c90', .04), Lamp = R.L.light('#f6f4ee', 2.2);
     function side(pts, d) { return R.sidePts(pts, d); }
     function len(pts) { var l = 0; for (var i = 1; i < pts.length; i++) l += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return l; }
 
@@ -42,12 +45,6 @@ VDMModels.define('1994', {
       R.site(K.orient(K.clean(side(W, 9).concat(side(W, -8).reverse())), true), { pad: false, halo: .07 });
     });
     if (uc) { R.machine('excavator', -330, -46, .4); R.floodlight(-220, -2, { h: 12, aim: -PI / 2, k: .12 }); R.floodlight(250, 92, { h: 12, aim: -PI / 2, k: .12 }); }
-
-    /* ---- new LED high masts along the freeway median ---- */
-    [[-600, -100], [-380, -60], [-170, -22], [220, 50], [430, 86]].forEach(function (q) {
-      R.member([q[0], q[1], 0], [q[0], q[1], 24], .5, .5, Lpole);
-      [0, PI / 2, PI, 3 * PI / 2].forEach(function (a) { R.box(q[0] + Math.cos(a) * 1.1, q[1] + Math.sin(a) * 1.1, 23.4, .9, .5, .3, a, Lamp, Lamp); });
-      R.glow(q[0], q[1], .2, 40, 26, .16, '#f4f2ec', .07); });
 
     /* ---- the diverging diamond: signal mast arms at the two crossovers on the bridge (on the bridge deck, 8 m, as the city layer draws it) ---- */
     [[-24, 20, -.15], [16, -22, -.15]].forEach(function (m) { var x = m[0], y = m[1], H = 8.3;

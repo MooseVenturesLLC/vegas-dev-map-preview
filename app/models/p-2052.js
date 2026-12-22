@@ -1,55 +1,57 @@
-/* Greenlink Nevada, Las Vegas Area Portion (id 2052), Non-Tourism, Under Construction. Pictures: _photos/2052/hero.jpg (the
-   Greenlink logo by NV Energy), _photos/2052/gallery-1.jpg (a map of Nevada: Greenlink West 525 kV from the Northwest
-   Substation at Las Vegas to Yerington, Greenlink North across the state). Research (see notes-E.md): the Las Vegas segment
-   runs from the Northwest Substation to the Harry Allen Substation, on the valley's north-west edge; the federal plan of
-   development lists 525 kV steel monopole and steel pole H-frame structures. */
+/* Greenlink Nevada, Las Vegas Area Portion (id 2052): the honest placeholder. No layout is
+   published; the detailed version is in the history (commit 497055a). Its source: the federal Plan of Development for Greenlink West (revision 1,
+   2021-07-30, blm.gov, read 2026-12-22): the Northwest Substation expansion of 17 acres with its listed equipment; the new
+   Harry Allen line and the start of the Amargosa line; tangent structures "between 100 feet and 180 feet tall"; the
+   substation's amplifier site at 36.334624, -115.330804. No yard plan or structure design is published. */
+(function () { if (window.DevKit) { DevKit.noCrane = DevKit.noCrane || {}; DevKit.noCrane['2052'] = 1; } })();
+(function () {
+/* THE PLACEHOLDER (one kind for the whole map; the same code as p-3231.js and p-90006.js, with one addition: rotDeg, the
+   model's own rot, so the faces toward the low sun are found in true map directions): a clean massing in a quiet
+   blue-grey tone, matte; faint lines at the heights the record supports; a thin line of light in the category colour round
+   the roof edge; the dashed site outline. No facade, windows or signs: it does not pretend to be the design. */
+function vdmPlaceholder(R, K, ring, H, floors, rotDeg) {
+  var ra = -(rotDeg || 0) * Math.PI / 180, sun = [-.92 * Math.cos(ra) - .38 * Math.sin(ra), -.92 * Math.sin(ra) + .38 * Math.cos(ra)];
+  var lineL = R.L.mat('#4c5866', .002), n = ring.length, i, j;
+  for (i = 0; i < n; i++) {
+    var a = ring[i], b = ring[(i + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, nx = dy / l, ny = -dx / l;
+    var lit = nx * sun[0] + ny * sun[1];
+    var alb = lit > .2 ? '#62758a' : (lit > -.2 ? '#6e7c8c' : '#83878c');
+    R.walls([a, b], 0, H, R.L.mat(alb, .002), 0, 0, true);
+    for (j = 0; j < floors.length; j++) { var o = .06; R.member([a[0] + nx * o, a[1] + ny * o, floors[j]], [b[0] + nx * o, b[1] + ny * o, floors[j]], .08, .12, lineL); }
+    R.member([a[0], a[1], H], [b[0], b[1], H], .45, .45, R.L.light(R.cat, 1.4));
+  }
+  R.cap(ring, [], H, R.L.mat('#7a8692', .002));
+}
+/* flat ground the project paves or fills (an apron, a yard, a module field), in a darker shade of the same quiet tone, with the category
+   light round its edge; and a mast at a published height (a power line structure), in the same tone */
+function vdmFlat(R, K, ring, h) {
+  R.pad(ring, { color: '#3c434c', feather: 3, alpha: .9 });                 // lies on the ground, whatever its slope
+  for (var i = 0; i < ring.length; i++) { var a = ring[i], b = ring[(i + 1) % ring.length]; R.member([a[0], a[1], h], [b[0], b[1], h], .35, .35, R.L.light(R.cat, 1.2)); }
+}
+function vdmMast(R, x, y, h) {
+  R.member([x, y, 0], [x, y, h], 1.4, 1.4, R.L.mat('#6e7c8c', .002));
+  R.member([x, y, h], [x, y, h + .5], 1.6, 1.6, R.L.light(R.cat, 1.4));
+}
 VDMModels.define('2052', {
   name: 'Greenlink Nevada - Las Vegas Area Portion',
-  archetype: 'infrastructure (transmission line works: a staging yard)',
+  archetype: 'placeholder',
   status: 'Under Construction',
   clear: 0,
   rot: 0,
-  note: 'The map point stands in a commercial block in the west valley, far from the line itself (the Las Vegas segment ' +
-    'runs from the Northwest Substation to the Harry Allen Substation on the valley\'s north-west edge), so no tower is ' +
-    'drawn here: a line of towers through these streets would be invented. Modelled instead as the modest, typical trace ' +
-    'of the work in town: a fenced staging yard on the open parking east of the buildings, about 46 x 56 m, with ' +
-    'conductor reels, galvanised steel monopole sections laid out (the plan of development names steel monopoles), a ' +
-    'boom truck, pickups, a site cabin and work lights. Nothing at the point is cleared. Sizes are assumed.',
+  offset: [-9193, 21065],
+  note: 'PLACEHOLDER, not a design: the expansion yard of the published 17 acres (drawn 280 x 245 m) as flat ground in the ' +
+    'placeholder tone, round the plan\'s point for the substation (36.3346, -115.3308); the equipment the plan lists has no ' +
+    'published layout and is not drawn. The two new lines are shown by two masts each at 140 ft (43 m, the middle of the ' +
+    'published 100 to 180 ft), leaving east-north-east toward Harry Allen and west-north-west toward Amargosa Valley ' +
+    '(directions assumed). The list\'s map point lies about 23 km to the south-east, in town.',
   build: function (K, info) {
-    var R = K.begin(info, { color: '#eef0f4' });
-    var PI = Math.PI, i, cx = 96, cy = 6;
-    var Lgalv = R.L.paint('#b4b8be', .12), Lwood = R.L.paint('#7a5a3c', .05), Lreel = R.L.paint('#6a4e34', .04);
-
-    var yard = K.rect(cx, cy, 46, 56, 0);
-    R.cap(yard, [], .1, R.L.concrete(.02, '#6e685e'));
-    R.hoarding(yard, { h: 2.0, spacing: 14, color: '#3a4450' });
-
-    /* conductor reels standing on their rims, axis east-west */
-    function reel(x, y, r, w) {
-      R.pipe([x - w / 2 + .15, y, r + .25], [x + w / 2 - .15, y, r + .25], r * .8, Lreel, { seg: 16 });
-      [-1, 1].forEach(function (e) { R.pipe([x + e * (w / 2 - .12), y, r + .25], [x + e * w / 2, y, r + .25], r + .25, Lwood, { seg: 18, caps: true }); });
-    }
-    for (i = 0; i < 6; i++) reel(cx - 14 + (i % 3) * 5.5, cy + 16 - Math.floor(i / 3) * 6.5, 1.9, 2.4);
-
-    /* tapered galvanised monopole sections laid on timber dunnage */
-    function section(x, y, len, r0, r1) {
-      var n = 4; for (var k = 0; k < n; k++) { var a = x - len / 2 + k * len / n, b = a + len / n, rr = r0 + (r1 - r0) * (k + .5) / n;
-        R.pipe([a, y, r0 + .3], [b, y, r0 + .3], rr, Lgalv, { seg: 14, caps: k === 0 || k === n - 1 }); }
-      [-len * .3, len * .3].forEach(function (d) { R.box(x + d, y, 0, .3, 3, .3, 0, Lwood, Lwood); });
-    }
-    section(cx + 2, cy - 4, 24, 1.05, .8); section(cx + 2, cy - 8, 24, .95, .7); section(cx + 4, cy - 12, 20, .8, .6); section(cx + 4, cy - 16, 20, .8, .6);
-    section(cx - 2, cy - 20, 22, 1.0, .75);
-
-    /* a boom truck lifting a section, pickups, the cabin, the lights */
-    R.machine('truck', cx + 14, cy + 14, -PI / 2, { color: '#e8e6e0' });
-    R.member([cx + 14, cy + 12, 3.2], [cx + 6, cy + 4, 14], .5, .6, R.L.paint('#d8b020', .1));
-    R.member([cx + 6, cy + 4, 14], [cx + 6, cy + 4, 8], .05, .05, R.L.paint('#888', .02));
-    [[cx - 16, cy - 22, .2], [cx - 10, cy - 22, .1]].forEach(function (q) { R.box(q[0], q[1], .3, 5.4, 2.0, 1.5, q[2], R.L.paint('#f2f2ee', .06), R.L.paint('#e8e8e4', .05)); });
-    R.box(cx + 15, cy - 20, 0, 9, 3, 2.8, PI / 2, R.L.paint('#d8d6d0', .06), R.L.paint('#8a8a86', .03));
-    R.box(cx + 13.48, cy - 20, 1.2, 4.6, .05, .9, PI / 2, R.L.light('#ffe6c4', .9));
-    [[cx - 22, cy + 27], [cx + 22, cy - 27]].forEach(function (q) { R.floodlight(q[0], q[1], { h: 8, aim: Math.atan2(cy - q[1], cx - q[0]), k: .1 }); });
-
-    R.site(yard, { feather: 6, pad: false });
+    var R = K.begin(info, { color: '#f4f6ff', material: 'precast' });
+    var W = 280, D = 245;
+    vdmFlat(R, K, K.rect(0, 0, W, D, 0), .3);
+    [[60, 16], [-60, 160]].forEach(function (q) { var a = q[1] * Math.PI / 180;
+      for (var k = 1; k <= 2; k++) vdmMast(R, q[0] + Math.cos(a) * 330 * k, D / 2 - 30 + Math.sin(a) * 330 * k, 43); });
+    R.site(K.offset(K.rect(0, 0, W, D, 0), -4), { pad: false });
     return R.finish();
   }
 });
+})();

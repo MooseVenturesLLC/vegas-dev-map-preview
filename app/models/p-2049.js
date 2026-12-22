@@ -12,9 +12,7 @@ VDMModels.define('2049', {
   clear: 0,
   rot: -47.6,
   note: 'The renderings show red centre-running bus lanes with island stations under curved light blue roofs, green bike ' +
-    'lanes and tall white lamps. Research: "Raised red concrete bus platforms, with stops placed in the center of the ' +
-    'roadway"; "Construction has introduced hundreds of new street lights"; "not scheduled for completion until August ' +
-    '2027" (FOX5, 2026-07-31); 400 new streetlights switched on in May 2026 (KTNV). The highway itself is drawn by the city ' +
+    'lanes and tall white lamps. Research: 400 new streetlights switched on in May 2026 (KTNV). The highway itself is drawn by the city ' +
     'layer from the map (its two carriageways about 32 m apart here, a 21 m median between them), so the model adds only ' +
     'the project\'s own work, in that median and along the edges: the red bus lanes, two staggered island stations on raised ' +
     'red platforms, green bike lanes painted on the outer lanes, the new tall white lamps, a bus; 270 m of the corridor ' +

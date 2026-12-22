@@ -13,7 +13,7 @@ VDMModels.define('2072', {
     'is planned to have the Arts and Cultural Center, which is expected to cost $3M"; the site "was purchased for $5M in 2024"; ' +
     'the county sought bids to demolish parts of the old buildings there; "Gensler is currently working on designs for the ' +
     'building" (nevbex.com, 2025-08-08, https://nevbex.com/2025/08/08/clark-county-redevelopment-request-for-bids/). No newer ' +
-    'design was found on 2026-12-22 (8newsnow.com refused our reader). ' +
+    'design was found on 2026-12-22. ' +
     'The rendering shows a long, low arts pavilion: at one end a two storey hall in glowing translucent panels with a ' +
     'mural of coloured circles and stripes on its lower face and a tall glass atrium beside it; in the middle an open ' +
     'court with trees and sculpture; at the other end a smaller glazed hall with a planted roof terrace reached by a ' +

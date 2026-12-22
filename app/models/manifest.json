@@ -562,11 +562,11 @@
 "description": "Harry Reid International Airport is planning a major expansion to increase capacity and improve efficiency. The project includes a Terminal 1 expansion, new multimodal centers with added parking, roadway improvements, and the renaming of Terminal 3 to Terminal 2 for clearer passenger navigation.",
 "lng": -115.150004,
 "lat": 36.085391,
-"clear": 0.0,
+"clear": 170.0,
 "rot": 0.0,
 "offset": [
-0,
-0
+-262.0,
+-113.0
 ]
 },
 {
@@ -730,8 +730,8 @@
 "clear": 0.0,
 "rot": 0.0,
 "offset": [
-0,
-0
+-9193.0,
+21065.0
 ]
 },
 {
@@ -880,8 +880,8 @@
 "clear": 0.0,
 "rot": 0.0,
 "offset": [
-40.0,
-190.0
+-130.0,
+-40.0
 ]
 },
 {
@@ -952,11 +952,11 @@
 "description": "Station Casinos is planning on building a new resort and casino in Skye Canyon.",
 "lng": -115.310833,
 "lat": 36.321944,
-"clear": 80.0,
-"rot": 70.0,
+"clear": 110.0,
+"rot": 47.0,
 "offset": [
--24.0,
-51.0
+3.0,
+80.0
 ]
 },
 {
@@ -967,11 +967,11 @@
 "description": "Station Casinos is planning on building a resort and casino on their 58-acre plot of land on Cactus.",
 "lng": -115.176111,
 "lat": 35.996389,
-"clear": 120.0,
+"clear": 140.0,
 "rot": 0.0,
 "offset": [
-0,
-0
+0.0,
+0.0
 ]
 },
 {
@@ -985,8 +985,8 @@
 "clear": 150.0,
 "rot": 0.0,
 "offset": [
--190.0,
-215.0
+-200.0,
+225.0
 ]
 },
 {
@@ -1285,8 +1285,8 @@
 "clear": 0.0,
 "rot": 0.0,
 "offset": [
-0,
-0
+-560.0,
+330.0
 ]
 },
 {
@@ -1665,6 +1665,21 @@
 ]
 },
 {
+"id": "90004",
+"name": "Casara at West Henderson",
+"category": "Non-Tourism",
+"status": "Planned",
+"description": "Casara at West Henderson is a planned 390-unit affordable apartment community by Ovation Development on about 19 acres of former federal land the Bureau of Land Management sold to the City of Henderson for affordable housing. Units have one to three bedrooms, for households earning 60% or less of area median income.",
+"lng": -115.17384,
+"lat": 35.954917,
+"clear": 20.0,
+"rot": 0.0,
+"offset": [
+60.0,
+-250.0
+]
+},
+{
 "id": "90005",
 "name": "Jade Promenade",
 "category": "Non-Tourism",
@@ -1707,6 +1722,21 @@
 "offset": [
 259.0,
 -1660.0
+]
+},
+{
+"id": "90009",
+"name": "Top Gun Vegas",
+"category": "Tourism",
+"status": "Planned",
+"description": "Advent Allen Entertainment and Paramount are planning Top Gun Vegas on a 2.48-acre site on the south Strip next to the Pinball Hall of Fame. It will feature immersive attractions, experiential dining and retail, and the Hard Deck restaurant and bar from Top Gun: Maverick.",
+"lng": -115.170816,
+"lat": 36.084807,
+"clear": 15.0,
+"rot": 0.0,
+"offset": [
+-104.0,
+63.0
 ]
 },
 {

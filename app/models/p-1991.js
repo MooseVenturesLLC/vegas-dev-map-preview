@@ -5,9 +5,12 @@
    structure; in front a long bent row of shops along both streets with a purple canopy at the bend, a small pad restaurant
    on a drive loop at the corner, surface parking with trees, tree lined streets), _photos/1991/hero.jpg (the outdoor plaza: a
    wide white steel truss canopy over a paved court with planters, palms and kiosks, a stage).
-   Research (sources and dates in notes-D.md): 73 acres at North Rancho Drive and West Lake Mead Boulevard, the former Texas
-   Station and Fiesta Rancho; a hotel (150 rooms in the rezoning, 175 in a later report); up to 665 homes; a new ice facility
-   with two rinks; the existing rink to become a field house; restaurants, bars, a grocery store.
+   Research (sources and dates in notes-status-1991.md): the former Texas Station and Fiesta Rancho at North Rancho Drive and
+   West Lake Mead Boulevard; Hylo Park South, "a 90,750-square-foot grocery-anchored retail center" completed in July 2026
+   (REBusiness Online, 2026-08-11); the "25-acre final phase" with "a 250,000-square-foot multi-sport indoor field house" and
+   "a 177-key Hilton Embassy Suites", ground broken, "Completion is slated for late 2027" (REBusiness Online, 2026-10-07);
+   "Nearly 400 homes are already under construction in the area" (KTNV, about August 2026); The West End, a gated community
+   of townhomes and two storey houses (Lennar's own pages).
    Under construction (2026-12-21 status check, notes-status-1991.md): the shopping centre (Hylo Park South) is finished, the
    West End homes are under way on this lot, the final phase north of Lake Mead has just begun; the file draws that state
    when the status is Under Construction and the finished design above only when it is Planned. */
@@ -20,16 +23,16 @@ VDMModels.define('1991', {
   note: 'Placed on the real lot from the street data: the open land east of North Rancho Drive and south of West Lake Mead ' +
     'Boulevard, down to Coran Lane. The aerial rendering is read as seen from over the Rancho and Coran corner: the shop ' +
     'rows follow both streets with the purple canopy at the bend and the pad restaurant at the corner, the big hall (read ' +
-    'as the new ice facility) stands in the middle with its long side on the line of Lake Mead, the housing block toward ' +
+    'as the indoor field house) stands in the middle with its long side on the line of Lake Mead, the housing block toward ' +
     'the Lake Mead and Rancho apex, the hotel with its rounded glass end and the parking structure toward the east. The ' +
     'existing rink building in the apex is left to the city layer. Assumed: hall 150 x 86 m, 21 m high; housing five ' +
-    'floors; hotel five floors (about 150 to 175 rooms reported); garage five decks; shop rows 9 m. This finished design ' +
+    'floors; hotel five floors (177 keys reported); garage five decks; shop rows 9 m. This finished design ' +
     'is drawn only for the Planned status. Under construction (sources with dates in notes-status-1991.md) the map shows the ' +
     'district as it stands in December 2026: this lot is the homes\' land, the West End (about 400 townhomes and two storey ' +
-    'houses, "currently under development", News 3, 2026-10-01), drawn as an estate part built: finished homes toward ' +
+    'houses: "Nearly 400 homes are already under construction", KTNV; Lennar\'s pages), drawn as an estate part built: finished homes toward ' +
     'Rancho, timber framing and bare slabs further east, graded ground at the east end, plant and a site yard; the shopping ' +
     'centre in the Lake Mead and Rancho corner, finished in July 2026, is left to the city layer, which draws it from the ' +
-    'map data; the final phase (field house and 177-room hotel, start marked 2026-09-30, completion slated for late 2027) is ' +
+    'map data; the final phase (field house and 177-room hotel, ground broken by 2026-10-07, completion slated for late 2027) is ' +
     'an early work site on the former Fiesta land north of Lake Mead, west of the standing arena. Assumed: the street and ' +
     'house layout, the share of homes at each stage, and where on the 25 acres the work site is. No crane: none is reported.',
   build: function (K, info) {
@@ -67,10 +70,10 @@ VDMModels.define('1991', {
 
     /* ==== UNDER CONSTRUCTION: the district as the dated sources describe it in December 2026 (notes-status-1991.md) ====
        This lot (between Rancho, Lake Mead and Coran, south and east of the finished shopping centre) is the homes' land: the
-       West End, about 400 townhomes and two storey houses, "currently under development" (News 3, 2026-10-01). The shopping
+       West End, about 400 townhomes and two storey houses under construction (KTNV; Lennar's pages). The shopping
        centre in the Lake Mead and Rancho corner is finished (July 2026) and is drawn by the city layer from the map data.
-       The final phase (field house, hotel) is on the former Fiesta land north of Lake Mead: its start was marked on
-       2026-09-30, so it is an early work site there. No hall, hotel, garage, plaza or crane is drawn: none stands. */
+       The final phase (field house, hotel) is on the former Fiesta land north of Lake Mead: it had broken ground by
+       2026-10-07 (REBusiness Online), so it is an early work site there. No hall, hotel, garage, plaza or crane is drawn: none stands. */
     if (uc) {
       var lotIn = K.offset(lot, 10);
       var inLot = function (x, y, m) { m = m || 0; return [[-m, -m], [m, -m], [m, m], [-m, m]].every(function (q) { return K.inRing([x + q[0], y + q[1]], lotIn); }); };
@@ -121,7 +124,7 @@ VDMModels.define('1991', {
       R.hoarding([[200, -238], [333, -238], [333, -62], [230, -42], [200, -27]], { h: 2.2, spacing: 14, open: true });
 
       /* the final phase, on the former Fiesta land north of Lake Mead (west of the standing arena, which the city layer
-         draws): start of work marked 2026-09-30; an early site only. Where on its 25 acres the work is: assumed. */
+         draws): ground broken by 2026-10-07; an early site only. Where on its 25 acres the work is: assumed. */
       var nRing = [[-445, 292], [-248, 284], [-248, 462], [-562, 462], [-505, 362]];
       R.worksite(nRing, { stage: 'excavation', slab: .0004, cabins: 3, stacks: 5, machines: 3, outline: false });
       // the yard lies over the old casino parking in the map data: it is declared as an extra mask so the city layer keeps

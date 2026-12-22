@@ -13,11 +13,13 @@ VDMModels.define('3809', {
     'glazed gable end under a projecting glass canopy on raking timber struts, a glass-roofed timber colonnade along one ' +
     'long side, a lower gabled hall beside it, a plaza with a round lawn and palms, and shops and restaurants wrapped round ' +
     'a parking deck. Research: the city "acquired the former Fiesta Henderson site (including the existing parking garage)" ' +
-    '(City of Henderson); the plan has "a 150,000 square foot fieldhouse", a 145-room hotel, offices and retail on the ' +
-    '35-acre site (news3lv, FOX5, September 2026). Placed on the real lot: the existing garage on the east (its footprint ' +
+    '(City of Henderson); the plan has a fieldhouse with courts and batting cages, a "145-room hotel", offices and ' +
+    'retail on the "35-acre site", and "The existing parking garage is expected to remain" (KTNV, September 2026, read ' +
+    '2026-12-22); the site "spans 35 acres" (NVBEX, 2026-09-12, rendering credited to Agora Realty & Management). Placed on the real lot: the existing garage on the east (its footprint ' +
     'from the map) is wrapped in shops as in the rendering, the fieldhouse west of it with its glazed end facing north to ' +
     'Lake Mead Parkway and the colonnade on the west side toward I-11, parking toward the parkway. Assumed: main hall ' +
-    '150 x 78 m (14 m eaves, 27 m ridge), side hall 66 x 40 m, garage 18 m; the hotel and offices are not shown in the ' +
+    '150 x 78 m (14 m eaves, 27 m ridge; its length taken about equal to the garage beside it, as the rendering shows ' +
+    'them; no floor area from an allowed source), side hall 66 x 40 m, garage 18 m; the hotel and offices are not shown in the ' +
     'rendering and are not drawn. Planned: dashed outline.',
   build: function (K, info) {
     var R = K.begin(info, { color: '#fff0dc', material: { stone: '#d9d2c4', podium: '#cfc6b6', glass: '#33414e', coat: .35, light: '#fff0dc' } });

@@ -1,45 +1,62 @@
-/* The Foundry (id 3030), Non-Tourism, Under Construction. Picture: _photos/3030/gallery-1.jpg is only the builder's logo.
-   Research (notes-D.md): the City of Las Vegas sold the Cashman Center site (50.54 acres) to Lennar through Greystone
-   Nevada; approval for 1,071 for-sale homes, 781 townhome lots on the Cashman site and 290 lots on the 22.77-acre former
-   Grant Sawyer site across Washington Avenue; the sale closed in December 2026; Cashman Field still stood after its final
-   match in October 2026; demolition of the Grant Sawyer building began in 2026; vertical construction targeted for
-   October 2027. No home design has been published. */
+/* The Foundry (id 3030), Non-Tourism, Under Construction. GRADE C: PLACEHOLDER. No site plan, elevation or rendering of the
+   homes is published (searched 2026-12-22); the earlier model laid out about 800 townhomes, streets and amenities of its own,
+   which this placeholder replaces. Picture: _photos/3030/gallery-1.jpg is only the builder's logo.
+   Research (read 2026-12-22):
+   - Lennar news release, 2026-10-15, "Lennar Breaks Ground on The Foundry, Expanding Opportunity for Attainable
+     Homeownership in Downtown Las Vegas" (https://newsroom.lennar.com/2026-10-15-Lennar-Breaks-Ground-on-The-Foundry,-Expanding-Opportunity-for-Attainable-Homeownership-in-Downtown-Las-Vegas):
+     "more than 1,000 townhomes and single-family detached homes", "Spanning approximately 70 acres", "former Grant Sawyer
+     Building and Cashman Center sites", "near Las Vegas Boulevard and East Washington Avenue", "modern designs and open
+     floorplans", "Vertical construction is expected to begin in October 2027"; amenities: swimming pools, outdoor barbecue
+     kitchens and picnic areas, walking paths, shade structures, a dog park, a fitness course, a multi-use play field, a
+     children's play area, "amphitheater-style seating". No site plan or rendering in the release.
+   - City of Las Vegas residential housing applications list, 2025-12-01 (files.lasvegasnevada.gov): case 25-0383 "Cashman",
+     "Southeast corner of Washington Avenue and Las Vegas Boulevard", APN 139-26-301-004.
+   - A real-estate blog summarising the city staff report (nevadarealestategroup.com, read 2026-12-22; secondary): 781 lots
+     on 50.54 gross acres on the Cashman site, approved by the City Council on 2026-01-21; a 2.64-acre corner on Las Vegas
+     Boulevard kept for future commercial use; 290 lots on the Grant Sawyer site across Washington Avenue. */
+(function () {
+/* THE PLACEHOLDER (one kind for the whole map; the same code as p-3231.js and p-90006.js, with one addition: rotDeg, the
+   model's own rot, so the faces toward the low sun are found in true map directions): a clean massing in a quiet
+   blue-grey tone, matte; faint lines at the heights the record supports; a thin line of light in the category colour round
+   the roof edge; the dashed site outline. No facade, windows or signs: it does not pretend to be the design. */
+function vdmPlaceholder(R, K, ring, H, floors, rotDeg) {
+  var ra = -(rotDeg || 0) * Math.PI / 180, sun = [-.92 * Math.cos(ra) - .38 * Math.sin(ra), -.92 * Math.sin(ra) + .38 * Math.cos(ra)];
+  var lineL = R.L.mat('#4c5866', .002), n = ring.length, i, j;
+  for (i = 0; i < n; i++) {
+    var a = ring[i], b = ring[(i + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, nx = dy / l, ny = -dx / l;
+    var lit = nx * sun[0] + ny * sun[1];
+    var alb = lit > .2 ? '#62758a' : (lit > -.2 ? '#6e7c8c' : '#83878c');
+    R.walls([a, b], 0, H, R.L.mat(alb, .002), 0, 0, true);
+    for (j = 0; j < floors.length; j++) { var o = .06; R.member([a[0] + nx * o, a[1] + ny * o, floors[j]], [b[0] + nx * o, b[1] + ny * o, floors[j]], .08, .12, lineL); }
+    R.member([a[0], a[1], H], [b[0], b[1], H], .45, .45, R.L.light(R.cat, 1.4));
+  }
+  R.cap(ring, [], H, R.L.mat('#7a8692', .002));
+}
 VDMModels.define('3030', {
   name: 'The Foundry',
-  archetype: 'housing (site works before the townhomes)',
+  archetype: 'placeholder',
   status: 'Under Construction',
   clear: 0,
   rot: 0,
-  note: 'What the project looks like now: the land is sold and being prepared; the homes themselves (781 townhomes on this ' +
-    'site) are not designed in public and vertical building is targeted for October 2027, so no houses are drawn. The ' +
-    'model is the site works on the former Cashman Center parking east of the ballpark: a graded pad, earth stockpiles, ' +
-    'excavators, loaders and trucks, site offices, hoarding along Washington Avenue and the drive, mast lights. clear 0: ' +
-    'Cashman Field and the Cashman Center buildings still stand and stay drawn by the city layer. Placement from the ' +
-    'street data; the works area and its size (about 150 x 230 m) are assumed.',
+  note: 'PLACEHOLDER, not a design: no site plan, elevation or rendering of the homes is published. The land is the Cashman ' +
+    'Center site, traced from the map data between East Washington Avenue, Las Vegas Boulevard North, North Maryland ' +
+    'Parkway and the houses on the east, about 50 acres (781 lots on 50.54 acres in the city\'s approval, as a real-estate ' +
+    'summary of the staff report gives it); the dashed outline is that parcel, and the map\'s Cashman Field and Cashman ' +
+    'Center buildings are cleared inside it. The builder says townhomes and single-family homes, more than 1,000 across ' +
+    'both sites, with pools, play field, amphitheatre-style seating and other amenities; no building size, storey count or ' +
+    'layout is published, so the block is only a modest abstract mass (110 x 70 m, 9 m high) in the middle of the land, not ' +
+    'a size of the homes. The 290 lots on the Grant Sawyer site across Washington Avenue are not drawn here. When the city ' +
+    'or the builder publishes the plan, the real model replaces this.',
   build: function (K, info) {
-    var R = K.begin(info, { color: '#fff0dc', material: 'stucco' });
-    var PI = Math.PI, i;
-    var pad = K.rect(215, 70, 150, 230, 0);
-    R.pad(pad, { color: '#5a4c3c', feather: 10, alpha: .85 });
-    // graded lanes and compaction stripes, a haul road
-    for (i = 0; i < 9; i++) R.ribbon([[148, -40 + i * 26], [282, -40 + i * 26]], 2.6, .06, R.L.concrete(.02, i % 2 ? '#6a5a46' : '#5c4e3e'));
-    R.ribbon([[150, 186], [150, -44], [280, -44]], 8, .08, R.L.concrete(.03, '#7a6c58'));
-    // stockpiles of earth and crushed concrete from the old car park
-    [[250, 150, 16, 5], [272, 118, 11, 3.6], [180, 140, 13, 4.4], [262, 10, 12, 3.8]].forEach(function (m, k) {
-      R.surface(function (s, t) { var a = s * 2 * PI, r = m[2] * Math.sin(t * PI / 2); return [m[0] + Math.cos(a) * r, m[1] + Math.sin(a) * r * .8, m[3] * Math.cos(t * PI / 2)]; }, 14, 4,
-        R.L.concrete(.05, k === 3 ? '#a8a49c' : '#8c765a'), { from: [m[0], m[1], -10] }); });
-    // machines
-    R.machine('excavator', 236, 140, 2.6); R.machine('excavator', 196, 60, .4); R.machine('loader', 256, 30, PI);
-    R.machine('truck', 224, 120, -PI / 2); R.machine('truck', 160, 100, PI / 2); R.machine('roller', 210, 0, 0); R.machine('truck', 268, -30, PI);
-    // site offices with lit windows, a container, parked pickups
-    var Lw = R.L.light('#ffe2b8', .6);
-    [[176, 172], [176, 162]].forEach(function (p) { R.box(p[0], p[1], .6, 14, 3.6, 3.0, 0, R.L.paint('#dedcd6', .05), R.L.paint('#9a9890', .03)); R.box(p[0], p[1] - 1.82, 1.8, 8, .05, 1.0, 0, Lw); });
-    R.box(196, 172, 0, 12, 2.5, 2.6, 0, R.L.paint('#2e5a8a', .04), R.L.paint('#2e5a8a', .03));
-    for (i = 0; i < 4; i++) R.box(204 + i * 3.4, 160, 0, 2.0, 5.2, 1.8, 0, R.L.paint(['#e8e6e0', '#3a3c40', '#9a2a22', '#c8c8c4'][i], .06), R.L.paint('#888', .04));
-    // hoarding along Washington Avenue and the east drive, mast lights
-    R.hoarding([[142, 186], [290, 186], [290, -46]], { open: true, h: 2.2, spacing: 14, color: '#3a3f46' });
-    [[146, 180], [286, 180], [286, -40], [146, -40]].forEach(function (q) { R.floodlight(q[0], q[1], { h: 12, aim: Math.atan2(70 - q[1], 215 - q[0]), k: .12 }); });
-    R.site(K.rect(215, 70, 154, 234, 0), { feather: 8, pad: false });
-    return R.finish();
+    var R = K.begin(info, { color: '#f4f6ff', material: 'precast' });
+    /* the Cashman parcel (map data, local metres): Washington Avenue on the north, Las Vegas Boulevard to the west, the
+       curve of Maryland Parkway on the south, the houses of the next block on the east */
+    var SITE = [[-208, 224], [292, 224], [292, -91], [68, -100], [-2, -126], [-32, -170], [-300, -170], [-300, -30], [-221, -30]];
+    vdmPlaceholder(R, K, K.rect(20, 50, 110, 70, 0), 9, [], 0);
+    R.site(K.orient(SITE, true), { pad: false });
+    var r = R.finish();
+    r.masks = [SITE];
+    return r;
   }
 });
+})();

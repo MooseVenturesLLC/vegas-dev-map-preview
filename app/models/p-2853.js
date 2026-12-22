@@ -13,8 +13,8 @@ VDMModels.define('2853', {
   note: 'The renderings show one single-storey school: a charcoal brick wing with the name, a taller entrance block clad ' +
     'in vertical teal, white and charcoal boards, a deep charcoal canopy on thin red, green and blue columns over the glazed ' +
     'entrance, a pale grey block wing with a dark fascia, parking in front. Research: the city gives "an estimated cost of ' +
-    '$17.6 million with completion in 2027"; FOX5 (groundbreaking, 2026-01-26) "17,000 square feet, eight classrooms", room ' +
-    'for 160 children; the Review-Journal and KTNV place it "at the corner of Scarhill Track Avenue and Black Palace Street". ' +
+    '$17.6 million with completion in 2027"; "The 17,000-square-foot facility" for "about 160 children ages 2 to 5" (KTNV, ' +
+    'groundbreaking report, read 2026-12-22); eight classrooms, 122 Scarhill Track Ave. (NVBEX, 2026-12-11); the Review-Journal and KTNV place it "at the corner of Scarhill Track Avenue and Black Palace Street". ' +
     'Placed at that corner (roads from the map, about 150 m west of the map point), entrance facing north to Scarhill with ' +
     'the parking in front, play yard behind. Size from the research: about 1,600 m2 (brick wing 34 x 18 m, entrance block ' +
     '16 x 20 m and 8.2 m high, grey wing 34 x 20 m). clear 0: the corner holds no mapped buildings and the map point is not ' +
