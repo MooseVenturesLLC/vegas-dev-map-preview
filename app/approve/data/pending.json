@@ -1,5 +1,5 @@
 {
- "made": "2026-12-22 09:38",
+ "made": "2026-12-22 09:47",
  "changes": {
   "2026-12-21/weekly|W-007": {
    "yes": {
@@ -521,34 +521,6 @@
     "field": "name"
    }
   },
-  "2026-12-21/weekly|W-066": {
-   "yes": {
-    "set": {
-     "id": "1991",
-     "fields": {
-      "description": "Agora Realty is developing Hylo Park, a 73-acre, three-phase redevelopment of the former Texas Station and Fiesta Rancho sites. The grocery-anchored Hylo Park South retail center was completed in July 2026 and a nearly 400-home neighborhood was built by Lennar; ground was broken in October 2026 on the final phase, with a 250,000-square-foot indoor field house, shops, restaurants and a 177-key Hilton Embassy Suites, slated for late 2027. The Hylo Park Arena is now open."
-     }
-    }
-   },
-   "edit": {
-    "id": "1991",
-    "field": "description"
-   }
-  },
-  "2026-12-21/weekly|W-065": {
-   "yes": {
-    "set": {
-     "id": "1991",
-     "fields": {
-      "cost": "$375,000,000"
-     }
-    }
-   },
-   "edit": {
-    "id": "1991",
-    "field": "cost"
-   }
-  },
   "2026-12-21/weekly|W-008": {
    "yes": {
     "set": {
@@ -575,26 +547,6 @@
    "edit": {
     "id": "2069",
     "field": "description"
-   }
-  },
-  "2026-12-21/weekly|W-019": {
-   "yes": {
-    "set": {
-     "id": "2021",
-     "fields": {
-      "description": "The Las Vegas Museum of Art is a new 60,000-square-foot art museum planned at Symphony Park in downtown Las Vegas in partnership with the Los Angeles County Museum of Art, expanding cultural and arts programming downtown. Groundbreaking is expected in 2027, with the opening slated for 2029."
-     }
-    }
-   },
-   "edit": {
-    "id": "2021",
-    "field": "description"
-   }
-  },
-  "2026-12-21/weekly|W-070": {
-   "edit": {
-    "id": "2021",
-    "field": "cost"
    }
   },
   "2026-12-21/weekly|W-063": {
@@ -708,34 +660,6 @@
    "edit": {
     "id": "2235",
     "field": "description"
-   }
-  },
-  "2026-12-21/weekly|W-104": {
-   "yes": {
-    "set": {
-     "id": "1525",
-     "fields": {
-      "description": "NLV Gateway, the Downtown North Las Vegas redevelopment, is a 29-acre master-planned mixed-use district featuring retail, dining, medical offices, housing, and community space through a partnership between Agora Realty and Management and the City of North Las Vegas. It is to add 200,000 square feet of retail and restaurants and 125,000 square feet of office and medical office space; a 42,000-square-foot medical office building in it was completed in September 2024."
-     }
-    }
-   },
-   "edit": {
-    "id": "1525",
-    "field": "description"
-   }
-  },
-  "2026-12-21/weekly|W-059": {
-   "yes": {
-    "set": {
-     "id": "1525",
-     "fields": {
-      "cost": "$200,000,000"
-     }
-    }
-   },
-   "edit": {
-    "id": "1525",
-    "field": "cost"
    }
   },
   "2026-12-21/weekly|W-068": {
@@ -977,6 +901,20 @@
     "field": "description"
    }
   },
+  "2026-12-21/weekly|W-066": {
+   "yes": {
+    "set": {
+     "id": "1991",
+     "fields": {
+      "description": "Agora Realty is developing Hylo Park, a 73-acre, three-phase redevelopment of the former Texas Station and Fiesta Rancho sites. The grocery-anchored Hylo Park South retail center was completed in July 2026 and a nearly 400-home neighborhood was built by Lennar; ground was broken in October 2026 on the final phase, with a 250,000-square-foot indoor field house, shops, restaurants and a 177-key Hilton Embassy Suites, slated for late 2027. The Hylo Park Arena is now open."
+     }
+    }
+   },
+   "edit": {
+    "id": "1991",
+    "field": "description"
+   }
+  },
   "2026-12-21/weekly|W-119": {
    "yes": {
     "set": {
@@ -1019,6 +957,20 @@
     "field": "description"
    }
   },
+  "2026-12-21/weekly|W-019": {
+   "yes": {
+    "set": {
+     "id": "2021",
+     "fields": {
+      "description": "The Las Vegas Museum of Art is a new 60,000-square-foot art museum planned at Symphony Park in downtown Las Vegas in partnership with the Los Angeles County Museum of Art, expanding cultural and arts programming downtown. Groundbreaking is expected in 2027, with the opening slated for 2029."
+     }
+    }
+   },
+   "edit": {
+    "id": "2021",
+    "field": "description"
+   }
+  },
   "2026-12-21/weekly|W-022": {
    "yes": {
     "set": {
@@ -1047,18 +999,18 @@
     "field": "description"
    }
   },
-  "2026-12-21/weekly|W-081": {
+  "2026-12-21/weekly|W-104": {
    "yes": {
     "set": {
-     "id": "2240",
+     "id": "1525",
      "fields": {
-      "cost": "$70,000,000"
+      "description": "NLV Gateway, the Downtown North Las Vegas redevelopment, is a 29-acre master-planned mixed-use district featuring retail, dining, medical offices, housing, and community space through a partnership between Agora Realty and Management and the City of North Las Vegas. It is to add 200,000 square feet of retail and restaurants and 125,000 square feet of office and medical office space; a 42,000-square-foot medical office building in it was completed in September 2024."
      }
     }
    },
    "edit": {
-    "id": "2240",
-    "field": "cost"
+    "id": "1525",
+    "field": "description"
    }
   },
   "2026-12-21/weekly|W-087": {
@@ -1159,20 +1111,6 @@
     "field": "description"
    }
   },
-  "2026-12-21/weekly|W-057": {
-   "yes": {
-    "set": {
-     "id": "1498",
-     "fields": {
-      "cost": "$100,000,000"
-     }
-    }
-   },
-   "edit": {
-    "id": "1498",
-    "field": "cost"
-   }
-  },
   "review|off-1935": {
    "no": {
     "add": {
@@ -1239,20 +1177,6 @@
     "hide": "90003"
    }
   },
-  "2026-12-21/weekly|W-144": {
-   "yes": {
-    "set": {
-     "id": "90003",
-     "fields": {
-      "description": "Mortenson Development is developing a dual-brand AC Hotel and Residence Inn by Marriott next to the Las Vegas Convention Center, and is also its builder. The 18-story, 233,330-square-foot hotel will have 397 rooms, with 237 AC Hotel rooms and 160 Residence Inn suites, meeting space, a fitness center, a coffee bar and market, and a rooftop pool deck."
-     }
-    }
-   },
-   "edit": {
-    "id": "90003",
-    "field": "description"
-   }
-  },
   "2026-12-21/weekly|W-096": {
    "yes": {
     "set": {
@@ -1265,6 +1189,20 @@
    "edit": {
     "id": "90003",
     "field": "cost"
+   }
+  },
+  "2026-12-21/weekly|W-144": {
+   "yes": {
+    "set": {
+     "id": "90003",
+     "fields": {
+      "description": "Mortenson Development is developing a dual-brand AC Hotel and Residence Inn by Marriott next to the Las Vegas Convention Center, and is also its builder. The 18-story, 233,330-square-foot hotel will have 397 rooms, with 237 AC Hotel rooms and 160 Residence Inn suites, meeting space, a fitness center, a coffee bar and market, and a rooftop pool deck."
+     }
+    }
+   },
+   "edit": {
+    "id": "90003",
+    "field": "description"
    }
   },
   "review|map-90004": {

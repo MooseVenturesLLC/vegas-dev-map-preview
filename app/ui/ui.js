@@ -11,7 +11,7 @@
 (function () {
   'use strict';
   var SC = (window.VDMSite && VDMSite.ui) || {};   /* site controls: what a person in dev mode changed on this device (ui/site-settings.js); empty otherwise */
-  var D = window.VDMData, CATS = D.CATEGORIES, ORDER = ['nonTourism', 'tourism', 'transportation'], ST_ORDER = ['planned', 'construction'];
+  var D = window.VDMData, CATS = D.CATEGORIES, ORDER = ['nonTourism', 'tourism', 'transportation'], ST_ORDER = ['construction', 'planned'];   /* under construction first (the partner's review, 2026-12-22) */
   var Q = new URLSearchParams(location.search), SHOT = Q.has('shot');
   var ASSETS = new URL('assets/', (document.currentScript && document.currentScript.src) || location.href).href;
   var MQ = window.matchMedia('(max-width: 767px)'), RM = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -55,10 +55,10 @@
 
   var S = {
     ctx: null, data: null, list: [], byId: {}, sel: null, hover: null, hoverSrc: null, active: null,
-    open: {}, stOn: {}, stOpen: {}, q: '', sheet: 'peek', listSheet: 'peek', totalOff: false, anchors: {},
+    open: {}, show: 'both' /* the status switch: construction, planned or both */, stOpen: {}, q: '', sheet: 'peek', listSheet: 'peek', totalOff: false, anchors: {},
     camReady: false, frameN: 0, marks: {}, clusters: [], obst: [], obstN: -1, cr: null, built: false, listScroll: 0, ver: 0
   };
-  ORDER.forEach(function (c) { S.stOn[c] = { planned: true, construction: true }; S.stOpen[c] = { planned: true, construction: true }; });
+  ORDER.forEach(function (c) { S.stOpen[c] = { planned: true, construction: true }; });
 
   /* ---------- small helpers ---------- */
   function $(s, r) { return (r || document).querySelector(s); }
@@ -103,7 +103,8 @@
     return esc(name.slice(0, i)) + '<mark>' + esc(name.slice(i, i + q.length)) + '</mark>' + esc(name.slice(i + q.length));
   }
   function shown(p) { if (SC.dots === false && p !== S.sel) return false;   /* site controls */
-    return p === S.sel || ((!S.active || p.category === S.active) && S.stOn[p.category] && S.stOn[p.category][p.status] !== false); }
+    return p === S.sel || ((!S.active || p.category === S.active) && inShow(p)); }
+  function inShow(p) { return S.show === 'both' || p.status === S.show; }
 
   /* ---------- the DOM ---------- */
   var root, box, side, listV, detailV, catsEl, qIn, qX, totalEl, marksEl, card, needle, grip, pickEl, keyEl;
@@ -122,9 +123,12 @@
           '<div class="vdm-search" role="search">' + ic('search') + '<label class="vdm-sr" for="vdm-q">Search projects</label>' +
             '<input id="vdm-q" type="search" placeholder="Search projects..." autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search">' +
             '<button type="button" class="vdm-search-x" aria-label="Clear project search" hidden>' + ic('x') + '</button></div>' +
-          '<div class="vdm-actions"><button type="button" class="vdm-btn" data-act="all">Show All Projects</button><button type="button" class="vdm-btn" data-jump="home">Reset View</button></div>' +
+          '<div class="vdm-actions"><button type="button" class="vdm-btn" data-jump="home">Reset View</button></div>' +
           '<a class="vdm-dash" href="' + DASH + '"><span>Project\u00a0Dashboard</span>' + ic('arrow') + '</a>' +
           '<nav class="vdm-jumps-m" aria-label="Places">' + jumpBtns('vdm-btn', true) + '</nav>' +
+          /* one switch for the whole list and the map, above the categories (the partner's review, 2026-12-22) */
+          '<div class="vdm-showbar"><div class="vdm-show" role="group" aria-label="Which projects to show">' + [['construction', D.STATUSES.construction.label], ['planned', D.STATUSES.planned.label], ['both', 'Both']].map(function (o) {
+            return '<button type="button" data-show="' + o[0] + '" aria-pressed="' + (o[0] === S.show) + '">' + (o[0] === 'both' ? '' : glyph({ status: o[0] })) + o[1] + '</button>'; }).join('') + '</div></div>' +
           '<div class="vdm-cats"></div>' +
         '</div></div>' +
         '<div class="vdm-view vdm-detail" hidden></div>' +
@@ -152,24 +156,25 @@
 
   /* ---------- the list ---------- */
   function renderCats() {
-    var q = S.q.trim().toLowerCase(), any = false, html = '';
+    var q = S.q.trim().toLowerCase(), any = false, html = '', other = 0;
     ORDER.forEach(function (ck) {
-      var all = S.list.filter(function (p) { return p.category === ck; });
+      var all = S.list.filter(function (p) { return p.category === ck && inShow(p); });
       var hit = all.filter(function (p) { return matches(p, q); });
+      if (q && S.show !== 'both') other += S.list.filter(function (p) { return p.category === ck && !inShow(p) && matches(p, q); }).length;
       if (q && !hit.length) return;
       any = true;
       var open = q ? true : !!S.open[ck], active = S.active === ck;
       var body = ST_ORDER.map(function (sk) {
         var items = hit.filter(function (p) { return p.status === sk; }).sort(byName);
         if (!items.length) return '';
-        var on = S.stOn[ck][sk] !== false, sOpen = q ? true : S.stOpen[ck][sk] !== false, id = 'vdm-st-' + ck + '-' + sk;
-        return '<div class="vdm-st' + (on ? '' : ' is-off') + '" data-st="' + sk + '">' +
-          '<div class="vdm-st-row"><label class="vdm-check"><input type="checkbox" data-st-on="' + sk + '"' + (on ? ' checked' : '') + '>' +
-            '<span class="vdm-box"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + P.check + '"/></svg></span>' +
-            '<span class="vdm-st-t">' + glyph({ status: sk }) + D.STATUSES[sk].label + '</span></label>' +
+        var list = '<ul class="vdm-items" id="vdm-st-' + ck + '-' + sk + '"', rows = '>' + items.map(function (p) { return itemHtml(p, q); }).join('') + '</ul></div>';
+        if (S.show !== 'both') return '<div class="vdm-st" data-st="' + sk + '">' + list + rows;   // one status chosen above: no heading needed
+        var sOpen = q ? true : S.stOpen[ck][sk] !== false, id = 'vdm-st-' + ck + '-' + sk;
+        return '<div class="vdm-st" data-st="' + sk + '">' +
+          '<div class="vdm-st-row"><span class="vdm-st-t">' + glyph({ status: sk }) + D.STATUSES[sk].label + '</span>' +
             '<button type="button" class="vdm-st-tog" data-st-tog="' + sk + '" aria-expanded="' + sOpen + '" aria-controls="' + id + '" aria-label="' + (sOpen ? 'Hide' : 'Show') + ' the ' + D.STATUSES[sk].label + ' list">' + items.length + ic('down', 'vdm-chev') + '</button></div>' +
-          '<ul class="vdm-items" id="' + id + '"' + (sOpen ? '' : ' hidden') + '>' + items.map(function (p) { return itemHtml(p, q); }).join('') + '</ul></div>';
-      }).join('');
+          list + (sOpen ? '' : ' hidden') + rows;
+      }).join('') || '<p class="vdm-none">Nothing ' + (S.show === 'planned' ? 'planned' : 'under construction') + ' in this\u00a0category.</p>';
       html += '<section class="vdm-cat' + (active ? ' is-active' : '') + '" data-cat="' + ck + '" style="' + catVars(ck) + '">' +
         '<button type="button" class="vdm-cat-row" aria-expanded="' + open + '" aria-pressed="' + active + '">' +
           '<span class="vdm-cat-mark"><img src="' + ASSETS + 'icon-' + (ck === 'nonTourism' ? 'non-tourism' : ck) + '.svg" alt=""></span>' +
@@ -179,7 +184,8 @@
     /* places whose names match, in their own short group above the projects */
     if (q && !S.places) loadPlaces();
     var places = S.placeHits = findPlaces(q);
-    if (!any && !places.length) html = '<div class="vdm-empty" role="status"><b>No matching projects found.</b>Nothing in the list matches “' + esc(S.q.trim()) + '”.</div>';
+    if (!any && !places.length) html = '<div class="vdm-empty" role="status"><b>No matching projects found.</b>Nothing ' + (other ? (S.show === 'planned' ? 'planned' : 'under construction') : 'in the list') + ' matches “' + esc(S.q.trim()) + '”.' +
+      (other ? '<button type="button" class="vdm-btn" data-show="both">Look in both</button>' : '') + '</div>';
     if (places.length) html = '<section class="vdm-places" aria-label="Places"><h2 class="vdm-places-h" aria-hidden="true">Places</h2><ul>' + places.map(function (pl, i) {
       return '<li><button type="button" class="vdm-place" data-place="' + i + '">' + ic('pin') + '<span class="vdm-place-n">' + tie(mark(pl.name, q)) + '</span>' +
         '<span class="vdm-sr">, </span><span class="vdm-place-k">' + esc(kindWord(pl)) + '</span></button></li>'; }).join('') + '</ul></section>' + html;
@@ -285,9 +291,13 @@
      area scrolls, and once after anything that changes its size or content (a new panel or list, a photo, the fonts, a
      sheet stop, a resize); never per frame. (No ResizeObserver: beside the phone sheet's own observer it set off
      "ResizeObserver loop" errors.) */
+  /* the status switch is pinned to the top of the list once the head has scrolled away */
+  function barH() { var b = $('.vdm-showbar', listV); return b ? b.offsetHeight : 0; }
+  function stuck(sc) { return sc.scrollTop > 0 && sc.scrollTop + barH() > catsEl.offsetTop + 1; }
   function edge(sc) {
     if (!sc) return; var more = sc.scrollHeight - sc.scrollTop - sc.clientHeight > 4;
     if (sc._more !== more) { sc._more = more; sc.classList.toggle('is-more', more); }
+    var bar = $('.vdm-showbar', sc); if (bar) bar.classList.toggle('is-stuck', stuck(sc));
   }
   var edgeQ = 0;
   function edgeSoon() { if (edgeQ) return; edgeQ = requestAnimationFrame(function () { edgeQ = 0; edge($('.vdm-scroll', listV)); edge($('.vdm-scroll', detailV)); }); }
@@ -496,7 +506,7 @@
     if (S.active === ck && !(o && o.noReveal)) revealCat(ck);
   }
   /* opening a category when the head leaves too little room under it (fewer than about four cards): the menu's own scroll
-     area brings the category's row to the top of the panel, 8 px below its edge, and the cards fill the rest. The head
+     area brings the category's row to the top of the panel, just under the pinned status switch, and the cards fill the rest. The head
      only scrolls away, as it does when the visitor scrolls by hand. A tall window with room is left alone. */
   var CARD_PX = 68, GROUP_PX = 40;
   function revealCat(ck) {
@@ -504,7 +514,7 @@
     var sr = sc.getBoundingClientRect(), rr = row.getBoundingClientRect(); if (!sr.height) return;
     var room = Math.min(sr.bottom, window.innerHeight) - rr.bottom - GROUP_PX;
     if (room >= 4 * CARD_PX) return;
-    scrollList(rr.top - sr.top + sc.scrollTop - 8);
+    scrollList(rr.top - sr.top + sc.scrollTop - barH());
   }
   /* a short scroll of the list (about 250 ms on the sheet curve); instant in pictures and with reduced motion */
   var scrollAnim = 0;
@@ -519,9 +529,14 @@
       sc.scrollTop = from + (top - from) * e; scrollAnim = k < 1 ? requestAnimationFrame(step) : 0; if (!scrollAnim) thumbsSoon(); };   // the scroll event keeps the fade right
     scrollAnim = requestAnimationFrame(step);
   }
-  function showAll() {
-    S.active = null; S.open = {}; ORDER.forEach(function (c) { S.stOn[c] = { planned: true, construction: true }; S.stOpen[c] = { planned: true, construction: true }; });
-    setQuery(''); filtersChanged(); if (!S.sel) scrollList(0);
+  /* the status switch: under construction, planned or both, for every category and the map at once */
+  function setShow(v) {
+    if (v === S.show) return; S.show = v;
+    [].forEach.call(listV.querySelectorAll('.vdm-show button'), function (b) { b.setAttribute('aria-pressed', String(b.dataset.show === v)); });
+    var sc = $('.vdm-scroll', listV), was = stuck(sc);
+    renderCats(); filtersChanged();
+    /* chosen from the pinned switch: the new list is read from its top (the open category's row, else the first one) */
+    if (was) { var row = S.active && !S.q.trim() && catsEl.querySelector('.vdm-cat[data-cat="' + S.active + '"]'); sc.scrollTop = catsEl.offsetTop - barH() + (row ? row.getBoundingClientRect().top - catsEl.getBoundingClientRect().top : 0); edge(sc); thumbsSoon(); }
   }
   function setQuery(v) { var had = !!S.q.trim(); S.q = v; if (had && !v.trim() && !S.sel) setTimeout(function () { scrollList(0); }, 0); if (qIn.value !== v) qIn.value = v; qX.hidden = !v; renderCats(); markClasses(); relayout(); }
 
@@ -533,17 +548,13 @@
       if (t.dataset.stTog) { var ck = t.closest('.vdm-cat').dataset.cat; S.stOpen[ck][t.dataset.stTog] = !(S.stOpen[ck][t.dataset.stTog] !== false); renderCats(); var nb = catsEl.querySelector('.vdm-cat[data-cat="' + ck + '"] [data-st-tog="' + t.dataset.stTog + '"]'); if (nb) nb.focus({ preventScroll: true }); return; }
       if (t.dataset.place != null) return choosePlace(S.placeHits[+t.dataset.place]);
       if (t.classList.contains('vdm-item')) { if (e.detail > 0 && catSettling()) return; return select(t.dataset.id); }
-      if (t.dataset.act === 'all') return showAll();
+      if (t.dataset.show) { var inList = catsEl.contains(t); setShow(t.dataset.show); if (inList) qIn.focus(); return; }
       if (t.dataset.jump) return jump(t.dataset.jump);
       if (t.classList.contains('vdm-total-x')) { S.totalOff = true; totalEl.hidden = true; edgeSoon(); if (phone()) setSheet(S.sheet); return; }
       if (t.classList.contains('vdm-search-x')) { setQuery(''); qIn.focus(); return; }
       if (t.hasAttribute('data-close')) return select(null);
       if (t.dataset.go) return select(t.dataset.go);
       if (t.dataset.photo) return showPhoto(+t.dataset.photo);
-    });
-    side.addEventListener('change', function (e) {
-      var t = e.target; if (!t.dataset.stOn) return; var ck = t.closest('.vdm-cat').dataset.cat;
-      S.stOn[ck][t.dataset.stOn] = t.checked; t.closest('.vdm-st').classList.toggle('is-off', !t.checked); filtersChanged();
     });
     side.addEventListener('pointerover', function (e) { var b = e.target.closest('.vdm-item'); if (b && e.pointerType !== 'touch') setHover(b.dataset.id, 'list'); });
     side.addEventListener('pointerout', function (e) { var b = e.target.closest('.vdm-item'); if (b && (!e.relatedTarget || !b.contains(e.relatedTarget))) setHover(null, null); });

@@ -31,7 +31,7 @@
   function reg(k, what, def, fmt) { REG[k] = { what: what, def: def, fmt: fmt || onoff }; KEYS.push(k); }
   var NAMES = { close: 'close up', always: 'always', never: 'never' }, LEVELS = { auto: 'automatic', full: 'full', balanced: 'balanced', light: 'light' };
   var SECN = { overview: 'Overview', time: 'Over time', where: 'Where', what: 'What', when: 'When', money: 'Money', all: 'All projects' };
-  var BTNS = [['all', 'Show All Projects'], ['home', 'Reset View'], ['dash', 'Project Dashboard'], ['strip', 'The Strip'], ['boulder', 'Boulder City'], ['mesquite', 'Mesquite'], ['laughlin', 'Laughlin']];
+  var BTNS = [['home', 'Reset View'], ['dash', 'Project Dashboard'], ['strip', 'The Strip'], ['boulder', 'Boulder City'], ['mesquite', 'Mesquite'], ['laughlin', 'Laughlin']];
   function registry() {
     reg('look.streets', 'Street names', true); reg('look.streetK', 'Street name size', 1, pc);
     reg('look.places', 'Place names', true); reg('look.placeK', 'Place name size', 1, pc);
@@ -171,8 +171,8 @@
     var cap = flag('menu.cap'), note = flag('menu.note');
     $('.vdm-total-l', r).textContent = cap; off($('.vdm-total-l', r), !cap); $('.vdm-total-n', r).textContent = note; off($('.vdm-total-n', r), !note);
     off($('.vdm-total', r), !flag('menu.total'));
-    var a = $('.vdm-btn[data-act="all"]', r), h = $('.vdm-actions [data-jump="home"]', r), nA = flag('menu.off.all'), nH = flag('menu.off.home');
-    off(a, nA); off(h, nH); $('.vdm-actions', r).classList.toggle('sc-one', nA !== nH); $('.vdm-actions', r).classList.toggle('sc-none', nA && nH);
+    var nH = flag('menu.off.home');
+    off($('.vdm-actions [data-jump="home"]', r), nH); $('.vdm-actions', r).classList.toggle('sc-none', nH);
     off($('.vdm-dash', r), flag('menu.off.dash'));
     var left = 0; ['strip', 'boulder', 'mesquite', 'laughlin'].forEach(function (j) { var o = flag('menu.off.' + j); if (!o) left++; all('[data-jump="' + j + '"]', r).forEach(function (b) { off(b, o); }); });
     var jm = $('.vdm-jumps-m', r); off(jm, !left); jm.style.gridTemplateColumns = left && left < 4 ? 'repeat(' + left + ', 1fr)' : ''; off($('.vdm-jumps', r), !left);
@@ -505,11 +505,22 @@
   function onFull() { if (open) renderSec('tools'); }
   function onSize() { if (open) dock(); }
   var settle = 0;
+  /* the number on Dev mode, online: what waits, less what has been answered since the page was published */
+  function countLeft() {
+    if (window.VDM_PUBLIC !== true || !window.VDM_ANSWERS_URL) return;
+    var J = function (u) { return fetch(u, { cache: 'no-store', credentials: 'omit' }).then(function (r) { return r.ok ? r.json() : null; }); };
+    Promise.all([J(new URL('../approve/data/index.json', HERE).href), J(String(window.VDM_ANSWERS_URL).replace(/\/+$/, '') + '/map')]).then(function (a) {
+      if (!a[0] || !Array.isArray(a[0].waiting_ids) || !a[1] || !Array.isArray(a[1].answers)) return;
+      var done = {}; a[1].answers.forEach(function (x) { if (x && x.answer) done[x.key + '|' + x.item] = true; });
+      window.dispatchEvent(new CustomEvent('vdm-approvals', { detail: { waiting: a[0].waiting_ids.filter(function (k) { return !done[k]; }).length } }));
+    }).catch(function () { /* the published number stands */ });
+  }
   function start() {
     if (on || !VS.dev()) return;
     var dash = document.querySelector('#vdm-ui .vdm-dash'); if (!dash) return;
     on = true; ctx = S.ctx;
-    if (!link) { link = document.createElement('link'); link.rel = 'stylesheet'; link.href = new URL('controls.css?v=1222093849', HERE).href; }
+    countLeft();
+    if (!link) { link = document.createElement('link'); link.rel = 'stylesheet'; link.href = new URL('controls.css?v=1222094706', HERE).href; }
     document.head.appendChild(link);
     btn = document.createElement('button'); btn.type = 'button'; btn.className = 'vdm-appr sc-open-b'; btn.setAttribute('aria-expanded', 'false'); btn.innerHTML = '<span>Site controls</span><span class="vdm-appr-n" aria-hidden="true" hidden></span>';
     btn.addEventListener('click', function () { if (open) hide(); else show(); });
