@@ -34,14 +34,14 @@ SR.builders['bellagio'] = function (ctx) {
     var info = R.mass(main, { facade: 'stone', style: 1, top: main.t - 6, crown: 9, cornice: { h: 1.3, out: .9 }, parapet: .3, lit: .17,
       roof: crownRoof, clear: [[-346.5, -209.5, 16]] });
     R.floods(main.o, 9.05, { off: 1.4 });
-    R.wallSign(main.o, main.t - 6 - 1.2, [1, .15], { h: 5.2 });
+    litLedge(R, main.o, 27);                                       // the lit ledge low on the tower (photos 2021-10-05, 2026-05-13); no name stands on this wall
   }
   var cup = R.at(-346.5, -209.5);                                // central cupola on the tower roof
-  if (cup && cup !== main) { R.use(cup); R.cupola(-346.5, -209.5, 10, main ? main.t : 120, { drum: 13, dome: 9, color: '#ffe2b8' }); }
+  if (cup && cup !== main) { R.use(cup); R.cupola(-346.5, -209.5, 10, main ? main.t : 120, { drum: 13, dome: 4.5, color: '#ffe2b8', tile: '#c8bda6' }); }   // a low pale cap, not a green dome (same photos)
 
   // Spa Tower (south)
   var spa = R.at(-437, -450);
-  if (spa) { R.mass(spa, { facade: 'stone', style: 1, top: spa.t - 6, crown: 9, cornice: { h: 1.3, out: .9 }, parapet: .3, lit: .17, roof: crownRoof }); R.floods(spa.o, 9.05, { off: 1.4 }); }
+  if (spa) { R.mass(spa, { facade: 'stone', style: 1, top: spa.t - 6, crown: 9, cornice: { h: 1.3, out: .9 }, parapet: .3, lit: .17, roof: crownRoof }); R.floods(spa.o, 9.05, { off: 1.4 }); litLedge(R, spa.o, 27); }
 
   // the casino podium; its hole is the pool courtyard
   var casino = R.at(-560, -200);
@@ -115,19 +115,13 @@ SR.builders['caesars-palace'] = function (ctx) {
   [[-400, 195], [-400, 40], [-260, 30], [-280, 270], [-282, 135], [-295, 205], [-240, 190]].forEach(function (p, k) {
     var f = R.at(p[0], p[1]); if (!f || R.used[f.i] || f.kind !== 'hotel') return;
     var tall = f.t > 60, bb = K.obb(f.o), rh = tall ? Math.min(6, bb.d * .2) : 0;
-    var info = R.mass(f, { facade: 'stone', crown: tall ? 8 : 5, cornice: { h: tall ? 1.4 : 1, out: tall ? 1 : .7 }, parapet: .9, lit: .3, plant: tall ? .5 : .8,
-      clear: tall ? [[bb.cx, bb.cy, Math.max(bb.w, bb.d)]] : [] });
+    var info = R.mass(f, { facade: 'stone', crown: tall ? 8 : 5, cornice: { h: tall ? 1.4 : 1, out: tall ? 1 : .7 }, parapet: .9, lit: .3, plant: tall ? .5 : .8 });
     R.floods(f.o, 10.05, { off: 1.2 });
-    if (tall && bb.w / bb.d > 2.2) {
-      // temple crown: pale gable along the slab with lit pediments at both ends
-      var y = f.t + .9;
-      var tl = bb.w * .5, tw = bb.d * .5;
-      R.box(bb.cx, bb.cy, y, tl, tw, 3, bb.rot, R.facade('stone', { H: 3, crown: 0, lit: 0, color: gold }), R.L.roof(.6));
-      R.gable(bb.cx, bb.cy, tl + 1, tw + 1, bb.rot, y + 3, Math.min(rh, tw * .3), R.L.tile('#8f8a80', 2, .1), { pediment: R.L.trim(.45, gold) }); // weathered pale metal: dim from the air, the lit pediments carry it
-    }
   });
-  var aug = R.at(-400, 195); if (aug) R.wallSign(aug.o, aug.t - .2, [1, 0], { h: 4.5, name: 'Caesars Palace' });
-  var pal = R.at(-260, 30); if (pal) R.wallSign(pal.o, pal.t - .2, [0, -1], { h: 4.5, name: 'Caesars Palace' });
+  // the temple fronts that mark every tower: a bay standing a little out of the wall with tall columns, a pediment, and the name in
+  // red under it where the photos show it (2019-06-30, 2026-04-24, 2026-05-13; only the south and east sides are pictured)
+  [[-404, 180.2, 0, -1, 27, 133, 0], [-455, 182.3, 0, -1, 24, 133, 0], [-353, 178.2, 0, -1, 24, 133, 0], [-317.4, 191.5, 1, 0, 29, 133, 2],
+    [-253, 7.4, 0, -1, 44, 111, 1], [-188.1, 27, 1, 0, 27, 111, 1], [-366, 22.8, 0, -1, 32, 107, 0], [-232, 244, 1, 0, 23, 71, 0], [-263, 130.6, 1, 0, 29, 52, 1]].forEach(function (q) { templeBay(R, q); });
 
   // the Colosseum: drum with columns and LED screens toward the entrance, ribbed shallow dome
   var cx = -215.5, cy = 322.5, r = 38.2;
@@ -162,7 +156,7 @@ SR.builders['caesars-palace'] = function (ctx) {
   var tf = R.at(-71, 80); if (tf) { R.use(tf); var tb = K.obb(tf.o); R.temple(tb.cx, tb.cy, Math.max(tb.w, tb.d), Math.min(tb.w, tb.d), PI / 2, 0, 7.5, { cols: 10, k: .42, color: '#fff3e0' }); }
   [[-160, 40], [-75, 290]].forEach(function (p) { var f = R.at(p[0], p[1]); if (!f || R.used[f.i]) return; R.use(f); var rr = Math.sqrt(f.area / PI); R.tholos(f.c[0], f.c[1], rr * .82, 0, Math.max(4.5, f.t - 3), { color: '#fff3e0' }); });
 
-  R.pylon(-70, 168, PI / 2, { h: 30, w: 11, name: 'Caesars Palace', color: gold });
+  caesarsSign(R, -70, 168);
 
   [[-560, 300], [-400, 300], [-616, 460]].forEach(function (p) { var f = R.at(p[0], p[1]); if (f && f.kind === 'parking' && !R.used[f.i]) R.parking(f); });
   R.autoAll();
@@ -185,7 +179,14 @@ SR.builders['paris'] = function (ctx) {
     R.mass(tower, { facade: 'stone', top: tower.t - 11, crown: 7, cornice: { h: 1.2, out: .8 }, parapet: .4, lit: .34,
       roof: { type: 'mansard', h: 11, inset: 3.2, color: '#6f86a8', dormers: true, uplight: .4 } });
     R.floods(tower.o, 9.05, { off: 1.3 });
-    R.wallSign(tower.o, tower.t - 11 - 1, [-.7, -.7], { h: 4.2, name: 'Paris' });
+    // the wing ends stand up as pavilions with their own steep roofs, the one toward the Boulevard corner the tallest; no name on the walls
+    // (photo 2026-09-26, which shows three of the four ends; the fourth is left as it was)
+    if (SR.details) SR.details.quiet(R, function () {
+      [[127.8, -336.2, PI / 4, 12], [237.2, -337.3, -PI / 4, 3], [126.6, -227.3, -PI / 4, 3]].forEach(function (q) {
+        var c = Math.cos(q[2]), n = q[0] < 180 ? 1 : -1, x = q[0] + c * 8.5 * n, y = q[1] + Math.sin(q[2]) * 8.5 * n, T = tower.t - 11, ring = K.rect(x, y, 19, 21.5, q[2]);
+        R.walls(ring, T - 2, T + q[3], R.facade('stone', { H: q[3] + 2, crown: 0, lit: .3 }), T - 2); R.band(K.offset(ring, -.7), ring, T + q[3], T + q[3], R.L.trim(.3, '#ffd9a0', '#dccaa8'));
+        var inn = R.mansard(ring, T + q[3], 13, 4.2, { color: '#6f86a8', dormers: true, uplight: .4 }); R.cap(inn, [], T + q[3] + 13, R.L.roof(.4)); });
+    });
   }
 
   // casino podium, Eiffel legs and the pool deck kept clear
@@ -296,6 +297,35 @@ function monAmiGabi(R) {
 }
 
 /* ---------------- helpers shared by the three ---------------- */
+/* a projecting ledge with a line of light washing the wall above it */
+function litLedge(R, ring, y) {
+  var o = K.offset(ring, -.7), L = R.L.trim(.12, '#ffe6bc', '#d8c8aa'); R.walls(o, y - 1.3, y, L, y - 1.3); R.band(o, ring, y, y, L);
+  R.walls(K.offset(ring, -.12), y, y + 1.9, R.L.light('#ffe6bc', .36), y);
+}
+/* a temple front on a Caesars tower: q = [x, y, facing x, facing y, width, tower height, name (0 none, 1 one line, 2 two lines on a blank wall)] */
+function templeBay(R, q) {
+  var D = SR.details; if (!D) return; D.quiet(R, function () {
+    var x = q[0], y = q[1], nx = q[2], ny = q[3], ux = -ny, uy = nx, w = q[4], T = q[5], rot = Math.atan2(uy, ux), dp = 9, foot = T > 60 ? T * .3 : 12;
+    var Ls = R.L.trim(.15, '#f0f0ff', '#dcdad4'), Ld = R.L.trim(.03, '#fff', '#3a3b40'), Lr = R.L.light('#ff3324', .85), cx = x - nx * (dp / 2 - 1.6), cy = y - ny * (dp / 2 - 1.6), blank = q[6] === 2;
+    R.box(cx, cy, T - 13, w, dp, 14.5, rot, Ls, Ls); R.box(cx, cy, T - 13.8, w + 1.4, dp + 1.2, 1, rot, Ls, Ls); R.box(cx, cy, T + 1.2, w + 2, dp + 1.6, 1.2, rot, Ls, Ls);
+    R.gable(cx - nx * 3, cy - ny * 3, dp + 8, w + 2, Math.atan2(ny, nx), T + 2.4, w * .19, R.L.tile('#a09a8e', 2, .1), { pediment: Ls });
+    if (blank) D.panel(R, x, y, ux, uy, nx, ny, w * .62, 12, T - 13, .5, Ls);
+    else { var n = Math.max(4, Math.round(w / 6.5)); for (var i = 0; i < n; i++) { var u = -w / 2 + 1.2 + i * (w - 2.4) / (n - 1); R.box(x + ux * u + nx * .7, y + uy * u + ny * .7, foot, 1.5, 1.4, T - 13.8 - foot, rot, Ls, Ls, true);
+      if (i < n - 1) D.panel(R, x + ux * (u + (w - 2.4) / (n - 1) / 2), y + uy * (u + (w - 2.4) / (n - 1) / 2), ux, uy, nx, ny, (w - 2.4) / (n - 1) * .42, foot, T - 15, .25, Ld); } }
+    if (q[6] === 1) D.letters(R, 'CAESARS PALACE', x + nx * 1.6, y + ny * 1.6, ux, uy, nx, ny, T - 9.5, 3.6, Lr, { weight: .12, out: .4, fit: w * .84 });
+    if (blank) { D.letters(R, 'CAESARS', x + nx * 1.6, y + ny * 1.6, ux, uy, nx, ny, T - 6.5, 3, Lr, { weight: .12, out: .4 }); D.letters(R, 'PALACE', x + nx * 1.6, y + ny * 1.6, ux, uy, nx, ny, T - 11, 3, Lr, { weight: .12, out: .4 }); }
+  });
+}
+/* the white stone sign on the Boulevard: red letters over two screens between pilasters, a wide cornice (photo 2026-05-13) */
+function caesarsSign(R, x, y) {
+  var D = SR.details; if (!D) { R.pylon(x, y, PI / 2, { h: 30, w: 11, name: 'Caesars Palace', color: '#ffd38a' }); return; }
+  D.quiet(R, function () { R.nPylon = (R.nPylon || 0) + 1; var Ls = R.L.trim(.2, '#fff0e0', '#dcd7cc'), Lr = R.L.light('#ff3a24', .9);
+    R.box(x, y, 0, 13, 6, 2, 0, Ls, Ls); R.box(x, y, 2, 11, 4.4, 26.5, 0, Ls, Ls); R.box(x, y, 13, 12.4, 5.2, .9, 0, Ls, Ls); R.box(x, y, 28.5, 13.4, 6, 1.4, 0, Ls, Ls);
+    [1, -1].forEach(function (g) { var yy = y + g * 2.2; [-4.7, 4.7].forEach(function (u) { D.panel(R, x + u, yy, -g, 0, 0, g, 1.3, 2, 28.5, .5, Ls); });
+      D.panel(R, x, yy, -g, 0, 0, g, 7.4, 14.6, 20.6, .3, R.L.led(0, '#fff', 1)); D.panel(R, x, yy, -g, 0, 0, g, 7.4, 6, 12.4, .3, R.L.led(0, '#fff', 1));
+      D.letters(R, 'CAESARS', x, yy, -g, 0, 0, g, 25.2, 1.9, Lr, { weight: .13, out: .5, fit: 7.8 }); D.letters(R, 'PALACE', x, yy, -g, 0, 0, g, 22.3, 1.9, Lr, { weight: .13, out: .5, fit: 7.8 }); }); });
+  K.spill.push({ x: x, y: y, r: 18, c: '#ffe6cc', k: .55 });
+}
 /* pools from data.water inside a region ring (or all small water within 400 m if no ring) */
 function poolsIn(R, data, region, y, o) {
   o = o || {};
