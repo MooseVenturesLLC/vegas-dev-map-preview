@@ -99,7 +99,7 @@ VDMModels.define('L-cox-pavilion', {
     var g = P(L / 2, -3.5); R.glow(g[0], g[1], .3, 26, 4, a, '#ffe0b0', .14);
 
     var res = R.finish();
-    res.masks = [ring([[-18, -4.6], [-15.6, -13], [-5, -16.8], [2, -16.8], [16, -12], [22, -15], [L + .8, -15], [L + .8, D + .8], [2, D + .8], [2, 44], [-3, 44.4], [-20.8, 43.4], [-20.8, 14], [-18.4, 8.4]])];
+    res.masks = [ring([[-18, -4.6], [-15.6, -13], [-5, -16.8], [2, -16.8], [16, -12], [22, -15], [L + .8, -15], [L + .8, D + .8], [2, D + .8], [2, 44], [-3, 44.4], [-20.8, 43.4], [-20.8, 14], [-18.4, 8.4]]), ring([[22, -17], [54, -21], [62, -20], [62, 4], [55.2, 4], [55.2, -14.8], [22, -14.8]])];   // the second ring keeps random palms from before the letters
     if (/[?&]lmstatsB=1/.test(location.search)) console.log('LMSTATS L-cox-pavilion tris ' + res.stats.tris + ' calls ' + res.stats.calls);
     return res;
   }
