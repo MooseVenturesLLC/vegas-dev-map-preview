@@ -12,7 +12,7 @@
   var LON0 = -115.1725, LAT0 = 36.115, KX = 89900, KY = 111000;
   var REPLACES = { '1483': 'hard-rock-site', '1979': 'ballpark-site' };   // the Guide's plain site models that a development model stands in for
   var MAN = [];
-  try { var x = new XMLHttpRequest(); x.open('GET', HERE + 'models/manifest.json?v=1223070227', false); x.send(); MAN = JSON.parse(x.responseText); }
+  try { var x = new XMLHttpRequest(); x.open('GET', HERE + 'models/manifest.json?v=1223071203', false); x.send(); MAN = JSON.parse(x.responseText); }
   catch (e) { console.error('devmodels: no manifest: ' + e.message); }
   var BY = {}; MAN.forEach(function (m) { BY[m.id] = m; var o = m.offset || [0, 0]; m.clng = m.lng + o[0] / 89900; m.clat = m.lat + o[1] / 111000;   /* where the model really stands: the clearing follows it */
     m.gx = (m.clng - LON0) * KX; m.gy = (m.clat - LAT0) * KY; });
@@ -56,7 +56,7 @@
       var self = this, VM = window.VDMModels, id = it.m.id; it.state = 2; this.loading++;
       function done() { self.loading--; self.build(it); }
       if (VM.has(id)) { done(); return; }
-      var s = document.createElement('script'); s.src = HERE + 'models/' + VM.file(id) + '?v=1223070227'; s.onload = done; s.onerror = function () { self.loading--; it.state = 9; console.warn('devmodels: no file for ' + id); }; document.head.appendChild(s);
+      var s = document.createElement('script'); s.src = HERE + 'models/' + VM.file(id) + '?v=1223071203'; s.onload = done; s.onerror = function () { self.loading--; it.state = 9; console.warn('devmodels: no file for ' + id); }; document.head.appendChild(s);
     },
     build: function (it) {
       var ctx = this.ctx, m = it.m, again = !!it.masked, r = window.VDMModels.build(m.id, { id: m.id, name: m.name, category: m.category, status: m.status, description: m.description });
@@ -110,15 +110,19 @@
       var V = ctx.view, K = window.DevKit, self = this, t = ctx.time(); if (!K) return; K.setTime(t);
       var SAVE = this.save, reach = SAVE ? 5000 : Math.max(6000, Math.min(14000, V.dist * 2.2)), far = [], last = null, pxS = SAVE ? (window.VX.H || 900) / 2 / Math.tan((ctx.camera.fov || 40) * Math.PI / 360) : 0, ids = Object.keys(this.items), near = [];
       /* the light level (app/PERFORMANCE.md): a model smaller than about 3 screen pixels is not drawn (from the whole-valley view every
-         model is 1 or 2 pixels, about 150 draws of nothing anyone can see); it comes back from 3.5 pixels, so nothing flickers */
-      var TINY = window.VX && VX.TIER === 'light' && !ctx.shot && ctx.query.get('cuts') !== '0', pxK = TINY ? (window.VX.H || 900) / 2 / Math.tan((ctx.camera.fov || 40) * Math.PI / 360) : 0;
+         model is 1 or 2 pixels, about 150 draws of nothing anyone can see); it comes back from 3.5 pixels, so nothing flickers.
+         The other levels always draw the model itself (left out, some bright specks go from the valley view); only its second mesh, the
+         faint light on the ground round it, is left out while the model is under 1.5 pixels, and comes back from 2 */
+      var CUT = !ctx.shot && ctx.query.get('cuts') !== '0' && !this.whole, TINY = CUT && window.VX && VX.TIER === 'light', pxK = CUT ? (window.VX.H || 900) / 2 / Math.tan((ctx.camera.fov || 40) * Math.PI / 360) : 0;
       for (var i = 0; i < ids.length; i++) { var it = this.items[ids[i]], m = it.m, d = Math.hypot(m.wx - V.target.x, m.wz - V.target.z), de = Math.hypot(m.wx - V.eye.x, m.wz - V.eye.z);
         /* phones: wanted when near and big enough to see (its own size once known, else a middling 80 m: about 4 screen pixels);
            let go past 1.6 times the reach or under 2 pixels; last: the farthest of those that stay */
         var see = !SAVE || Math.max(it.h || 0, 80) * pxS / Math.max(1, Math.hypot(Math.min(d, de), V.eye.y));
         if ((it.state === 0 || (SAVE && it.state === 1)) && Math.min(d, de) < reach && (!SAVE || see > 4)) near.push([d, it]);
         else if (SAVE && it.state === 3 && this.sel !== m.id) { if (Math.min(d, de) > reach * 1.6 || see < 2) far.push(it); else if (!last || d > last[0]) last = [d, it]; }
-        if (it.node && TINY) { var sz = Math.max(it.h || 0, it.r && it.r.bounds && it.r.bounds.r || 0, 20), px = sz * pxK / Math.max(1, Math.hypot(de, V.eye.y)); it.tiny = it.tiny ? px < 3.5 : px < 2.5; } else it.tiny = false;
+        var px = 1e9; if (it.node && CUT) px = Math.max(it.h || 0, it.r && it.r.bounds && it.r.bounds.r || 0, 20) * pxK / Math.max(1, Math.hypot(de, V.eye.y));
+        it.tiny = TINY && (it.tiny ? px < 3.5 : px < 2.5); var gl = it.node && it.r && it.r.glow;
+        if (gl) { it.bare = this.sel !== m.id && !TINY && (it.bare ? px < 2 : px < 1.5); if (gl.visible === it.bare) gl.visible = !it.bare; }
         if (it.node) { var vis = (Math.min(d, de) < reach * 1.3 && !it.tiny) || this.sel === m.id; if (it.node.parent.visible !== vis) it.node.parent.visible = vis; if (vis && it.r && it.r.update) { try { it.r.update(t, 0.033); } catch (e) {} } } }
       if (SAVE) { this.keepNear(near, far, last); near.length = 0; /* a picture waits for the queue only: what is past the cap never comes */ } else near.sort(function (a, b) { return a[0] - b[0]; }).forEach(function (n) { self.want(n[1]); });
       if (!SAVE && !ctx.shot && !this.queue.length && !this.loading && (this._idle = (this._idle || 0) + 1) > 20) { this._idle = 0; for (var j = 0; j < ids.length; j++) { var o = this.items[ids[j]]; if (o.state === 0) { this.want(o); break; } } }

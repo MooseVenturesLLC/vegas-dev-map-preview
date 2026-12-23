@@ -4,7 +4,8 @@
  * The geometry is built in app/modules/ground.worker.js. Two levels of detail:
  *   near: zoom 14 tiles round the view target (full detail; paint fades 2.5 to 4 km from the eye, posts and cars by 1.2 km)
  *   mid:  zoom 13 tiles out to 10 km (ribbons, lamp light, lamp heads, traffic); the two meet on a circle round the target and
- *         the mid tiles leave out their quadrants that lie under it.
+ *         the mid tiles leave out their cells that lie under it.
+ * The roads' and the solid meshes are laid out in 8 x 8 cells a tile and only the cells in view are sent (inView; app/PERFORMANCE.md).
  * Per tile: one ground mesh (drape + roads), one solid structure mesh named context-... (decks, walls, piers: they cast the
  * Guide's shadows), one instanced box mesh (lamp posts, parked cars), one instanced light mesh (traffic, lamp heads,
  * airport lights).
@@ -336,6 +337,20 @@
         g.setAttribute('aA', new T.BufferAttribute(d[pre + 'aA'], 4)); g.setAttribute('aB', new T.BufferAttribute(d[pre + 'aB'], 4)); g.setAttribute('aC', new T.BufferAttribute(d[pre + 'aC'], 4));
         g.setIndex(new T.BufferAttribute(d[pre + 'index'], 1)); return g;
       }
+      /* only the cells of a mesh that are in view are sent (VDM.drawCells, buildings.js), and of those not the ones the shader would throw away
+         whole: near cells wholly outside the circle where the near and mid tiles meet, mid ones wholly inside it, anything past 10 km. Other
+         cameras (the sun's) leave out only what they do not see. &cells=0 draws whole meshes in the order they were written, to compare */
+      function inView(mesh, cells, mid) {
+        if (!VDM.drawCells || !cells) return; var main = false, W = null;
+        mesh.onBeforeRender = function (r, s, cam) { main = cam === ctx.camera; };
+        VDM.drawCells(mesh, cells, function (i, near) {
+          if (!main) return 1; if (near > 10010) return 0;
+          if (!W) { var e = mesh.matrixWorld.elements, n = cells.length / 9; W = new Float64Array(n * 4); for (var k = 0; k < n; k++) { W[4 * k] = cells[9 * k + 3] * e[0] + e[12]; W[4 * k + 1] = cells[9 * k + 5] * e[10] + e[14]; W[4 * k + 2] = cells[9 * k + 6] * e[0] + e[12]; W[4 * k + 3] = cells[9 * k + 8] * e[10] + e[14]; } }
+          var R = cutN.value.x; if (R <= 0) return mid ? 1 : 0;
+          var tx = U.uTgt.value.x, tz = U.uTgt.value.y, x0 = W[4 * i] - tx, z0 = W[4 * i + 1] - tz, x1 = W[4 * i + 2] - tx, z1 = W[4 * i + 3] - tz;
+          if (mid) return Math.hypot(Math.max(-x0, x1), Math.max(-z0, z1)) < R - 20 ? 0 : 1;
+          return Math.hypot(Math.max(x0, 0, -x1), Math.max(z0, 0, -z1)) > R + 20 ? 0 : 1; });
+      }
       function build(mid) { return function (tile, d) {
         var g = new T.Group(), sz = tile.size, lm = tex(d.lm, d.lmN), ti = tex(d.tint, d.tN);
         g.userData = { size: sz, tex: [lm, ti], mid: mid };
@@ -343,14 +358,14 @@
           var geo = geom(d, ''); geo.boundingSphere = sphere(sz);
           var mat = groundMat(lm, ti, sz, mid, false), m;
           if (mid && d.groups) { m = new T.Mesh(geo, [mat]); m.userData.quads = d.groups; geo.clearGroups(); geo.addGroup(0, d.index.length, 0); }
-          else m = new T.Mesh(geo, mat);
+          else { m = new T.Mesh(geo, mat); inView(m, d.cells, mid); }
           // mid tiles draw after the far view's street glow ribbons (renderOrder 4) and cover them by their alpha, so the glow takes over
           // smoothly as the roads fade out from 7 to 10 km; near tiles keep the old order (the glow is under their opaque roads anyway)
           m.renderOrder = mid ? MIDRO : 2; m.name = 'ground'; g.add(m);
         }
         if (d.s_index && d.s_index.length) {
           var sg = geom(d, 's_'); sg.computeBoundingSphere();
-          var sm = new T.Mesh(sg, groundMat(lm, ti, sz, mid, true)); sm.name = 'context-ground-decks'; g.add(sm);
+          var sm = new T.Mesh(sg, groundMat(lm, ti, sz, mid, true)); sm.name = 'context-ground-decks'; inView(sm, d.s_cells, mid); g.add(sm);
         }
         if (d.nBox) {
           var bg = new T.InstancedBufferGeometry(); bg.index = boxGeo.index; ['position', 'normal', 'part'].forEach(function (k) { bg.setAttribute(k, boxGeo.attributes[k]); });
@@ -375,7 +390,7 @@
         self.state.tiles--;
       }
       var nearR = LOW ? 1100 : 2200, MIDRO = +(ctx.query.get('gro') || 4.5);   // &gro=2: the mid tiles' old draw order (for comparison pictures)
-      function P(mode) { return function () { return { mode: mode, tier: LOW ? 'low' : Q.tier, box: boxOn ? [GB.x0, GB.z0, GB.x1, GB.z1] : null, groads: boxOn ? guideRoads() : [], edecks: boxOn ? edgeDecks() : [] }; }; }
+      function P(mode) { return function () { return { mode: mode, tier: LOW ? 'low' : Q.tier, whole: !VDM.drawCells, box: boxOn ? [GB.x0, GB.z0, GB.x1, GB.z1] : null, groads: boxOn ? guideRoads() : [], edecks: boxOn ? edgeDecks() : [] }; }; }
       function nearOn(V) { return V.dist < (LOW ? 2200 : 3300); }
       ctx.tiles.addLayer({ id: 'ground-near', source: 'omt', zoom: 14, groundZoom: CFG.groundZoom || 13, usesMask: true, maxTiles: LOW ? 6 : 16,
         range: function (V) { return nearOn(V) ? nearR + 150 : 0; },
@@ -401,7 +416,7 @@
           g.children.forEach(function (m) {
             if (m.name === 'boxes') { var ud = m.geometry.userData; m.visible = dd < 900; m.geometry.instanceCount = dd < 500 ? ud.all : ud.cars; }   // cars first, then poles (poles only within 500 m)
             else if (m.name === 'lights') m.visible = dd < 10000;
-            else if (m.userData.quads) {   // mid: leave out the quadrants wholly under the near circle
+            else if (m.userData.quads) {   // &cells=0, mid: leave out the quadrants wholly under the near circle
               var qd = m.userData.quads, groups = [], cur = null;
               for (var q = 0; q < 4; q++) {
                 var cnt = qd[2 * q + 1]; if (!cnt) continue;

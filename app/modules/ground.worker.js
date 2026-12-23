@@ -6,8 +6,9 @@
  *        lamp posts and parked cars (instanced boxes), lamp heads, traffic and airport lights (instanced lights).
  *        The road network is read from the tile AND its eight neighbours, stitched across tile edges, so bridge heights,
  *        ramps, paint dashes, lamp spacing and traffic come out the same on both sides of every tile edge.
- *   mid  (zoom 13 tiles): drape, simple road ribbons, lamp heads, traffic on the main roads, airport lights; triangles in four
- *        quadrant groups so the main thread can skip the parts under the near circle.
+ *   mid  (zoom 13 tiles): drape, simple road ribbons, lamp heads, traffic on the main roads, airport lights.
+ * The roads' mesh and the solid mesh are laid out in 8 x 8 cells a tile (inCells), of which the main thread sends the ones in view.
+ * (&cells=0: the old layout, the mid tiles' triangles in four quadrant groups.)
  * Everything is in tile-local metres (X east, Y up, Z south), heights from env.ground at each vertex.
  * Road vertices carry aA = (u along: paint phase, v across (+ left of travel), half width, class) and
  * aB = (lanes or lot seed, flags, metres past the junction behind, metres before the junction ahead),
@@ -105,6 +106,37 @@
     var d3 = (bx - ax) * (cz - az) - (bz - az) * (cx - ax), d4 = (bx - ax) * (dz - az) - (bz - az) * (dx - ax);
     return (d3 > 0) !== (d4 > 0) && d3 !== 0 && d4 !== 0;
   }
+  /* ---------- a mesh laid out in n x n cells of the tile, so the main thread sends only the ones in view (VDM.drawCells in buildings.js):
+     { index, cells }, nine numbers a cell: first index, indices, 0, box. A road lies on another at a junction and the later one wins, so the
+     order must hold there: a triangle goes to its own cell, or to a later cell where a triangle written before it, which it lies over (seen
+     from above), already is. So whatever overlaps is still drawn in the order it was written; inside a cell the order is the old one ---------- */
+  function overlap(P, a, b) {   // do two triangles (their three vertex numbers) share more than an edge, seen from above?
+    for (var s = 0; s < 2; s++) { var T = s ? b : a;
+      for (var k = 0; k < 3; k++) { var p = 3 * T[k], q = 3 * T[(k + 1) % 3], nx = P[q + 2] - P[p + 2], nz = P[p] - P[q], l = Math.hypot(nx, nz); if (l < 1e-4) continue; nx /= l; nz /= l;
+        var a0 = 1e9, a1 = -1e9, b0 = 1e9, b1 = -1e9; for (var j = 0; j < 3; j++) { var u = P[3 * a[j]] * nx + P[3 * a[j] + 2] * nz, v = P[3 * b[j]] * nx + P[3 * b[j] + 2] * nz; if (u < a0) a0 = u; if (u > a1) a1 = u; if (v < b0) b0 = v; if (v > b1) b1 = v; }
+        if (a1 - b0 < .02 || b1 - a0 < .02) return false; } }
+    return true;
+  }
+  function inCells(I, P, TS, n) {
+    var E = TS / 2, sc = n / TS, nt = I.length / 3, cell = new Uint8Array(nt), B = [], BK = 32, bn = Math.ceil(TS / BK) + 8, grid = {}, i, k, c, t;
+    for (i = 0; i < n * n; i++) B.push([]);
+    function at(v) { return Math.max(0, Math.min(n - 1, Math.floor((v / 3 + E) * sc))); }
+    function bk(v) { return Math.max(0, Math.min(bn - 1, Math.floor((v + E) / BK) + 4)); }   // whatever hangs out past the tile's edge shares the outermost bucket
+    for (t = 0; t < nt; t++) {
+      var T = [I[3 * t], I[3 * t + 1], I[3 * t + 2]], xa = P[3 * T[0]], xb = P[3 * T[1]], xc = P[3 * T[2]], za = P[3 * T[0] + 2], zb = P[3 * T[1] + 2], zc = P[3 * T[2] + 2];
+      c = at(za + zb + zc) * n + at(xa + xb + xc);
+      var i0 = bk(Math.min(xa, xb, xc)), i1 = bk(Math.max(xa, xb, xc)), j0 = bk(Math.min(za, zb, zc)), j1 = bk(Math.max(za, zb, zc)), gi, gj, L;
+      for (gj = j0; gj <= j1; gj++) for (gi = i0; gi <= i1; gi++) { L = grid[gj * bn + gi]; if (L) for (k = 0; k < L.length; k++) { var o = L[k]; if (cell[o] > c && overlap(P, T, [I[3 * o], I[3 * o + 1], I[3 * o + 2]])) c = cell[o]; } }
+      for (gj = j0; gj <= j1; gj++) for (gi = i0; gi <= i1; gi++) (grid[gj * bn + gi] = grid[gj * bn + gi] || []).push(t);
+      cell[t] = c; B[c].push(T[0], T[1], T[2]);
+    }
+    var out = new Uint32Array(I.length), cells = [], m = 0;
+    for (i = 0; i < B.length; i++) { var Q = B[i]; if (!Q.length) continue; var b = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9];
+      for (k = 0; k < Q.length; k++) for (c = 0; c < 3; c++) { var v = P[3 * Q[k] + c]; if (v < b[c]) b[c] = v; if (v > b[c + 3]) b[c + 3] = v; }
+      cells.push(m, Q.length, 0, b[0], b[1] - 1, b[2], b[3], b[4] + 2, b[5]); out.set(Q, m); m += Q.length; }   // (the shaders lift a road by up to .13 m, and towards the eye, which keeps its place on the screen)
+    return { index: out, cells: new Float64Array(cells) };
+  }
+
   /* the parameter range [t0, t1] of segment a-b inside the box B = [x0, z0, x1, z1], or null (Liang-Barsky) */
   function lb(ax, az, bx, bz, B) {
     var dx = bx - ax, dz = bz - az, t0 = 0, t1 = 1, P = [-dx, dx, -dz, dz], Q = [ax - B[0], B[2] - ax, az - B[1], B[3] - az];
@@ -969,12 +1001,13 @@
     /* ---------- pack ---------- */
     if (!G.I.length && !GS.I.length && !nLight && !nBox) return null;
     var d = { lm: LM, lmN: NL, tint: TC, tN: TN, nBox: nBox, nLight: nLight };
-    if (!NEAR && G.I.length) {   // mid: triangles by quadrant, so the main thread can leave out the ones under the near circle
+    if (params.whole && !NEAR && G.I.length) {   // &cells=0, mid: triangles by quadrant, so the main thread can leave out the ones under the near circle
       var Q = [[], [], [], []], I = G.I, P = G.P;
       for (var ti = 0; ti < I.length; ti += 3) { var cxq = P[3 * I[ti]] + P[3 * I[ti + 1]] + P[3 * I[ti + 2]], czq = P[3 * I[ti] + 2] + P[3 * I[ti + 1] + 2] + P[3 * I[ti + 2] + 2]; Q[(cxq >= 0 ? 1 : 0) + (czq >= 0 ? 2 : 0)].push(I[ti], I[ti + 1], I[ti + 2]); }
       G.I = Q[0].concat(Q[1], Q[2], Q[3]); d.groups = [0, Q[0].length, Q[0].length, Q[1].length, Q[0].length + Q[1].length, Q[2].length, Q[0].length + Q[1].length + Q[2].length, Q[3].length];
     }
     G.pack(d, ''); if (GS.I.length) GS.pack(d, 's_');
+    if (!params.whole) [[G, ''], [GS, 's_']].forEach(function (m) { if (!m[0].I.length) return; var q = inCells(m[0].I, m[0].P, TS, 8); d[m[1] + 'index'] = q.index; d[m[1] + 'cells'] = q.cells; });
     if (nBox) { d.nPost = nPost; d.bP = new Float32Array(BOX.P.concat(BOXP.P)); d.bA = new Float32Array(BOX.A.concat(BOXP.A)); d.bB = new Float32Array(BOX.B.concat(BOXP.B)); d.bO = new Float32Array(BOX.O.concat(BOXP.O)); d.bC = new Float32Array(BOX.C.concat(BOXP.C)); }
     if (nLight) { d.tA = new Float32Array(LIGHT.A); d.tB = new Float32Array(LIGHT.B); d.tC = new Float32Array(LIGHT.C); d.tD = new Float32Array(LIGHT.D); }
     var tr = []; for (var kx in d) if (d[kx] && d[kx].buffer) tr.push(d[kx].buffer);
