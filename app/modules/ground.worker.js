@@ -188,7 +188,7 @@
     return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   }
   function readVal(p) { var v = null, end = p.readVarint() + p.pos; while (p.pos < end) { var t = p.readVarint() >> 3; v = t === 1 ? p.readString() : t === 2 ? p.readFloat() : t === 3 ? p.readDouble() : t === 4 ? p.readVarint64() : t === 5 ? p.readVarint() : t === 6 ? p.readSVarint() : t === 7 ? p.readBoolean() : null; } return v; }
-  /* lines of the wanted layers as rings of [lng, lat] pairs (Float64Array) */
+  /* lines of the wanted layers; a ring is one flat list: lng, lat, lng, lat (the same flat form as the tile system's x, z rings) */
   function decode(buf, z, x, y, want) {
     var pbf = new Pbf(new Uint8Array(buf)), out = {}, n = Math.pow(2, z);
     pbf.readFields(function (tag, o, p) {
@@ -264,9 +264,9 @@
     function inTile(x, z) { return x >= -E && x <= E && z >= -E && z <= E; }
 
     /* ---------- 1. the network: this tile and its neighbours, each clipped to its own square, stitched where they meet ---------- */
-    var raw = [];   // {x: [], z: [], p: props, sig}
+    var raw = [], fromNb = false;   // {x: [], z: [], p: props, sig, nb: read from a neighbouring tile}
     function sigOf(p) { return [p['class'], p.brunnel || '', p.layer || 0, p.oneway || 0, p.ramp || 0, p.service || ''].join('|'); }
-    function addRaw(xs, zs, p) { if (xs.length >= 2) raw.push({ x: xs, z: zs, p: p, sig: sigOf(p) }); }
+    function addRaw(xs, zs, p) { if (xs.length >= 2) raw.push({ x: xs, z: zs, p: p, sig: sigOf(p), nb: fromNb }); }
     function clipAdd(R, p, sq, conv) {   // R: flat local coords; sq: [x0,z0,x1,z1] in local metres
       var cur = null;
       for (var i = 0; i + 3 < R.length; i += 2) {
@@ -283,22 +283,37 @@
     var BLVD = /las vegas (boulevard|blvd)/i;
     (tile.layers.transportation || []).forEach(function (f) { if (f.type !== 2) return; f.rings.forEach(function (R) { clipAdd(R, f.props, [-E, -E, E, E]); }); });
     (tile.layers.transportation_name || []).forEach(function (f) { if (f.type === 2 && BLVD.test(f.props.name || '')) f.rings.forEach(function (R) { nameLines.push(R); }); });
+    function blvdShare(xs, zs) {   // the share of a way's segments that lie within 20 m of a Boulevard name line
+      if (!nameLines.length) return 0;
+      var hits = 0, tries = 0;
+      for (var i = 0; i + 1 < xs.length; i++) {
+        var mx = (xs[i] + xs[i + 1]) / 2, mz = (zs[i] + zs[i + 1]) / 2; tries++;
+        for (var q = 0; q < nameLines.length; q++) { var R = nameLines[q], hit = false;
+          for (var k = 0; k + 3 < R.length; k += 2) { var ax = R[k], az = R[k + 1], dx = R[k + 2] - ax, dz = R[k + 3] - az, l2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((mx - ax) * dx + (mz - az) * dz) / l2)), ex = ax + dx * t - mx, ez = az + dz * t - mz; if (ex * ex + ez * ez < 400) { hit = true; break; } }
+          if (hit) { hits++; break; } }
+      }
+      return tries ? hits / tries : 0;
+    }
     if (NBS) {
-      var nI = 0;
+      var nI = 0; fromNb = true;
       for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) {
         if (!dx && !dy) continue; var nb = NBS[nI++]; if (!nb) continue;
         var sq = [-E + dx * TS, -E + dy * TS, E + dx * TS, E + dy * TS];
         (nb.transportation || []).forEach(function (f) {
           f.rings.forEach(function (R) {
-            var flat = new Float64Array(R.length * 2), any = false;
-            for (var i = 0; i < R.length; i++) { var q = env.toLocal(R[i][0], R[i][1]); flat[2 * i] = q[0]; flat[2 * i + 1] = q[1]; if (Math.abs(q[0]) < E + 800 && Math.abs(q[1]) < E + 800) any = true; }
+            var flat = new Float64Array(R.length), any = false;
+            for (var i = 0; i + 1 < R.length; i += 2) { var q = env.toLocal(R[i], R[i + 1]); flat[i] = q[0]; flat[i + 1] = q[1]; if (Math.abs(q[0]) < E + 800 && Math.abs(q[1]) < E + 800) any = true; }
             if (any) clipAdd(flat, f.props, sq);
           });
         });
-        (nb.transportation_name || []).forEach(function (f) { if (BLVD.test(f.props.name || '')) f.rings.forEach(function (R) { var flat = new Float64Array(R.length * 2); for (var i = 0; i < R.length; i++) { var q = env.toLocal(R[i][0], R[i][1]); flat[2 * i] = q[0]; flat[2 * i + 1] = q[1]; } nameLines.push(flat); }); });
+        (nb.transportation_name || []).forEach(function (f) { if (BLVD.test(f.props.name || '')) f.rings.forEach(function (R) { var flat = new Float64Array(R.length); for (var i = 0; i + 1 < R.length; i += 2) { var q = env.toLocal(R[i], R[i + 1]); flat[i] = q[0]; flat[i + 1] = q[1]; } nameLines.push(flat); }); });
       }
       // stitch: a piece that ends where another of the same kind starts continues in it
       var starts = {};
+      /* a loop street that crosses a tile edge is not joined all the way round: dp() reduces a closed ring to nothing */
+      function closes(a, b) { return Math.abs(a.x[0] - b.x[b.x.length - 1]) < 1.2 && Math.abs(a.z[0] - b.z[b.z.length - 1]) < 1.2; }
+      /* nor is a stretch of the Boulevard joined to a neighbour's road that is not: the look is chosen for a whole way by its share */
+      function isBl(a) { if (a.bl === undefined) a.bl = blvdShare(a.x, a.z) > 0.6; return a.bl; }
       function sk(x, z) { return Math.round(x) + ',' + Math.round(z); }
       raw.forEach(function (r, i) { var k = sk(r.x[0], r.z[0]); (starts[k] = starts[k] || []).push(i); });
       var dead = new Uint8Array(raw.length);
@@ -308,10 +323,10 @@
           if (dead[i]) continue; var r = raw[i], n = r.x.length, ex = r.x[n - 1], ez = r.z[n - 1], best = -1;
           for (var ox = -1; ox <= 1 && best < 0; ox++) for (var oz = -1; oz <= 1 && best < 0; oz++) {
             var L2 = starts[(Math.round(ex) + ox) + ',' + (Math.round(ez) + oz)]; if (!L2) continue;
-            for (var q = 0; q < L2.length; q++) { var j = L2[q]; if (j === i || dead[j] || raw[j].sig !== r.sig) continue; if (Math.abs(raw[j].x[0] - ex) < 1.2 && Math.abs(raw[j].z[0] - ez) < 1.2) { best = j; break; } }
+            for (var q = 0; q < L2.length; q++) { var j = L2[q]; if (j === i || dead[j] || raw[j].sig !== r.sig || ((r.nb || raw[j].nb) && (closes(r, raw[j]) || isBl(r) !== isBl(raw[j])))) continue; if (Math.abs(raw[j].x[0] - ex) < 1.2 && Math.abs(raw[j].z[0] - ez) < 1.2) { best = j; break; } }
           }
           if (best < 0) continue;
-          var o = raw[best]; r.x = r.x.concat(o.x.slice(1)); r.z = r.z.concat(o.z.slice(1)); dead[best] = 1; joined++;
+          var o = raw[best]; if (!r.nb && !o.nb) r.bl = undefined; r.nb = r.nb || o.nb; r.x = r.x.concat(o.x.slice(1)); r.z = r.z.concat(o.z.slice(1)); dead[best] = 1; joined++;
           var kk = sk(o.x[0], o.z[0]), Ls = starts[kk]; if (Ls) Ls.splice(Ls.indexOf(best), 1);
           i--;   // the joined piece may continue again
         }
@@ -353,14 +368,7 @@
     /* the Boulevard: arterial ways that run along a "Las Vegas Boulevard" name line take the Guide's Boulevard look */
     if (nameLines.length) W.forEach(function (w) {
       if (w.aero || (w.sp.gc !== 2 && w.sp.gc !== 3 && w.sp.gc !== 0) || w.sp.ramp) return;
-      var hits = 0, tries = 0;
-      for (var i = 0; i + 1 < w.n; i++) {
-        var mx = (w.x[i] + w.x[i + 1]) / 2, mz = (w.z[i] + w.z[i + 1]) / 2; tries++;
-        for (var q = 0; q < nameLines.length; q++) { var R = nameLines[q], hit = false;
-          for (var k = 0; k + 3 < R.length; k += 2) { var ax = R[k], az = R[k + 1], dx = R[k + 2] - ax, dz = R[k + 3] - az, l2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((mx - ax) * dx + (mz - az) * dz) / l2)), ex = ax + dx * t - mx, ez = az + dz * t - mz; if (ex * ex + ez * ez < 400) { hit = true; break; } }
-          if (hit) { hits++; break; } }
-      }
-      if (tries && hits / tries > 0.6) { var s = Object.assign({}, w.sp); s.gc = 2; finish(s, true); w.sp = s; w.blvd = true; }
+      if (blvdShare(w.x, w.z) > 0.6) { var s = Object.assign({}, w.sp); s.gc = 2; finish(s, true); w.sp = s; w.blvd = true; }
     });
 
     /* the Guide's roads where they cross its box edge: our way takes the Guide's width, lanes and paint phase there and eases
