@@ -370,7 +370,7 @@
         ctx.requestFrame(); setTimeout(rel, 60);
       }
       if (ctx.query.get('fixes') === '0') { finish([]); return; }
-      fetch(new URL('../data/building-fixes.json?v=1223062639', SRC).href).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (d) {
+      fetch(new URL('../data/building-fixes.json?v=1223063931', SRC).href).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (d) {
         var out = [];
         function put(lng, lat, h, fl) { if (isFinite(lng) && isFinite(lat) && Math.abs(lng) <= 180 && Math.abs(lat) <= 90 && h > 0 && h < 900) out.push(lng, lat, h, fl); }
         (d && Array.isArray(d.buildings) ? d.buildings : []).forEach(function (b) { var p = b && b.point; if (p) put(+p[0], +p[1], +b.height_m, 0); });
