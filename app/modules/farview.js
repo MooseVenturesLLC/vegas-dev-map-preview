@@ -494,6 +494,9 @@
       if (u + v <= 1) h = a + (b - a) * u + (c - a) * v; else h = d + (c - d) * (1 - u) + (b - d) * (1 - v);
       return h * e.q.ky;
     }
+    /* the height of the land as it is drawn at a world point (the finest level that has a tile there), or null before any has
+       arrived: core-guide.js keeps the eye above it */
+    FV.surface = function (x, z) { for (var i = 0; i < LV.length; i++) { var h = LV[i].reg ? levelHeight(LV[i], x, z) : null; if (h !== null) return h; } return null; };
     /* bend a tile's edges onto the next coarser level where its neighbour at its own level is missing (no crack, no step) */
     function settle(L, e) {
       var G = e.G, band = (G - 1) / 4, C = LV[L.i + 1], P = e.pos, info = e.info, s = info.size, cell = s / (G - 1), q = e.q, sink = L.sink;

@@ -8,6 +8,8 @@
  *   landmark is near, the file is read (its place is only known then), the ordinary city inside `clear` metres is cleared with
  *   a mask (tag 'landmark'), the model is built with the kit as a finished, standing building, placed at lng, lat, rot,
  *   seated on the ground the way devmodels.js seats a project, and hidden again when the camera is far.
+ * - Computers: while the camera flies somewhere (ctx.flightView), "near" is also measured from where it will land, so the
+ *   landmarks there are read and built on the way, not after. The same ones as before, only sooner. Phones wait as they did.
  * - Phones (app/PERFORMANCE.md "Phones"): near is 6 km, not 9, and a landmark the view has left is taken down again.
  * - Inside the Strip's own box (ctx.guideBox, the Guide's scene) nothing is placed. */
 (function () {
@@ -16,7 +18,7 @@
   if (new URLSearchParams(location.search).get('landmarks') === '0') return;
   var HERE = (document.currentScript && document.currentScript.src || '').replace(/modules\/landmarks\.js.*$/, '');
   var IDS = [];
-  try { var x = new XMLHttpRequest(); x.open('GET', HERE + 'models/landmarks.json?v=1223084947', false); x.send();
+  try { var x = new XMLHttpRequest(); x.open('GET', HERE + 'models/landmarks.json?v=1223093808', false); x.send();
     if (x.status === 200) { var j = JSON.parse(x.responseText); if (Array.isArray(j)) IDS = j.filter(function (s) {
       if (typeof s === 'string') return /^L-[a-z0-9-]+$/.test(s);
       /* an entry may also be { "id": "L-...", "lng": ..., "lat": ... }: its own place (not the rough point downtown) decides when
@@ -32,7 +34,7 @@
 
   var mod = { id: 'landmarks', items: [], built: 0,
     init: function (ctx) {
-      var self = this; this.ctx = ctx; this.queue = []; this.loading = 0; this.pending = 0;
+      var self = this; this.ctx = ctx; this.queue = []; this.toClear = []; this.clearT = 0; this.loading = 0; this.pending = 0;
       if (!window.DevKit || !window.VDMModels) { if (IDS.length) console.error('landmarks: the kit is not loaded'); this.items = []; return; }
       this.save = !!ctx.quality.save; if (this.save && VDM.kitSlim) VDM.kitSlim();
       var w0 = ctx.geo.toWorld(ROUGH.lng, ROUGH.lat);
@@ -45,7 +47,7 @@
       var self = this, VM = window.VDMModels; it.state = 2; this.loading++;
       function done() { self.loading--; self.placeDef(it); }
       if (VM.has(it.id)) { done(); return; }
-      var s = document.createElement('script'); s.src = HERE + 'models/' + fileOf(it.id) + '?v=1223084947'; s.onload = done;
+      var s = document.createElement('script'); s.src = HERE + 'models/' + fileOf(it.id) + '?v=1223093808'; s.onload = done;
       s.onerror = function () { self.loading--; it.state = 9; };   // not built yet: skipped quietly
       document.head.appendChild(s);
     },
@@ -55,11 +57,15 @@
       if (!d || typeof d.build !== 'function' || !isFinite(+d.lng) || !isFinite(+d.lat)) { console.error('landmarks: ' + it.id + ' has no build, lng or lat'); it.state = 9; return; }
       var w = ctx.geo.toWorld(+d.lng, +d.lat), gb = ctx.guideBox; it.wx = w.x; it.wz = w.z; it.rough = false; it.def = d;
       if (gb && w.x > gb.x0 && w.x < gb.x1 && w.z > gb.z0 && w.z < gb.z1) { it.state = 9; return; }   // the Strip's own box: the Guide's scene draws it
-      if (+d.clear > 0) ctx.mask.addCircle(+d.lng, +d.lat, +d.clear, 'landmark');
+      if (+d.clear > 0) this.clear(function () { ctx.mask.addCircle(+d.lng, +d.lat, +d.clear, 'landmark'); });
       it.state = 4;   // read, waiting to be near
     },
+    /* ground to clear is handed over in one go, when every file asked for is read and every landmark waiting is built, or after
+       0.7 s at the latest (at once in a picture): every hand-over makes the tile system build the tiles it touches again, and one
+       for each of some 30 landmarks downtown kept the same tiles building over and over while roads and houses waited */
+    clear: function (f) { if (this.ctx.shot) { f(); return; } if (!this.toClear.length) this.clearT = performance.now(); this.toClear.push(f); },
     build: function (it) {
-      var ctx = this.ctx, d = it.def;
+      var self = this, ctx = this.ctx, d = it.def;
       var r = window.VDMModels.build(it.id, { id: it.id, name: d.name || '', status: 'Planned', category: d.category || 'Tourism', landmark: true });
       if (!r) { it.state = 9; return; }
       r.group.userData.devmodel = null; r.group.userData.landmark = it.id;
@@ -68,7 +74,8 @@
       if (ctx.query.get('cuts') !== '0') { var UMW = ctx.THREE.Object3D.prototype.updateMatrixWorld; it.node.parent.updateMatrixWorld = function (force) { if (this.visible || force) UMW.call(this, force); }; }
       // outlines the model declares itself (r.masks: rings in the model's own metres, [east, north]): the general city keeps off them too
       if (!again && r.masks && r.masks.length) { try { r.group.updateMatrixWorld(true); var v4 = new ctx.THREE.Vector3();
-        r.masks.forEach(function (ring) { if (ring && ring.length > 2) ctx.mask.add(ring.map(function (q) { v4.set(q[0], 0, -q[1]).applyMatrix4(r.group.matrixWorld); var g = ctx.geo.toLngLat(v4.x, v4.z); return [g.lng, g.lat]; }), 'landmark'); }); }
+        r.masks.forEach(function (ring) { if (!ring || ring.length < 3) return; var LL = ring.map(function (q) { v4.set(q[0], 0, -q[1]).applyMatrix4(r.group.matrixWorld); var g = ctx.geo.toLngLat(v4.x, v4.z); return [g.lng, g.lat]; });
+          self.clear(function () { ctx.mask.add(LL, 'landmark'); }); }); }
         catch (e) { console.error('landmarks: masks of ' + it.id + ': ' + e.message); } }
       try { r.group.updateMatrixWorld(true); var bx = new ctx.THREE.Box3(); r.group.traverse(function (o) { if (o.isMesh && o.userData.casts && o.geometry) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); bx.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld)); } });
         if (!bx.isEmpty()) it.h = Math.max(12, bx.max.y - bx.min.y); } catch (e) {}
@@ -97,10 +104,10 @@
       var n = this.items.length; if (!n) return;
       /* near = within 9 km of the eye itself (straight-line, height included), shown up to 10 km: like the city's lit-window
          buildings (full inside 7 km, gone by 10 km). From the whole-valley view nothing is loaded or drawn. */
-      var V = ctx.view, t = ctx.time(), reach = this.save ? 6000 : 9000, leave = null, fly = this.save && ctx.flightView && ctx.flightView(), anyNear = false, waiting = false, ey = Math.max(0, V.eye.y);
+      var V = ctx.view, t = ctx.time(), reach = this.save ? 6000 : 9000, leave = null, fly = this.save && ctx.flightView && ctx.flightView(), land = !this.save && ctx.flightView && ctx.flightView(), LE = land && land.eye, anyNear = false, waiting = false, ey = Math.max(0, V.eye.y);
       var TINY = window.VX && VX.TIER === 'light' && !ctx.shot && ctx.query.get('cuts') !== '0', pxK = TINY ? (window.VX.H || 900) / 2 / Math.tan((ctx.camera.fov || 40) * Math.PI / 360) : 0;
       for (var i = 0; i < n; i++) { var it = this.items[i]; if (it.state === 9) continue;
-        var de = Math.hypot(it.wx - V.eye.x, it.wz - V.eye.z), d3 = Math.hypot(de, ey), near = d3 < reach && !fly;
+        var de = Math.hypot(it.wx - V.eye.x, it.wz - V.eye.z), d3 = Math.hypot(de, ey), near = d3 < reach && !fly || !!LE && Math.hypot(it.wx - LE.x, it.wz - LE.z, LE.y) < reach;
         if (near && !it.own) anyNear = true;   // only plain (downtown) entries read the others; an entry with its own place loads by itself
         if (near && it.own && it.state === 0) { it.state = 1; this.load(it); }
         if (near && it.state === 4) { it.state = 5; this.queue.push(it); }
@@ -111,7 +118,10 @@
           if (vis && it.r.update) { try { it.r.update(t, 0.033); } catch (e) {} } } }
       if (leave) { VDM.dropLocal(leave.node); leave.node = null; leave.r = null; leave.state = 4; this.built--; }   // phones: one a frame; its file, cleared ground and place stay known
       if (anyNear) for (var k = 0; k < n; k++) if (this.items[k].state === 0 && !this.items[k].own) { this.items[k].state = 1; this.load(this.items[k]); }   // read every plain entry's file once one is near (each is small)
+      /* nearest first, to the middle of the view (in a flight: of the view it lands on), so what the visitor looks at is built before the rest */
+      if (this.queue.length > 1) { var at = land ? land.target : V.target; this.queue.sort(function (a, b) { return Math.hypot(a.wx - at.x, a.wz - at.z) - Math.hypot(b.wx - at.x, b.wz - at.z); }); }
       var budget = ctx.shot ? 20 : this.save && (this._n = (this._n || 0) + 1) % 5 ? 0 : 1; while (this.queue.length && budget-- > 0) this.build(this.queue.shift());
+      if (this.toClear.length && (!this.loading && !this.queue.length || performance.now() - this.clearT > 700)) { var tc = this.toClear; this.toClear = []; for (var c = 0; c < tc.length; c++) tc[c](); }
       if (this.release && !waiting && !this.queue.length && !this.loading && !this.pending) {
         // in a picture: let go once every landmark near the camera is built and seated (or none is near)
         var rel = this.release; this.release = null; setTimeout(rel, 120); }

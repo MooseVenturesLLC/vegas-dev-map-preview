@@ -2,8 +2,10 @@
  * Two tile layers at zoom 14 share ONE material:
  *   buildings-near  full footprints, hip and gable tile roofs with fascia, parapets     eye distance 0 to ~3.3 km
  *   buildings-mid   simple volumes (box + hip for houses), same shader                 ~2.3 km to 10 km
- * Near and mid cross-fade per pixel by the distance from the eye (a complementary dither, so a building is never missing
- * and never doubled). Far off, and while a middle tile arrives, the middle buildings settle into the ground (vertex
+ * Near and mid meet at one clean line, a fixed distance from the eye (uCut): near inside it, mid outside, so a building is never
+ * missing and never doubled. (Until 2026-12-23 the two were mixed dot by dot over 700 m and while a tile arrived; the sun pass
+ * reads each dot's facing from its neighbours' depths, so wherever the two forms differ a little the mix showed as a coarse
+ * pattern.) A near tile that arrives over a standing mid one takes over from the eye outward in 0.7 s. Far off, and while a middle tile arrives, the middle buildings settle into the ground (vertex
  * shader), so nothing speckles and nothing pops.
  *   buildings-far / -far13   the far form: every building of a tile baked into roof colour and sunset shadow textures,
  *                            laid on the ground, from where the blocks settle (7 to 10 km) out to 45 km (see below)
@@ -91,12 +93,14 @@
 
   var VERT = [
     '#include <fog_pars_vertex>',
-    'uniform float uLod;uniform vec2 uFar;uniform float uAppear;uniform vec3 uCam;',
+    'uniform float uLod;uniform vec2 uFar;uniform float uAppear;uniform float uRise;uniform vec3 uCam;',
     'attribute vec4 aP;attribute vec4 aQ;attribute vec4 aC;varying vec4 vP;varying vec4 vQ;varying vec4 vC;varying vec3 vN;varying vec3 vWP;varying vec2 vL;varying float vV;',
     'void main(){vP=aP;vQ=aQ;vC=aC;vN=normalize(mat3(modelMatrix)*normal);vL=position.xz;vV=position.y-aP.z;',
     ' vec4 w=modelMatrix*vec4(position,1.);',
     // middle level: far off (and while its tile arrives) the buildings settle into the ground, so nothing speckles or pops
     ' if(uLod>.5){float k=(1.-smoothstep(uFar.x,uFar.y,length(w.xyz-uCam)))*uAppear;k=k*k*(3.-2.*k);w.y=mix(min(w.y,-34.),w.y,k);}',
+    // a near tile that arrives where no middle one stands rises the same way
+    ' else if(uRise<1.){float k=uRise*uRise*(3.-2.*uRise);w.y=mix(min(w.y,-34.),w.y,k);}',
     ' vWP=w.xyz;vec4 mvPosition=viewMatrix*w;gl_Position=projectionMatrix*mvPosition;',
     '#include <fog_vertex>',
     '}'].join('\n');
@@ -106,7 +110,7 @@
      parts: 0 wall, 1 flat roof, 2 parapet inner face, 3 hip roof, 4 gable roof, 5 fascia (the roof's edge board). */
   var FRAG = [
     '#include <fog_pars_fragment>',
-    'uniform vec3 uCam;uniform float uTime;uniform float uLod;uniform vec2 uNear;uniform float uAppear;uniform float uNearA;uniform float uWide;uniform float uDim;',
+    'uniform vec3 uCam;uniform float uTime;uniform float uLod;uniform float uCut;uniform float uAppear;uniform float uNearA;uniform float uWide;uniform float uDim;',
     'uniform vec3 uSunDir;uniform vec3 uSunC;uniform float uSunK;uniform float uOnly;uniform sampler2D uShd;uniform vec4 uShdO;uniform float uShdK;uniform float uRoofA;uniform float uOldT;',
     'varying vec4 vP;varying vec4 vQ;varying vec4 vC;varying vec3 vN;varying vec3 vWP;varying vec2 vL;varying float vV;',
     GLSL_N, '__LIGHT__',
@@ -123,9 +127,9 @@
     ' vec3 c=t<.3?vec3(.3,.13,.075):t<.52?vec3(.2,.12,.08):t<.64?vec3(.25,.1,.065):t<.82?vec3(.34,.23,.14):t<.94?vec3(.2,.185,.165):vec3(.1,.094,.088);',
     ' return c*(.88+.24*hh(vec2(s*13.,9.)));}',
     'void main(){',
-    ' float D=length(vWP-uCam),nearW=1.-smoothstep(uNear.x,uNear.y,D),dz=ign(gl_FragCoord.xy);',
+    ' float D=length(vWP-uCam);',
     ' if(uAppear<=0.)discard;',   // a tile not yet begun (its born ahead): nothing at all, not even sunk under the ground
-    ' if(uLod<.5){if(dz>=nearW*uAppear)discard;}else if(dz<nearW*uNearA)discard;',
+    ' if(uLod<.5){if(D>=uCut*uAppear)discard;}else if(D<uCut*uNearA)discard;',
     ' float ty=floor(vQ.x+.5),part=floor(vQ.y+.5),flag=floor(vQ.w+.5);float seed=(vQ.z+256.*floor(vC.a*255.+.5))/65536.;',
     ' if(uOnly>-.5&&abs(ty-uOnly)>.5)discard;',
     ' float s1=hh(vec2(seed*97.1,1.3)),s2=hh(vec2(seed*41.3,7.1)),s3=hh(vec2(seed*13.7,3.7)),s4=hh(vec2(seed*5.9,11.3));',
@@ -370,7 +374,7 @@
         ctx.requestFrame(); setTimeout(rel, 60);
       }
       if (ctx.query.get('fixes') === '0') { finish([]); return; }
-      fetch(new URL('../data/building-fixes.json?v=1223084947', SRC).href).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (d) {
+      fetch(new URL('../data/building-fixes.json?v=1223093808', SRC).href).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (d) {
         var out = [];
         function put(lng, lat, h, fl) { if (isFinite(lng) && isFinite(lat) && Math.abs(lng) <= 180 && Math.abs(lat) <= 90 && h > 0 && h < 900) out.push(lng, lat, h, fl); }
         (d && Array.isArray(d.buildings) ? d.buildings : []).forEach(function (b) { var p = b && b.point; if (p) put(+p[0], +p[1], +b.height_m, 0); });
@@ -383,11 +387,11 @@
       }).catch(function (e) { console.warn('buildings: height fixes not used (' + (e && e.message || e) + ')'); finish([]); });
     })();
     var own = {
-      uLod: { value: 0 }, uNear: { value: new T.Vector2(1300, 2000) }, uFar: { value: new T.Vector2(7000, 10000) }, uAppear: { value: 1 }, uNearA: { value: 0 }, uCam: ctx.uniforms.uCam, uOldT: { value: ctx.query.get('towerlook') === '0' ? 1 : 0 }, uRoofA: { value: ctx.query.get('roofmark') === '0' ? 1 : 0.8 }, uOnly: { value: ctx.query.has('only') ? +ctx.query.get('only') : -1 },
+      uLod: { value: 0 }, uNear: { value: new T.Vector2(1300, 2000) }, uFar: { value: new T.Vector2(7000, 10000) }, uAppear: { value: 1 }, uRise: { value: 1 }, uCut: { value: 1650 }, uNearA: { value: 0 }, uCam: ctx.uniforms.uCam, uOldT: { value: ctx.query.get('towerlook') === '0' ? 1 : 0 }, uRoofA: { value: ctx.query.get('roofmark') === '0' ? 1 : 0.8 }, uOnly: { value: ctx.query.has('only') ? +ctx.query.get('only') : -1 },
       uSunDir: { value: sun }, uSunC: { value: new T.Vector3(2.9, 1.68, 0.84).multiplyScalar(0.3) },
       uSunK: { value: +(ctx.query.get('sun') || (ctx.engine === 'guide' ? 0 : 1)) }
     };
-    if (low) { own.uNear.value.set(700, 1100); own.uFar.value.set(3400, 4500); }
+    if (low) { own.uNear.value.set(700, 1100); own.uCut.value = 900; own.uFar.value.set(3400, 4500); }
     /* the material is made when the first tile arrives: by then the Guide's scene has made its own, whose uniform objects
        (zoom fade, dimming, wayfinding, ground light map, time, fog) are shared, so both are driven by the same numbers */
     var mat = null, uniforms = null, blank = new T.DataTexture(new Uint8Array([0]), 1, 1, T.RedFormat, T.UnsignedByteType); blank.needsUpdate = true;
@@ -412,26 +416,30 @@
     var api = VDM.buildings = { material: material, uniforms: own,
       setSun: function (dir, col, kk) { if (dir) own.uSunDir.value.copy(dir).normalize(); if (col) own.uSunC.value.copy(col); if (kk != null) own.uSunK.value = kk; ctx.requestFrame(); } };
 
-    /* per tile: the near tile dithers in over 0.7 s while its middle tile steps aside; a middle tile rises out of the ground
-       over 0.9 s (at once in picture mode) */
-    var now = function () { return performance.now() / 1000; }, nearTiles = {};
+    /* per tile: the near tile takes over from its middle tile in 0.7 s, from the eye outward (both read the same clock, set once a
+       frame, so they meet at the same line); a middle tile, and a near one with no middle tile under it, rises out of the ground
+       over 0.9 s (at once in picture mode). A tile built AGAIN (a hand-built landmark or a project cleared some ground in it) takes
+       the clock of the one it replaces: it is already standing, so it neither rises nor fades a second time. */
+    var now = function () { return performance.now() / 1000; }, FT = 0, nearTiles = {}, midTiles = {}, farTiles = {};
+    VDM.use({ id: 'buildings-clock', frame: function () { FT = now(); } });
+    function share(born, sec) { return ctx.shot ? 1 : Math.max(0, Math.min(1, (FT - born) / sec)); }
     function onBefore(rend, scene, cam, geom, m) {
       /* (born may lie a little ahead: the opening, app/modules/intro.js, delays each tile's rise by its distance from the Strip;
          until then the tile stays down) */
-      var t = this.userData, a = ctx.shot ? 1 : Math.max(0, Math.min(1, (now() - t.born) / (t.lod ? 0.9 : 0.7)));
+      var t = this.userData, a = share(t.born, t.lod || t.rise ? 0.9 : 0.7);
       if (a < 1) ctx.requestFrame();
-      own.uLod.value = t.lod; own.uAppear.value = a;
-      if (t.lod === 1) { var nt = nearTiles[t.key]; own.uNearA.value = nt ? (ctx.shot ? 1 : Math.max(0, Math.min(1, (now() - nt.userData.born) / 0.7))) : 0; }
+      own.uLod.value = t.lod; own.uAppear.value = t.rise && a > 0 ? 1 : a; own.uRise.value = t.rise ? a : 1;
+      if (t.lod === 1) { var nt = nearTiles[t.key], nu = nt && nt.userData; own.uNearA.value = !nu ? 0 : nu.rise ? (share(nu.born, 0.9) > 0 ? 1 : 0) : share(nu.born, 0.7); }
       m.uniformsNeedUpdate = true;
     }
     /* which cells of a tile need drawing at all, by the very rules of the shaders above, so not one pixel changes. near: none wholly past
-       uNear.y. middle: none wholly inside uNear.x once the near tile stands. (Leaving out the middle cells whose buildings have sunk
+       uCut. middle: none wholly inside uCut once the near tile stands. (Leaving out the middle cells whose buildings have sunk
        under their own ground was tried and undone: in the hills some still show past a ridge, up to 768 pixels at Summerlin.) */
     function keepOf(lod, tile) {
-      return lod ? function (i, near, far) { return far < own.uNear.value.x && nearUp(tile.key) ? 0 : 1; } : function (i, near) { return near > own.uNear.value.y ? 0 : 1; };
+      return lod ? function (i, near, far) { return far < own.uCut.value && nearUp(tile.key) ? 0 : 1; } : function (i, near) { return near > own.uCut.value ? 0 : 1; };
     }
-    function nearUp(key) { var nt = nearTiles[key]; return !!nt && (ctx.shot || now() - nt.userData.born > 0.75); }   // the near tile stands in full (onBefore: 0.7 s)
-    function part(lod, tile, d, tall, born) {
+    function nearUp(key) { var nt = nearTiles[key]; return !!nt && (ctx.shot || FT - nt.userData.born > 0.95); }   // the near tile stands in full (onBefore: 0.7 s)
+    function part(lod, tile, d, tall, born, rise) {
       var g = new T.BufferGeometry();
       g.setAttribute('position', new T.BufferAttribute(d.position, 3));
       g.setAttribute('normal', new T.BufferAttribute(d.normal, 3, true));
@@ -442,21 +450,23 @@
       g.computeBoundingSphere();
       if (lod) g.boundingSphere.radius += 40;   // the middle level sinks far off, so its bounds reach down that far
       var m = new T.Mesh(g, material()); m.name = 'context-buildings-' + (lod ? 'mid' : 'near') + (tall ? '-tall:' : ':') + tile.key; m.matrixAutoUpdate = false;
-      m.userData = { lod: lod, key: tile.key, born: born, castsFar: !!tall };
+      m.userData = { lod: lod, key: tile.key, born: born, rise: rise, castsFar: !!tall };
       m.onBeforeRender = onBefore; if (VDM.drawCells) VDM.drawCells(m, d.cells, keepOf(lod, tile));
       return m;
     }
     function mesh(lod) { return function (tile, d) {
-      var grp = new T.Group(), born = now(); grp.name = 'buildings-' + (lod ? 'mid' : 'near') + ':' + tile.key; grp.userData = { born: born };
-      if (d.lo) grp.add(part(lod, tile, d.lo, false, born));
-      if (d.hi) grp.add(part(lod, tile, d.hi, true, born));
+      var reg = lod ? midTiles : nearTiles, old = reg[tile.key], born = old ? old.userData.born : now(), rise = !lod && (old ? old.userData.rise : !midTiles[tile.key]);
+      var grp = new T.Group(); grp.name = 'buildings-' + (lod ? 'mid' : 'near') + ':' + tile.key; grp.userData = { born: born, rise: rise };
+      if (d.lo) grp.add(part(lod, tile, d.lo, false, born, rise));
+      if (d.hi) grp.add(part(lod, tile, d.hi, true, born, rise));
       if (!grp.children.length) return null;
-      if (lod === 0) nearTiles[tile.key] = grp;
+      reg[tile.key] = grp;
       if (ctx.sunDirty) ctx.sunDirty();
       ctx.requestFrame();
       return grp;
     }; }
-    function drop(tile, obj) { if (nearTiles[tile.key] === obj) delete nearTiles[tile.key]; obj.children.forEach(function (m) { m.geometry.dispose(); }); }
+    function leave(tile, obj) { if (nearTiles[tile.key] === obj) delete nearTiles[tile.key]; if (midTiles[tile.key] === obj) delete midTiles[tile.key]; }
+    function drop(tile, obj) { leave(tile, obj); obj.children.forEach(function (m) { m.geometry.dispose(); }); }
 
     /* near: full detail to 2 km from the eye (the middle level, with the same hip roofs, carries on from 1.3 km, so the
        near triangles are spent only where they show). middle: tiles are chosen around a point between the eye and what it
@@ -472,14 +482,14 @@
       center: function (v) { var G = geom(v), k = Math.max(0, G.eh - Math.min(G.eh, 1100)) / Math.max(G.eh, 1); return tmp.set(v.target.x + (v.eye.x - v.target.x) * k, 0, v.target.z + (v.eye.z - v.target.z) * k); },
       range: function (v) { var G = geom(v), dn = G.h * Math.tan(Math.max(0, v.pitch - HF) * Math.PI / 180); return Math.sqrt(dn * dn + G.h * G.h) < own.uNear.value.y ? R0 : -1; },
       worker: { script: W, fn: 'buildings' }, params: { lod: 0, split: !low, cells: !OFF }, onTile: mesh(0), onRemove: drop,
-      onHide: function (tile, obj) { if (nearTiles[tile.key] === obj) delete nearTiles[tile.key]; },   // kept tiles: a hidden near tile no longer fades the middle one out
+      onHide: leave,   // kept tiles: a hidden near tile no longer fades the middle one out
       onShow: function (tile, obj) { nearTiles[tile.key] = obj; } });
     var cm = new T.Vector3();
     addLayer({ id: 'buildings-mid', source: 'omt', zoom: 14, usesMask: true, maxTiles: low ? 10 : 28,
       center: function (v) { var R = midReach(v); if (!R) return v.target; var ex = v.eye.x - v.target.x, ez = v.eye.z - v.target.z, l = Math.sqrt(ex * ex + ez * ez) || 1, m = (R.a + R.b) / 2;
         return cm.set(v.eye.x - ex / l * m, 0, v.eye.z - ez / l * m); },
       range: function (v) { var R = midReach(v); return R ? Math.min(low ? 5200 : 6000, (R.b - R.a) / 2 + 1200) : -1; },
-      worker: { script: W, fn: 'buildings' }, params: { lod: 1, split: !low, cells: !OFF }, onTile: mesh(1), onRemove: drop });
+      worker: { script: W, fn: 'buildings' }, params: { lod: 1, split: !low, cells: !OFF }, onTile: mesh(1), onRemove: drop, onHide: leave, onShow: function (tile, obj) { midTiles[tile.key] = obj; } });
     api.layers = ['buildings-near', 'buildings-mid'];
 
     /* ---------- far form: from where the blocks settle into the ground (uFar) out to 45 km ----------
@@ -546,7 +556,7 @@
       var g = new T.BufferGeometry();
       g.setAttribute('position', new T.BufferAttribute(d.position, 3)); g.setAttribute('uv', new T.BufferAttribute(d.uv, 2)); g.setIndex(new T.BufferAttribute(d.index, 1)); g.computeBoundingSphere();
       var m = new T.Mesh(g, farMaterial()); m.name = 'buildings-far:' + tile.key; m.matrixAutoUpdate = false; m.renderOrder = -2;
-      m.userData = { roof: farTex(d.roof, d.res, T.RGBAFormat), shd: farTex(d.shd, d.res, T.LuminanceAlphaFormat), n: d.count, born: now() };
+      m.userData = { roof: farTex(d.roof, d.res, T.RGBAFormat), shd: farTex(d.shd, d.res, T.LuminanceAlphaFormat), n: d.count, key: tile.key, born: farTiles[tile.key] ? farTiles[tile.key].userData.born : now() }; farTiles[tile.key] = m;   // built again: already standing
       if (ctx.query.get('bfdbg') === '1' && tile.z === 13) console.error('BFDBG ' + tile.key + ' buildings ' + d.count + ' carpet texels ' + d.carpN + ' minor roads ' + d.minor);
       if (d.stat && d.stat[0] > 500) console.error('FVSTAT ' + tile.key + ' res texels ' + d.stat[0] + ' roof ' + (d.stat[1] / d.stat[0]).toFixed(3) + ' shade ' + (d.stat[2] / d.stat[0]).toFixed(3) + ' col ' + [d.stat[3], d.stat[4], d.stat[5]].map(function (x) { return (x / d.stat[1]).toFixed(3); }).join(','));
       m.onBeforeRender = farBefore;
@@ -558,7 +568,8 @@
       ctx.requestFrame();
       return m;
     }
-    function farDrop(tile, m) { m.geometry.dispose(); m.userData.roof.dispose(); m.userData.shd.dispose(); farStat.tiles--; farStat.buildings -= m.userData.n; }
+    function farLeave(tile, m) { if (farTiles[tile.key] === m) delete farTiles[tile.key]; }
+    function farDrop(tile, m) { farLeave(tile, m); m.geometry.dispose(); m.userData.roof.dispose(); m.userData.shd.dispose(); farStat.tiles--; farStat.buildings -= m.userData.n; }
     /* which ground the frame shows: from the nearest point in view to the far end (or the far edge of the view), as wide as
        the view is there; tiles nearest the middle of that first */
     var D2R = Math.PI / 180, fc = new T.Vector3();
@@ -580,7 +591,7 @@
           if (l < 1) return fc.set(v.eye.x, 0, v.eye.z); var m = (R.a + R.b) / 2; return fc.set(v.eye.x - ex / l * m, 0, v.eye.z - ez / l * m); },
         range: function (v) { var R = farReach(v, fe); return R ? R.r : -1; },
         worker: { script: W, fn: 'buildingsFar' }, params: { res: low ? 256 : 512, ss: 2, sun: [sun.x, sun.y, sun.z], lift: 1.5, grid: zoom > 13 ? 12 : 24, carpet: carpet, houseGrey: +(ctx.query.get('bfhg') || 0), measure: ctx.query.get('bfmeasure') === '1' },
-        onTile: function (tile, d) { var m = farTile(tile, d); m.userData.band = band; return m; }, onRemove: farDrop });
+        onTile: function (tile, d) { var m = farTile(tile, d); m.userData.band = band; return m; }, onRemove: farDrop, onHide: farLeave, onShow: function (tile, m) { farTiles[tile.key] = m; } });
       api.layers.push(id);
     }
     farLayer('buildings-far', 14, new T.Vector4(-2, -1, B14.x, B14.y), B14.y, low ? 8 : 20, null);

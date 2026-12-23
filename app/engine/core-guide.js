@@ -318,7 +318,10 @@
     var sunT = 0, sunWant = false;
     function sunDirty() { sunWant = true; }
     function sunTick() { if (!sunWant) return; var now = performance.now(), every = (VX.TIERO && VX.TIERO.sunEvery) || 500;
-      if (!SHOT && (now - sunT < every || (VX.TIER !== 'full' && VX.moving))) return;   /* balanced and light: fewer shadow redraws, none while moving */ sunT = now; sunWant = false; if (VX.sunDirty) VX.sunDirty(); }
+      if (!SHOT && (now - sunT < every || (VX.TIER !== 'full' && VX.moving))) return;   /* balanced and light: fewer shadow redraws, none while moving */ sunT = now; sunWant = false;
+      /* the close-up and middle shadow maps stay in use until each is drawn again (their place is marked as moved away). They were
+         thrown away first, and while something else heavy was drawn, or the camera moved, the city stood without its shadows for a moment */
+      var L = !SHOT && VX.post && VX.post.lit; if (L) { L.at = -1; if (L.near) L.near.x = 1e12; if (L.mid) L.mid.x = 1e12; } else if (VX.sunDirty) VX.sunDirty(); }
 
     /* ---------- ctx.map: the MapLibre calls the interface uses, on the Guide's rig ---------- */
     var C = VX.cam, rig = VX.rig;
@@ -509,9 +512,31 @@
       var V = ctx.view; fillView(V);
       ctx.uniforms.uCam.value.copy(V.eye); ctx.uniforms.uViewDist.value = V.dist; ctx.uniforms.uPixel.value = VX.renderer.getPixelRatio();
     }
+    /* The eye never goes into a mountain (2026-12-23). The rig aims at the flat valley floor (height 0) and knows nothing of the
+       land above it, so close in over the ranges its eye was up to 1,200 m inside the rock: from there no slope faces the eye and
+       the screen is one plain colour. Here, before a frame is drawn, an eye lower than the land under and round it (the surface
+       the page draws: ctx.farview.surface) is raised straight up to just clear of it, the angle kept, by moving the rig itself
+       out (the same line of sight from higher up), so touches, names and the address go on agreeing with the picture. Not inside
+       the Strip's own box (flat) and not while a portrait is on. &rise=0: off. */
+    var RISE = Q.get('rise') !== '0', RING = [[0, 0, 12], [60, 0, 0], [-60, 0, 0], [0, 60, 0], [0, -60, 0], [180, 0, -60], [-180, 0, -60], [0, 180, -60], [0, -180, -60], [127, 127, -60], [-127, 127, -60], [127, -127, -60], [-127, -127, -60]];   // metres east, south, and to spare there (more over high ground: eyeRoom)
+    function eyeRoom(e) {   // how many metres too low the eye is (0 or less: clear of the land)
+      var sf = ctx.farview && ctx.farview.surface, need = -1e9; if (!sf) return 0;
+      for (var i = 0; i < RING.length; i++) { var r = RING[i], h = sf(e.x + r[0], e.z + r[1]); if (h === null) continue; h += r[2] + Math.min(120, Math.max(0, h - 200) * 0.15); if (h > need) need = h; }
+      return need - e.y;
+    }
+    function aboveLand() {
+      var e = VX.camera.position; if (!RISE || rig.still || e.y > 4000 || (ctx.guideBox && ctx.guideBox.test(e.x, e.z))) return;
+      for (var n = 0; n < 3; n++) {   // more than once only at the region's edge, where the point aimed at may not move on
+        var up = eyeRoom(e); if (!(up > 0.05)) return;
+        var t = C.curTilt(), az = C.AZ + C.curYaw(), out = up / Math.max(0.2, Math.cos(t));
+        rig.dist = Math.min(rig.maxD, rig.dist + out); rig.tx += Math.sin(az) * Math.sin(t) * out; rig.tz -= Math.cos(az) * Math.sin(t) * out;
+        if (!rig.tween) { rig.tdist = rig.dist; rig.anchor = null; }   // a zoom going on ends here
+        rig.tilt += t - C.curTilt(); C.clampTarget(); C.apply();
+      }
+    }
     /* called by the Guide's frame loop (app/base/js/app.js) after its scene update, before it draws */
     function frame(t, dt) {
-      updateView(); ctx.uniforms.uTime.value = ctx.time();
+      aboveLand(); updateView(); ctx.uniforms.uTime.value = ctx.time();
       // haze: the Guide's density up to its own farthest view (about 9 km), then thinner, so the whole valley can be seen
       if (ctx.fog) ctx.fog.density = Math.min(DUSK.fogDensity, DUSK.fogDensity * 9000 / Math.max(ctx.view.dist, 1));
       var P = VX.PF, p0 = P ? performance.now() : 0;
@@ -587,7 +612,7 @@
     note.innerHTML = 'The 3D map needs a newer device or browser, so this is a still picture of it. <a href="' + new URL('../dashboard/', SRC_CG).href + '" style="color:#ffd9a8">Open the Project Dashboard</a>';
     document.body.appendChild(box); document.body.appendChild(note);
     if (flatUI(fr, TL, BR)) return;   // the interface runs on the picture: its own dots, menu, search and project panel
-    fetch(new URL('../data/projects.json?v=1223084947', SRC_CG).href).then(function (r) { return r.json(); }).then(function (d) {
+    fetch(new URL('../data/projects.json?v=1223093808', SRC_CG).href).then(function (r) { return r.json(); }).then(function (d) {
       (d.features || []).forEach(function (f) { var c = f.geometry && f.geometry.coordinates, p = f.properties || {}; if (!c) return;
         var x = (c[0] - TL[0]) / (BR[0] - TL[0]), y = (TL[1] - c[1]) / (TL[1] - BR[1]); if (x < 0 || x > 1 || y < 0 || y > 1) return;
         var a = document.createElement('a'); a.href = new URL('../dashboard/?q=' + encodeURIComponent(p.name || ''), SRC_CG).href; a.title = p.name || '';
