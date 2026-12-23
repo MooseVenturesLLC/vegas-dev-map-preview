@@ -20,8 +20,8 @@ VDMModels.define('L-bridger', {
     var W = 42.9, V = 36.58, S0 = -12.03, SV = -.54, ZP = 11.29, ZB = 4.32;               // the base
     var A = .27, B = 42.65, C = 13.49, D = 33.98, Z0 = 12.73, ZT = 38.48, F = 3.92, i, j, k, y, s;   // the slab
     function pt(hex, q) { return R.L.paint(hex, q == null ? .02 : q); }
-    /* all sides but the alley end stand in the map's blue shade: their colours (TURQS, CREAMS, the blinds) carry less blue, so that they come out as photographed */
-    var TURQS = pt('#aac5ae'), CREAMS = pt('#d6c8a6'), TURQ = pt('#7cbfd0'), TURQ2 = pt('#76b9c9'), TJ = pt('#5f8c8a', .01), RIB = pt('#2f7f83'), CREAM = pt('#cbc5b5'), CREAM2 = pt('#a8a295'), SOFF = pt('#5f5c55'), MET = pt('#a5a5aa'), MET2 = pt('#86868d'), METS = pt('#aba795'), METS2 = pt('#8b8776'), SILL = pt('#cfcfcc'), WHITE = pt('#cbc8c4'), WHITE2 = pt('#bcb9b5'), WJ = pt('#a9a6a3', .01),
+    /* all sides but the alley end stand in the map's blue shade: their colours (TURQS, CREAMS, the blinds) carry less blue, so that they come out as photographed; the uprights on Bridger Avenue catch the low sun and stay neutral */
+    var TURQS = pt('#aac5ae'), CREAMS = pt('#d6c8a6'), CREAMN = pt('#c6c3bb'), TURQ = pt('#7cbfd0'), TURQ2 = pt('#76b9c9'), TJ = pt('#5f8c8a', .01), RIB = pt('#2f7f83'), CREAM = pt('#cbc5b5'), CREAM2 = pt('#a8a295'), SOFF = pt('#5f5c55'), MET = pt('#a5a5aa'), MET2 = pt('#86868d'), METS = pt('#aba795'), METS2 = pt('#8b8776'), SILL = pt('#cfcfcc'), WHITE = pt('#cbc8c4'), WHITE2 = pt('#bcb9b5'), WJ = pt('#a9a6a3', .01),
       SLOT = pt('#2d2f34', .01), SLIT = pt('#5e5d60', .01), CONC = pt('#8d8a86'), CONC2 = pt('#a09d98'), SLATE = pt('#2b2d31'), SLATEJ = pt('#3b3d42', .01), DARK = pt('#17181a', .01), GREY = pt('#5a5b5e'), GREY2 = pt('#48494c'), TAN = pt('#b39a76'), YEL = pt('#b8983c'), ROOF = R.L.concrete(.01, '#a9a69f'), ALU = pt('#a9abad');
     var TEAL = pt('#48827a', .08), TEAL2 = pt('#4d8766', .08), PALE = pt('#95a99b', .08), OCH = pt('#7d6a42', .05);
     function gl(lit, alb, h) { return R.facade('glass', { H: h || 60, lit: lit, albedo: alb, coat: .25, light: '#ffe2ae' }); }
@@ -45,14 +45,14 @@ VDMModels.define('L-bridger', {
     /* the two long sides: a turquoise panel at each end, 18 bays between them: a cream upright, then a column of six windows between ribbed metal.
        see(bay from the alley end, row from the top) gives the window */
     function longSide(f, mirror, see) {
-      var a = 2.62, b = L0 - 2.65, TQ = TURQS, CR = CREAMS; if (mirror) { a = 2.65; b = L0 - 2.62; }
-      flat(f, a, b, -RD, Z0, ZT, METS); var w = 1.07, st = (b - a - w) / 17;
+      var a = 2.62, b = L0 - 2.65, TQ = TURQS, CR = mirror ? CREAMN : CREAMS; if (mirror) { a = 2.65; b = L0 - 2.62; }
+      flat(f, a, b, -RD, Z0, ZT, mirror ? MET : METS); var w = 1.07, st = (b - a - w) / 17;
       [[0, a], [b, L0]].forEach(function (q) { flat(f, q[0], q[1], 0, Z0, ZT + .06, TQ); lid(f, q[0], q[1], -.4, 0, ZT + .06, TQ); [30.45, 20.5].forEach(function (z) { flat(f, q[0], q[1], .012, z - .025, z + .025, TJ); }); });
       side(f, a, -RD, 0, Z0, ZT + .06, TQ); side(f, b, -RD, 0, Z0, ZT + .06, TQ, true); lid(f, 0, a, -RD, 0, Z0, TQ, true); lid(f, b, L0, -RD, 0, Z0, TQ, true);
       for (var c = 0; c < 18; c++) {
         var s0 = a + st * c, bay = mirror ? 17 - c : c;
         if (c) bar(f, s0 - st + w, s0, -.35, 0, Z0 - .12, ZT + .14, CR, true);
-        [.2, .42, .64, .86].forEach(function (q, n) { flat(f, s0 + q * w - (n % 2 ? .05 : .03), s0 + q * w + (n % 2 ? .05 : .03), -RD + .012, Z0, ZT, n % 2 ? METS2 : mirror ? WHITE2 : SILL); });
+        [.2, .42, .64, .86].forEach(function (q, n) { flat(f, s0 + q * w - (n % 2 ? .05 : .03), s0 + q * w + (n % 2 ? .05 : .03), -RD + .012, Z0, ZT, n % 2 ? (mirror ? MET2 : METS2) : mirror ? WHITE2 : SILL); });
         for (var r = 0; r < 6; r++) { var z1 = 36.12 - F * r, z0 = z1 - 1.86, L = see(bay, r); (L === TEAL || L === TEAL2 || L === PALE || L === OCH ? flat : pane)(f, s0, s0 + w, -RD + .03, z0, z1, L); flat(f, s0, s0 + w, -RD + .045, z0 - .07, z0, SILL); flat(f, s0, s0 + w, -RD + .045, z1, z1 + .05, SILL); }
       }
       [30.45, 20.5].forEach(function (z) { for (var c = 1; c < 18; c++) flat(f, a + st * c - st + w, a + st * c, .012, z - .02, z + .02, CREAM2); });
