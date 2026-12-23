@@ -182,10 +182,10 @@ function mixHexL(a, b, t) { return K.mixHex(a, b, Math.max(0, Math.min(1, t))); 
 function shardRoof(R, ring, y0, yMax, o) {
   o = o || {}; var bb = K.obb(ring), inner = K.offset(ring, o.margin || 3.5), c = Math.cos(bb.rot), s = Math.sin(bb.rot), sp = o.spacing || 24, hex = o.color || R.hex;
   var lookFor = function (n, sky) {
-    if (sky) return R.L.glassRoof('#ffe2bd', .16);
+    if (sky) return R.L.glassRoof('#b9ccd2', .06);
     // night: pale metal facets lit by the city glow and the Boulevard below (steep faces), dim where they face the sky
     var up = Math.max(0, n[1]), side = 1 - up, east = Math.max(0, n[0]);
-    return R.L.trim(.01 + .05 * side * side + .05 * east * side + .02 * R.rand(), mixHexL(hex, '#ffd9b0', .35 * east), '#9ca3ae');
+    return R.L.trim(.17 + .05 * side * side + .05 * east * side + .02 * R.rand(), mixHexL('#dfe8f6', '#ffd9b0', .35 * east), R.rand() < .24 ? '#7d8287' : R.rand() < .5 ? '#d3d5d6' : '#bcc0c3');   // brushed steel, a few dark planes
   };
   var ok = function (pts) { return pts.every(function (p) { return K.inRing(p, inner); }); };
   for (var u = -bb.w / 2 + sp * .5; u < bb.w / 2; u += sp) for (var v = -bb.d / 2 + sp * .5; v < bb.d / 2; v += sp) {
@@ -212,6 +212,107 @@ function shardRoof(R, ring, y0, yMax, o) {
       break;
     }
   }
+}
+/* =============================== helpers of 2026-12-22 (audit against photographs) =============================== */
+function lite() { return !!(window.VX && VX.LITE); }
+/* R.mass under a roof of a chosen sheet: .005 plain white membrane, .02 white with skylights, .05 grey. The photographs
+   from the High Roller show nearly every roof here pale, not brown. */
+function massRoof(R, f, shade, o) {
+  var pl = o.plant, i; o.roof = 'none'; i = R.mass(f, o); if (!i) return null;
+  var rot = K.obb(i.ring).rot, A = K.area(i.ring);
+  R.cap(i.ring, i.holes, i.y, R.L.roof(shade, rot));
+  [i.ring].concat(i.holes).forEach(function (r) { R.band(r, K.offset(r, 2.6), i.y + .1, i.y + .1, R.L.roof(shade, rot, 1)); });
+  if (pl !== 0) R.plant(i.ring, i.holes, i.y, { density: pl == null ? 1 : pl, clear: o.clear, skylights: o.skylights || 0 });
+  if (i.H > 25 && A > 400 && (!R._tall || i.y > R._tall.y)) R._tall = { ring: i.ring, y: i.y };
+  return i;
+}
+/* a hotel slab as these are built: on the long faces glass behind pale floor bands and piers under a blank fascia, on the
+   short ends blank wall. o: {glass mass options, wall, light, y0, minLen, floor, band, bay, pier, fascia, gap, margin, slot} */
+function slab(R, f, o) {
+  var ring = o.ring || f.o, n = ring.length, par = o.par == null ? 1.2 : o.par, top = f.t + par, y0 = o.y0 || 0, minLen = o.minLen || 24;
+  if (o.mansard) R.mass(f, { facade: 'glass', albedo: o.glass, coat: o.coat, light: o.light, lit: o.lit, crown: 0, parapet: par, plant: o.plant, clear: o.clear, roof: o.mansard });
+  else massRoof(R, f, o.roof == null ? .005 : o.roof, { facade: 'glass', albedo: o.glass, coat: o.coat, light: o.light, lit: o.lit, crown: 0, parapet: par, plant: o.plant, clear: o.clear });
+  var Lb = R.L.trim(o.k == null ? .05 : o.k, o.light, o.band2 || o.wall), Lp = o.pierColor ? R.L.trim(.06, o.light, o.pierColor) : Lb;
+  var blank = function (h) { return R.facade('stone', { H: h, crown: 0, lit: 'blank', albedo: o.wall, light: o.light, wash: o.wash }); };
+  var step = o.floor || 3.1, band = o.band || 1.3; if (lite()) { step *= 2; band *= 2; }
+  for (var i = 0; i < n; i++) {
+    var a = ring[i], b = ring[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < .6) continue;
+    if (l < minLen || (o.blank && o.blank(a, b, l))) { panel(R, a, b, y0, top, blank(top - y0), .4, -.4);
+      if (o.slot && l >= o.slot && l < minLen) { var m = l / 2 - .9; panel(R, a, b, y0 + 3, top - 7, R.L.trim(0, '#000', '#2c2a2c'), .55, m); }
+      continue; }
+    var fa = o.fascia == null ? 5 : o.fascia, mg = o.margin == null ? 3 : o.margin, gt = top - fa - (o.gap == null ? 4.5 : o.gap), tx = (b[0] - a[0]) / l, ty = (b[1] - a[1]) / l;
+    var at = function (s) { return [a[0] + tx * s, a[1] + ty * s]; };
+    if (fa) panel(R, a, b, top - fa, top, R.L.trim(.1, o.light, o.wall), .55, -.4);
+    if (mg) { panel(R, a, at(mg), y0, top - fa, blank(top), .5, 0); panel(R, at(l - mg), b, y0, top - fa, blank(top), .5, 0); }
+    if (band) for (var y = gt; y - band > y0; y -= step) panel(R, at(mg), at(l - mg), y - band, y, Lb, .3, 0);
+    var bays = Math.max(1, Math.round((l - 2 * mg) / (o.bay || 9))), w = (l - 2 * mg) / bays, pw = o.pier || .7, q;
+    if (o.fasciaWin) for (q = 0; q < bays; q++) panel(R, at(mg + (q + .5) * w - .95), at(mg + (q + .5) * w + .95), top - fa + 1.6, top - fa + 4, R.L.trim(0, '#000', '#23272e'), .65, 0);
+    for (q = 1; q < bays; q++) { var s = mg + q * w, big = o.midPier && l > 80 && q === Math.round(bays / 2); var hw = (big ? o.midPier : pw) / 2;
+      panel(R, at(s - hw), at(s + hw), y0, top - fa, Lp, .45, 0); }
+  }
+}
+/* the edge of a ring that faces dir best (longest first), as {a, b, l} */
+function faceOf(ring, dir, min) { var best = null; edgesFacing(ring, dir, min || .7, function (a, b, l) { if (!best || l > best.l) best = { a: a, b: b, l: l }; }); return best; }
+
+/* ---- block letters drawn as strokes in a wall plane: no dark plate behind them, any colour, never a broken glyph ---- */
+var OCT = [[1, 0], [3, 0], [4, 1.1], [4, 4.9], [3, 6], [1, 6], [0, 4.9], [0, 1.1], [1, 0]];
+var GLYPH = {
+  A: [[[0, 0], [2, 6], [4, 0]], [[.8, 2], [3.2, 2]]], C: [[[4, 4.9], [3, 6], [1, 6], [0, 4.9], [0, 1.1], [1, 0], [3, 0], [4, 1.1]]],
+  D: [[[0, 0], [0, 6], [2.6, 6], [4, 4.6], [4, 1.4], [2.6, 0], [0, 0]]], E: [[[3.6, 6], [0, 6], [0, 0], [3.6, 0]], [[0, 3], [3, 3]]],
+  F: [[[3.6, 6], [0, 6], [0, 0]], [[0, 3], [3, 3]]], G: [[[4, 4.9], [3, 6], [1, 6], [0, 4.9], [0, 1.1], [1, 0], [3, 0], [4, 1.1], [4, 2.8], [2.4, 2.8]]],
+  H: [[[0, 0], [0, 6]], [[4, 0], [4, 6]], [[0, 3], [4, 3]]], I: [[[0, 0], [0, 6]]], L: [[[0, 6], [0, 0], [3.5, 0]]],
+  M: [[[0, 0], [0, 6], [2.4, 2.2], [4.8, 6], [4.8, 0]]], N: [[[0, 0], [0, 6], [4, 0], [4, 6]]], O: [OCT],
+  P: [[[0, 0], [0, 6], [3, 6], [4, 5.2], [4, 3.6], [3, 2.8], [0, 2.8]]], Q: [OCT, [[2.4, 1.8], [4.3, -.4]]],
+  R: [[[0, 0], [0, 6], [3, 6], [4, 5.2], [4, 3.6], [3, 2.8], [0, 2.8]], [[2.2, 2.8], [4, 0]]],
+  S: [[[4, 5.2], [3, 6], [1, 6], [0, 5.2], [0, 3.8], [1, 3.1], [3, 2.9], [4, 2.2], [4, .8], [3, 0], [1, 0], [0, .8]]],
+  T: [[[0, 6], [4, 6]], [[2, 6], [2, 0]]], U: [[[0, 6], [0, 1.1], [1, 0], [3, 0], [4, 1.1], [4, 6]]], V: [[[0, 6], [2, 0], [4, 6]]],
+  W: [[[0, 6], [1.3, 0], [2.6, 4.4], [3.9, 0], [5.2, 6]]], Y: [[[0, 6], [2, 3], [4, 6]], [[2, 3], [2, 0]]], "'": [[[0, 6], [0, 4.6]]]
+};
+var GW = { I: 0, "'": 0, L: 3.5, E: 3.6, F: 3.6, M: 4.8, W: 5.2 };
+function glyphW(c) { return c === ' ' ? 1.2 : (GW[c] == null ? 4 : GW[c]); }
+/* o: {h: letter height, hex, k, out, wt: stroke weight in grid units, at: 0..1 along the edge, alb: painted instead of lit, stack: vertical} */
+function letters(R, a, b, yBase, text, o) {
+  var l = Math.hypot(b[0] - a[0], b[1] - a[1]), tx = (b[0] - a[0]) / l, ty = (b[1] - a[1]) / l, nx = ty, ny = -tx, M = R.M, u = o.h / 6, wt = (o.wt || .95) * u, sp = 1.7 * u, out = o.out == null ? .8 : o.out;
+  var L = o.alb ? R.L.trim(.12, '#ffffff', o.alb) : R.L.light(o.hex || '#fff4e2', o.k == null ? .9 : o.k), W = 0, i; text = text.toUpperCase();
+  for (i = 0; i < text.length; i++) W += glyphW(text[i]) * u + (i < text.length - 1 ? sp : 0);
+  if (!o.stack && W > l * (o.max || .92)) { var q = {}; for (var z in o) q[z] = o[z]; q.h = o.h * l * (o.max || .92) / W; return letters(R, a, b, yBase, text, q); }
+  var s0 = l * (o.at == null ? .5 : o.at) - (o.stack ? 0 : W / 2), y = yBase;
+  var pt = function (s, h) { return M.v(a[0] + tx * s + nx * out, h, a[1] + ty * s + ny * out, nx, 0, -ny, s, h, L); };
+  for (i = 0; i < text.length; i++) { var g = GLYPH[text[i]], gw = glyphW(text[i]) * u, sx = o.stack ? s0 - gw / 2 : s0;
+    (g || []).forEach(function (pl) { for (var j = 0; j < pl.length - 1; j++) { var p = pl[j], r = pl[j + 1], dx = (r[0] - p[0]) * u, dy = (r[1] - p[1]) * u, d = Math.hypot(dx, dy); if (d < 1e-4) continue;
+      var ex = dx / d * wt * .42, ey = dy / d * wt * .42, qx = -dy / d * wt / 2, qy = dx / d * wt / 2, X0 = sx + p[0] * u - ex, Y0 = y + p[1] * u - ey, X1 = sx + r[0] * u + ex, Y1 = y + r[1] * u + ey;
+      M.quad(pt(X0 - qx, Y0 - qy), pt(X1 - qx, Y1 - qy), pt(X1 + qx, Y1 + qy), pt(X0 + qx, Y0 + qy), nx, 0, -ny); } });
+    if (o.stack) y -= o.h * 1.32; else s0 += gw + sp; }
+  return W;
+}
+
+/* Harrah's Boulevard front: a white wall that swells to a scrolled gable over an arched screen, gold balls, and the globe with
+   the name on top. Sizes judged from the 2022 photograph against the palms and the street rail (gable about 22 m, 3 m either way) */
+function harrahsFront(R, a, b) {
+  var l = Math.hypot(b[0] - a[0], b[1] - a[1]), tx = (b[0] - a[0]) / l, ty = (b[1] - a[1]) / l, nx = ty, ny = -tx, N = 32, M = R.M, D = 1.6, back = 4;
+  var Lw = R.L.trim(.08, '#fff4e6', '#e8e4da'), Ld = R.L.trim(.05, '#fff4e6', '#c4beb2'), Lg = R.L.trim(.02, '#ffe0a0', '#8f7a48');
+  var top = function (s) { var x = Math.abs(s / l - .5) * 2, g = 12.2 + 9.4 * Math.pow(Math.max(0, 1 - x / .62), .9); return g + (x > .5 && x < .66 ? 1.4 * Math.sin((x - .5) / .16 * PI) : 0); };
+  var P = function (s, h, o, n, L) { return M.v(a[0] + tx * s + nx * o, h, a[1] + ty * s + ny * o, n[0], n[1], n[2], s, h, L); }, F = [nx, 0, -ny], U = [0, 1, 0], B = [-nx, 0, ny];
+  for (var i = 0; i < N; i++) { var s0 = l * i / N, s1 = l * (i + 1) / N, h0 = top(s0), h1 = top(s1), L = i % 2 ? Lw : Ld;
+    M.quad(P(s0, 5, D, F, L), P(s1, 5, D, F, L), P(s1, h1 - 1.6, D, F, L), P(s0, h0 - 1.6, D, F, L), nx, 0, -ny);                                    // the ribbed wall
+    M.quad(P(s0, h0 - 1.6, D + .7, F, Lw), P(s1, h1 - 1.6, D + .7, F, Lw), P(s1, h1, D + .7, F, Lw), P(s0, h0, D + .7, F, Lw), nx, 0, -ny);            // the thick moulded edge
+    M.quad(P(s0, h0, D + .7, U, Lw), P(s1, h1, D + .7, U, Lw), P(s1, h1, -back, U, Lw), P(s0, h0, -back, U, Lw), 0, 1, 0);
+    M.quad(P(s0, 9, -back, B, Ld), P(s1, 9, -back, B, Ld), P(s1, h1, -back, B, Ld), P(s0, h0, -back, B, Ld), -nx, 0, ny); }
+  [[0, -1], [l, 1]].forEach(function (e) { var n = [tx * e[1], 0, -ty * e[1]], h = top(e[0]); M.quad(P(e[0], 5, D, n, Ld), P(e[0], 5, -back, n, Ld), P(e[0], h, -back, n, Ld), P(e[0], h, D, n, Ld), n[0], 0, n[2]); });
+  // the arched screen
+  var Ls = R.L.led(0, '#4a66ff', .8), Lr = R.L.trim(.14, '#fff4e6', '#f0ebe0'), m = l / 2, arch = function (k, w, h) { var an = PI * k / 14; return [m - Math.cos(an) * w, 5.4 + Math.sin(an) * h]; };
+  for (i = 0; i < 14; i++) { var p = arch(i, 10, 8.4), q = arch(i + 1, 10, 8.4), p2 = arch(i, 11.2, 9.6), q2 = arch(i + 1, 11.2, 9.6);
+    M.quad(P(p[0], 5.4, D + .3, F, Ls), P(q[0], 5.4, D + .3, F, Ls), P(q[0], q[1], D + .3, F, Ls), P(p[0], p[1], D + .3, F, Ls), nx, 0, -ny);
+    M.quad(P(p[0], p[1], D + .6, F, Lr), P(q[0], q[1], D + .6, F, Lr), P(q2[0], q2[1], D + .6, F, Lr), P(p2[0], p2[1], D + .6, F, Lr), nx, 0, -ny); }
+  var at = function (s, o) { return [a[0] + tx * s + nx * o, a[1] + ty * s + ny * o]; };
+  var ball = function (s, h, r, o, L, seg) { var c = at(s, o), pr = []; for (var k = 0; k <= seg; k++) { var an = -PI / 2 + PI * k / seg; pr.push([Math.max(.01, Math.cos(an) * r), h + Math.sin(an) * r]); } R.lathe(c[0], c[1], pr, seg * 2, L); };
+  [[-3.4, 16.6, 1], [3.4, 16.6, 1], [-6.6, 15.4, .8], [6.6, 15.4, .8], [0, 19.4, .8], [-12.6, 12.4, .9], [12.6, 12.4, .9]].forEach(function (g) { ball(m + g[0], g[1], g[2], D + .9, Lg, 5); });
+  // the globe: violet above, teal below, on a short post
+  var c = at(m, -.6), R0 = 3, hc = 26.2, up = [], dn = []; for (i = 0; i <= 5; i++) { var an = PI / 2 * i / 5; up.push([Math.max(.01, Math.cos(an) * R0), hc + Math.sin(an) * R0]); dn.push([Math.max(.01, Math.sin(an) * R0), hc - Math.cos(an) * R0]); }
+  R.cyl(c[0], c[1], .5, 21, 23.6, 8, Lw); R.lathe(c[0], c[1], dn, 18, R.L.trim(.12, '#8fd8d0', '#2f7f7c')); R.lathe(c[0], c[1], up, 18, R.L.trim(.12, '#b9b4ff', '#6a63b4'));
+  letters(R, a, b, hc - 1, "Harrah's", { h: 2.4, hex: '#f2f2ff', k: .9, out: 3.1 });
+  ['#e06aa0', '#f0c040', '#f0c040', '#58b8b0'].forEach(function (h, k) { var q = at(m - 2.4 + k * 1.6, -.6); R.box(q[0], q[1], hc + 3 + (k === 1 || k === 2 ? .7 : 0), 1, .3, 1, Math.atan2(ty, tx) + .3, R.L.light(h, .5), R.L.light(h, .5)); });
+  R.nPylon = (R.nPylon || 0) + 1;   // this is the resort's own sign: the scene puts up no other
 }
 /* fan of neon feathers on a wall: vanes radiating from a base point, in the wall plane */
 function plume(R, a, b, h0, len, o) {
@@ -269,11 +370,15 @@ SR.builders['aria'] = function (ctx) {
 
   // the towers: glass, fins every four floors, lit top edge
   towers.forEach(function (f) {
-    R.mass(f, { facade: 'glass', color: col, lit: .22, crown: f.t > 120 ? 6 : 4, parapet: 1.6, plant: .35 });
-    fins(R, f.o, cas ? cas.t + 2 : 6, f.t, 13.6, { k: .26, color: '#dcebff', out: .7 });
+    R.mass(f, { facade: 'glass', color: col, albedo: '#5f8aa6', coat: .6, lit: .2, crown: 0, parapet: 1.6, plant: .35 });
+    fins(R, f.o, cas ? cas.t + 2 : 6, f.t - 7, 13.6, { k: .26, color: '#dcebff', out: .7 });
+    // pale blue spandrels between the fins, and the tan metal screen round the head of each tower (photographs of 2015, 2019, 2023)
+    var y1 = (cas ? cas.t : 6) + 5, Ls = R.L.trim(.09, '#cfe2f4', '#8aabc0'), st = lite() ? 6.8 : 3.4;
+    for (var y = y1; y < f.t - 9; y += st) f.o.forEach(function (p, i) { var q = f.o[(i + 1) % f.o.length]; if (Math.hypot(q[0] - p[0], q[1] - p[1]) > 3) panel(R, p, q, y, y + (lite() ? 2.6 : 1.3), Ls, .2, 0); });
+    if (f.t > 90) { var hr = K.offset(f.o, -.9); for (var z = f.t - 6; z < f.t + 2; z += 2) { R.walls(hr, z, z + 1.3, R.L.trim(.1, '#ffe6bc', '#b59f78'), z); R.band(hr, f.o, z + 1.3, z + 1.3, R.L.trim(.06, '#ffe6bc', '#b59f78')); } }
   });
   var main = towers[0] && towers.reduce(function (a, b) { return b.t > a.t ? b : a; });
-  if (main) R.wallSign(main.o, main.t - .8, [1, -.2], { h: 6, name: 'Aria' });
+  if (main) { var me = faceOf(main.o, [1, -.2], .5); if (me) letters(R, me.a, me.b, main.t - 5.4, 'Aria', { h: 5, hex: '#f6faff', k: .9, out: 1.6 }); }
 
   [[-609, -632], [-206, -1011]].forEach(function (p) { var f = R.at(p[0], p[1]); if (f && f.kind === 'parking' && !R.used[f.i]) R.parking(f); });
   R.autoAll();
@@ -291,11 +396,12 @@ SR.builders['vdara'] = function (ctx) {
   var pod = fpsWhere(R, function (f) { return f.t < 20; })[0];
   if (pod) R.mass(pod, { facade: 'podium', plant: .6, clear: arcs.reduce(function (a, f) { return a.concat(clearFor(f, 7)); }, []) });
   arcs.forEach(function (f) {
-    R.mass(f, { facade: 'glass', color: col, lit: .27, crown: 5, parapet: 1.5, plant: .3 });
-    fins(R, f.o, 12, f.t, 13.6, { k: .22, color: '#e4eeff', out: .55 });
+    R.mass(f, { facade: 'glass', color: col, albedo: '#4d7488', coat: .6, lit: .2, crown: 0, parapet: 1.5, plant: .3 });
+    // alternate bands of pale and dark glass at every floor (photographs of 2010 and 2015)
+    var st = lite() ? 6.4 : 3.2, th = lite() ? 2.6 : 1.4, Lb = R.L.trim(.1, '#cfe4f4', '#8fb0c0');
+    for (var y = 12; y < f.t - 1.5; y += st) f.o.forEach(function (p, i) { var q = f.o[(i + 1) % f.o.length]; if (Math.hypot(q[0] - p[0], q[1] - p[1]) > 2.4) panel(R, p, q, y, y + th, Lb, .2, 0); });
   });
   var top = arcs.reduce(function (a, b) { return !a || b.t > a.t ? b : a; }, null);
-  if (top) R.wallSign(top.o, top.t - .8, [0, -1], { h: 5, name: 'Vdara' });
   pools.forEach(function (p) { if (!p.fp) poolDeck(R, p, 3.5); });
   drawPools(R, pools, { loungers: true });
   R.autoAll();
@@ -303,16 +409,19 @@ SR.builders['vdara'] = function (ctx) {
 };
 
 /* ========================================================================================== */
-/*  WALDORF ASTORIA: slender blade of dark glass with warm interior light by the Boulevard.    */
+/*  WALDORF ASTORIA: slender blade of silver-blue glass striped with champagne metal, one dark   */
+/*  lit slot at the sky lobby half way up (photographs of 2019 and 2021).                        */
 /* ========================================================================================== */
 SR.builders['waldorf-astoria'] = function (ctx) {
   var col = '#e6d2a6', R = K.begin(ctx, { color: col });
   var t = fpsWhere(R, function (f) { return f.kind === 'hotel'; })[0];
   if (t) {
-    R.mass(t, { facade: 'glass', color: col, lit: .32, crown: 9, parapet: 2, plant: .4 });
-    blades(R, t.o, 0, t.t + 2, 4.8, { k: .12, color: '#ffe8c4', depth: .7, width: .3, minLen: 10 });
-    neon(R, t.o, [t.t - 9.2], '#ffe2b0', .9, { out: .3, th: .35 });
-    R.wallSign(t.o, t.t - 1.5, [1, .2], { h: 4.5, name: 'Waldorf Astoria' });
+    R.mass(t, { facade: 'glass', color: col, albedo: '#7f97ae', coat: .7, light: '#e8f0fa', lit: .24, crown: 0, parapet: 2, plant: .4 });
+    // champagne metal stripes from ground to roof, a pane or two of glass between them
+    t.o.forEach(function (p, i) { var q = t.o[(i + 1) % t.o.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (l < 5) return; var Lm = [R.L.trim(.14, '#fff2e0', '#c2baa8'), R.L.trim(.1, '#fff2e0', '#9f998e')], Lb = R.L.trim(.1, '#dcebfa', '#8fa8bd');
+      for (var y = 9; y < t.t; y += lite() ? 6.4 : 3.2) panel(R, p, q, y, y + (lite() ? 2.6 : 1.3), Lb, .12, 0);
+      for (var s = 1.2, k = 0; s < l - 1.6; s += [3.2, 4.4, 2.8, 3.8][k % 4], k++) panel(R, [p[0] + (q[0] - p[0]) * s / l, p[1] + (q[1] - p[1]) * s / l], [p[0] + (q[0] - p[0]) * (s + 1.3) / l, p[1] + (q[1] - p[1]) * (s + 1.3) / l], 6, t.t + 2, Lm[k % 3 === 2 ? 1 : 0], .22, 0); });
+    var slot = K.offset(t.o, -.4), mid = t.t * .49; R.walls(slot, mid, mid + 2.4, R.L.trim(0, '#000', '#2c3138'), mid); neon(R, t.o, [mid], '#ffc98a', .32, { out: .55, th: .4 });
   }
   R.autoAll();
   return R.finish();
@@ -326,9 +435,12 @@ SR.builders['crystals'] = function (ctx) {
   var m = fpsWhere(R, function (f) { return f.area > 5000; })[0];
   if (m) {
     var y0 = Math.min(14, m.t * .45);
-    R.mass(m, { facade: 'podium', color: col, top: y0, parapet: .6, plant: 0 });
-    shardRoof(R, K.offset(m.o, .6), y0 + .62, m.t, { color: col, spacing: 22, sky: .16, margin: 2 });
-    shardRoof(R, K.offset(m.o, .6), y0 + .62, m.t - 6, { color: col, spacing: 15, sky: .08, margin: 2 });
+    massRoof(R, m, .05, { facade: 'podium', color: col, top: y0, parapet: .6, plant: 0 });
+    // the dark steel prow that rises over the Boulevard entrance (photographs of 2010 and 2015; tip about 30 m)
+    var pw = [[-112, -846, y0], [-84, -868, y0 + 3], [-82, -838, y0 + 3], [-71, -806, 31], [-108, -818, y0 + 2]], pcx = [-92, -838, y0 + 4], Lpw = function (n) { return R.L.trim(.04, '#ffe0c0', n[1] < 0 ? '#3a3d42' : '#8d9297'); };
+    [[0, 1, 3], [0, 3, 4], [1, 2, 3], [2, 4, 3], [1, 0, 2], [0, 4, 2]].forEach(function (f) { facet(R, f.map(function (k) { return pw[k]; }), pcx, Lpw); });
+    shardRoof(R, K.offset(m.o, .6), y0 + .62, m.t, { color: col, spacing: 40, sky: .06, margin: 1.5 });
+    shardRoof(R, K.offset(m.o, .6), y0 + .62, m.t - 6, { color: col, spacing: 27, sky: .02, margin: 1.5 });
     edgesFacing(m.o, [1, 0], .6, function (a, b, l) { if (l > 18) panel(R, a, b, 0, 5.5, R.L.light('#f4f0e6', .55), .25, 2); });
     R.glow(m.c[0], m.c[1], y0 + 1, 110, 80, 0, '#c9d8ff', .05);
   }
@@ -372,11 +484,16 @@ SR.builders['cosmopolitan'] = function (ctx) {
   drawPools(R, pools, { roofLoungers: true });
   towers.forEach(function (f) {
     R.mass(f, { facade: 'glass', color: col, lit: .3, crown: 6, parapet: 1.6, plant: .35, albedo: '#283646', light: '#8ea2c0', coat: .25 });
-    fins(R, f.o, (pod ? pod.t : 10) + 3, f.t - 6, 6.8, { k: .06, color: '#8098c4', out: .9, th: .15 });
+    // a balcony slab with a pale front at every floor, as in the photographs of 2024 and 2026
+    var st = lite() ? 7 : 3.5, Ls = R.L.trim(.03, '#c8d4ea', '#9aa2ab'), out = K.offset(f.o, -.9);
+    for (var y = (pod ? pod.t : 10) + 3; y < f.t - 8; y += st) { R.walls(out, y, y + (lite() ? 2.6 : 1.3), Ls, y); R.band(out, f.o, y + (lite() ? 2.6 : 1.3), y + (lite() ? 2.6 : 1.3), Ls); }
   });
-  mid.forEach(function (f) { R.mass(f, { facade: 'glass', color: col, lit: .2, crown: 3, parapet: 1, plant: .6 }); });
+  // the hall between the towers is a pale panelled block, not blue glass (photograph of May 2026)
+  mid.forEach(function (f) { massRoof(R, f, .005, { facade: 'stone', light: '#ffeef2', albedo: '#cfcac8', lit: 'blank', wash: .25, crown: 0, parapet: 1, plant: .7 }); });
   var east = towers.reduce(function (a, b) { return !a || b.c[0] > a.c[0] ? b : a; }, null);
-  if (east) R.wallSign(east.o, east.t - .8, [1, 0], { h: 5, name: 'The Cosmopolitan' });
+  towers.forEach(function (f) { var ne = faceOf(f.o, [f === east ? 1 : 0, f === east ? 0 : 1], .6); if (ne) letters(R, ne.a, ne.b, f.t - 4.6, 'The Cosmopolitan', { h: 4.4, hex: '#f4f7ff', k: .95, max: f === east ? .9 : .42, at: f === east ? .5 : .74 }); });
+  // the Boulevard tower's crown carries screens on its north and south faces
+  if (east) [[0, 1], [0, -1]].forEach(function (d) { var e = faceOf(east.o, d, .7); if (e) panel(R, e.a, e.b, east.t - 6, east.t + 1.4, R.L.led(0, '#fff', .6), .5, 1.5); });
   R.autoAll();
   return R.finish();
 };
@@ -400,7 +517,7 @@ SR.builders['planet-hollywood'] = function (ctx) {
     // the Miracle Mile: the gap around the theatre roofed with a glowing skylight ring
     if (th && mall.h.length) {
       var hr = K.orient(mall.h[0].slice(), true);
-      if (K.inRing(th.c, hr)) R.cap(K.offset(hr, -.15), [], mall.t - 3, R.L.glassRoof('#ffd9a8', .3));
+      if (K.inRing(th.c, hr)) R.cap(K.offset(hr, -.15), [], mall.t - 3, R.L.roof(.05));   // the mall round the theatre is roofed with plain sheet, not glass
     }
     pools.forEach(function (p) { if (p.fp === mall) poolDeck(R, p, 6, K.offset(mall.o, 1.5)); });
   }
@@ -410,11 +527,13 @@ SR.builders['planet-hollywood'] = function (ctx) {
     R.walls(K.offset(th.o, -.35), th.t - 6, th.t - 1.5, R.L.led(0, '#fff', .85), th.t - 6);
   }
   towers.forEach(function (f) {
-    R.mass(f, { facade: 'stone', lit: .32, crown: f.t > 100 ? 8 : 6, cornice: { h: 1.1, out: .7 }, parapet: .8, plant: .5 });
+    massRoof(R, f, .005, { facade: 'stone', lit: .32, crown: f.t > 100 ? 8 : 6, cornice: { h: 1.1, out: .7 }, parapet: .8, plant: f.t > 100 ? 0 : .5 });
     if (mall) R.floods(f.o, mall.t + .05, { off: 1.2 });
   });
   var tall = towers.reduce(function (a, b) { return !a || b.t > a.t ? b : a; }, null);
-  if (tall) R.wallSign(tall.o, tall.t - .5, [-1, 0], { h: 5, name: 'Planet Hollywood' });
+  // the name stands in gold on the roof edge either side of the Boulevard corner (photographs of 2024 and 2026)
+  if (tall) R.noRoofName = true;   // the standing name does that work; the painted one behind it made both hard to read
+  if (tall) { letters(R, [101, -493], [75, -546], tall.t + 1.2, 'Planet', { h: 6.6, wt: 1.1, hex: '#ffb02c', k: 1, at: .68, max: .6 }); letters(R, [75, -546], [91.5, -580.5], tall.t + 1.2, 'Hollywood', { h: 6.6, wt: 1.1, hex: '#ffb02c', k: 1, at: .56, max: .86 }); }
   pylonAt(R, [[-12, -600], [-10, -620], [-10, -580], [-8, -660]], PI / 2, { h: 26, w: 10, name: 'Planet Hollywood' });
   var park = R.at(391, -552); if (park && park.kind === 'parking') R.parking(park);
   R.autoAll();
@@ -422,18 +541,35 @@ SR.builders['planet-hollywood'] = function (ctx) {
 };
 
 /* ========================================================================================== */
-/*  ELARA: a tall slim slab of reflective gold-tinted glass on a low podium.                   */
+/*  ELARA: a tall slim slab of blue mirror glass, a red glass wedge folded down its west end,   */
+/*  the owner's name in white under the roof (photographs of 2015 and 2019).                    */
 /* ========================================================================================== */
 SR.builders['elara'] = function (ctx) {
-  var col = '#e2c992', R = K.begin(ctx, { color: col });
+  var col = '#9cc4ea', R = K.begin(ctx, { color: col });
   var pools = ownPools(R);
   var t = fpsWhere(R, function (f) { return f.kind === 'hotel'; })[0];
   var pod = fpsWhere(R, function (f) { return f.t < 30 && f.kind !== 'hotel'; })[0];
   if (pod) R.mass(pod, { facade: 'podium', plant: .7, clear: (t ? clearFor(t, 6) : []).concat(poolClear(pools, 6)) });
   if (t) {
-    R.mass(t, { facade: 'glass', color: col, lit: .3, crown: 6, parapet: 1.8, plant: .3 });
-    blades(R, t.o, pod ? pod.t : 0, t.t + 1.8, 6.4, { k: .1, color: '#ffe6b8', depth: .8, width: .3 });
-    R.wallSign(t.o, t.t - 1, [-1, 0], { h: 4, name: 'Elara' });
+    R.mass(t, { facade: 'glass', color: col, albedo: '#3f7cb4', light: '#cfe4ff', coat: .75, lit: .14, crown: 0, parapet: 3.4, plant: .3, helipad: false });
+    // floor lines of the curtain wall: pale blue spandrels the evening light can catch
+    var y0 = pod ? pod.t : 0, step = lite() ? 12.8 : 6.4, Lf = R.L.trim(.08, '#c4dcf4', '#7aa8cc');
+    t.o.forEach(function (p, i) { var q = t.o[(i + 1) % t.o.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (l < 10) return;
+      for (var y = y0 + 6; y < t.t; y += step) panel(R, p, q, y, y + (lite() ? 2.6 : 1.3), Lf, .12, 0); });
+    // the dark plant room behind the parapet
+    var bb = K.obb(t.o); R.box(bb.cx + 2, bb.cy, t.t, bb.w * .34, bb.d * .5, 7, bb.rot, R.L.trim(.02, '#8899aa', '#33383f'), R.L.roof(.05));
+    // the red wedge: a narrow foot low on the west wall, widening and leaning out toward the roof, open at the balcony floors
+    var w = 284, yS = -683.4, yN = -668.6, lean = function (h) { return w - .6 - 9 * Math.max(0, (h - 82) / 104); };
+    var south = function (h) { return yS + 5.6 * Math.max(0, 1 - (h - 82) / 104); }, north = function (h) { return yN - 6.4 * Math.max(0, 1 - (h - 82) / 104); };
+    var Lr = function (nn) { return nn[0] < -.6 ? R.L.trim(.07, '#ff8a7a', '#b3222a') : R.L.trim(.03, '#ff8a7a', '#7e1a20'); };
+    [[82, 155], [168, 188]].forEach(function (z) { var A = z[0], B = z[1], c = [w + 2, (yS + yN) / 2, (A + B) / 2], xi = w + .4;
+      facet(R, [[lean(A), south(A), A], [lean(A), north(A), A], [lean(B), north(B), B], [lean(B), south(B), B]], c, Lr);
+      facet(R, [[xi, south(A), A], [lean(A), south(A), A], [lean(B), south(B), B], [xi, south(B), B]], c, Lr);
+      facet(R, [[xi, north(A), A], [lean(A), north(A), A], [lean(B), north(B), B], [xi, north(B), B]], c, Lr);
+      facet(R, [[xi, south(B), B], [xi, north(B), B], [lean(B), north(B), B], [lean(B), south(B), B]], c, Lr);
+      facet(R, [[xi, south(A), A], [xi, north(A), A], [lean(A), north(A), A], [lean(A), south(A), A]], c, Lr); });
+    for (var g = 157; g < 168; g += 3.4) R.box(w - 3.2, -676, g, 7.2, 14, .5, 0, R.L.trim(.12, '#e8f2ff', '#cfd6da'), R.L.trim(.06, '#e8f2ff', '#cfd6da'));
+    [[0, 1], [0, -1]].forEach(function (d) { var e = faceOf(t.o, d, .8); if (e) letters(R, e.a, e.b, t.t - 6.5, 'Hilton Grand Vacations', { h: 6, hex: '#f4f7ff', k: .8, max: .6, at: d[1] > 0 ? .7 : .3 }); });
   }
   pools.forEach(function (p) { if (!p.fp) poolDeck(R, p, 3); });
   drawPools(R, pools, { loungers: true });
@@ -442,7 +578,9 @@ SR.builders['elara'] = function (ctx) {
 };
 
 /* ========================================================================================== */
-/*  HORSESHOE (formerly Bally's): two plain gold slabs with neon bands, the low casino toward  */
+/*  HORSESHOE (formerly Bally's): the dark glass slab with cream piers, sand end walls and a     */
+/*  blue glass crown; the west tower, since 2024 the Versailles Tower of Paris Las Vegas, cream   */
+/*  under a blue mansard (photographs of June 2024 and September 2026); the low casino toward     */
 /*  the Boulevard with the bazaar stalls, the pool behind.                                     */
 /* ========================================================================================== */
 SR.builders['horseshoe'] = function (ctx) {
@@ -454,12 +592,24 @@ SR.builders['horseshoe'] = function (ctx) {
   var clear = poolClear(pools, 4); towers.forEach(function (f) { clear = clear.concat(clearFor(f, 8)); });
   low.forEach(function (f) { R.mass(f, { facade: 'podium', plant: 1, skylights: 3, clear: clear }); });
   towers.forEach(function (f) {
-    R.mass(f, { facade: 'stone', lit: .3, crown: 6, cornice: { h: 1, out: .6 }, parapet: .8, plant: .6 });
-    neon(R, f.o, [f.t - 1.4, f.t - 4.2], '#ffd27a', 1.25, { out: .45, th: .45 });
-    neon(R, f.o, [17.8], '#ff9a3c', 1.1, { out: .45, th: .5 });
+    if (f.area < 4000) { // the Versailles Tower: the approved plans make it 17 feet taller with the new roof
+      slab(R, f, { glass: '#2c3542', coat: .25, light: '#fff0d4', lit: .26, wall: '#e8dabc', y0: 0, minLen: 25, floor: 3.1, band: 1.3, band2: '#565b62', bay: 4.2, pier: 1.1, pierColor: '#e8dabc',
+        fascia: 7, fasciaWin: true, gap: 0, margin: 2.4, par: .8, plant: .3, mansard: { type: 'mansard', h: 5.2, inset: 2.6, color: '#4f74a6', uplight: .3 } });
+      for (var by = 8; by < f.t - 7; by += 3.1) R.box(38.6, -174.5, by, 2.6, 8, 1.2, 0, R.L.trim(.08, '#fff0d4', '#f0ece2'), R.L.trim(.05, '#fff0d4', '#cfcabf'));   // the new balconies on the Boulevard end
+      return; }
+    slab(R, f, { glass: '#26324a', coat: .4, light: '#fff0d4', lit: .26, wall: '#dccca8', y0: low.length ? low[0].t : 0, minLen: 24, floor: 3.1, band: 1.3, band2: '#4b525e', bay: 4.3, pier: .9, pierColor: '#e0d4b8', fascia: 0, gap: 6, margin: 2.4, plant: .5, clear: clear });
+    // the crown: a band of blue glass all the way round, a pale balcony line under it
+    var cr = K.offset(f.o, -1), Lc = R.facade('glass', { H: 7, crown: 0, lit: .1, albedo: '#4f8ab4', coat: .7, light: '#cfe6ff' });
+    R.walls(cr, f.t - 5, f.t + 1.4, R.L.trim(.05, '#bfe0ff', '#5d93ba'), f.t - 5); R.band(cr, f.o, f.t + 1.4, f.t + 1.4, R.L.trim(.04, '#dfefff', '#8fb2c8')); R.walls(K.offset(f.o, -.8), f.t - 6.4, f.t - 5, R.L.trim(.08, '#fff0d4', '#e8dfca'), f.t - 6.4);
+    // the name down the west end
+    R.walls(K.rect(208.6, -84.5, 3, 7, 0), low.length ? low[0].t : 0, f.t + 5, R.facade('stone', { H: f.t + 5, crown: 0, lit: 'blank', albedo: '#cbb48a', light: '#fff0d4' }), 0); R.cap(K.rect(208.6, -84.5, 3, 7, 0), [], f.t + 5, R.L.roof(.05));
+    letters(R, [207.1, -81], [207.1, -88], f.t + .6, 'Horseshoe', { h: 3.6, hex: '#ffe9c0', k: .85, out: .3, stack: true });
     R.floods(f.o, low.length ? low[0].t + .05 : 0, { off: 1.3, glow: false });
   });
-  var big = towers[0]; if (big) R.wallSign(big.o, big.t - .5, [-1, 0], { h: 5, name: 'Horseshoe' });
+  // the porte-cochere: a deep canopy on round columns with a white ribbed vault along it (photograph of June 2024)
+  var pc = R.fps.filter(function (f) { return !R.used[f.i] && f.b > 2.5 && f.area > 2000; })[0];
+  if (pc) { R.use(pc); var pb = K.obb(pc.o); R.canopy(pc.o, 5.2, 8, { color: '#e8dcc0', top: '#dfe6ea', fascia: .4, soffit: .6 }); R.cap(K.offset(pc.o, .8), [], 8.02, R.L.roof(.005));
+    R.barrel(pb.cx, pb.cy, pb.w * .92, 17, pb.rot, 8, 4.6, R.L.trim(.12, '#eef4f4', '#dfe4e0'), 10); }
   // the bazaar: small stalls near the Boulevard with bright canvas tops
   var tops = ['#ff6a5a', '#ffd166', '#5ad1ff', '#c08cff', '#7dffb0', '#ff8fc8'];
   fpsWhere(R, function (f) { return f.kind === 'retail' && f.t <= 8 && f.area < 1200; }).forEach(function (f, k) {
@@ -495,6 +645,10 @@ SR.builders['grand-prix-plaza'] = function (ctx) {
   outer.forEach(function (f) {
     var info = R.mass(f, { facade: 'podium', holes: [], parapet: .9, roof: 'none' });
     R.cap(info.ring, [], info.top, deckL);
+    // three floors of open terraces: pale concrete floor edges in front of dark glass (the contractor's pictures, 2023)
+    var Lg = R.L.trim(0, '#000', '#2b3138'), Le = R.L.trim(.12, '#eaf0ff', '#cfd2d2'), ot = K.offset(f.o, -1.4);
+    if (f.area > 1200) { f.o.forEach(function (p, i) { var q = f.o[(i + 1) % f.o.length]; if (Math.hypot(q[0] - p[0], q[1] - p[1]) > 14) panel(R, p, q, 4.6, f.t - .8, Lg, .15, 0); });
+      for (var e = 4.4; e < f.t; e += (f.t - 4.4) / 2 - .3) { R.walls(ot, e, e + .9, Le, e); R.band(ot, f.o, e + .9, e + .9, Le); } }
   });
   // abstract stripes along the main pit building roof
   var main = outer[0];
@@ -518,7 +672,9 @@ SR.builders['grand-prix-plaza'] = function (ctx) {
 };
 
 /* ========================================================================================== */
-/*  THE CROMWELL: small gold boutique block at the corner, its rooftop pool club on top.       */
+/*  THE VANDERPUMP HOTEL (The Cromwell until 2026): small gold boutique block at the corner, its  */
+/*  rooftop pool on top; the sign wall and the white drum at the Boulevard end (photograph of     */
+/*  September 2026).                                                                             */
 /* ========================================================================================== */
 SR.builders['cromwell'] = function (ctx) {
   var col = '#f2c35a', R = K.begin(ctx, { color: col });
@@ -534,17 +690,36 @@ SR.builders['cromwell'] = function (ctx) {
       R.box(56, 14, y, 9, 6, 3.2, 0, R.L.light('#ffcf8a', .5), R.L.canvas('#f6e7cc', .25));      // the bar pavilion
       R.glow(28, 4, y + .3, 40, 18, 0, '#ffcf8a', .14);
     }
-    R.wallSign(h.o, h.t - .4, [-1, 0], { h: 3.6, name: 'The Cromwell' });
+    // the Boulevard end: a blank gold-lit wall with the name, a black sign band over it, the white drum at its north corner
+    var wa = [-10.6, 23.5], wb = [-12.6, -7.5], Lg = R.L.trim(.3, '#ffcf88', '#e4cc98');
+    panel(R, wa, wb, 7, h.t - 2.6, Lg, 1.2, 0); panel(R, wa, wb, h.t - 2.6, h.t + 2.2, R.L.trim(0, '#000', '#17161a'), 1.5, 0);
+    [[9, 9.8], [h.t - 6.4, h.t - 5.6]].forEach(function (z) { panel(R, wa, wb, z[0], z[1], R.L.trim(.5, '#ffd9a0', '#efe2c4'), 1.35, 2.6); });
+    letters(R, wa, wb, 22, 'Vanderpump', { h: 3.4, wt: 1.2, hex: '#fff8ff', k: 1.1, out: 1.5, max: .74 }); letters(R, wa, wb, 18, 'Hotel', { h: 1.9, hex: '#fff8ff', k: 1.1, out: 1.5 });
+    letters(R, wa, wb, h.t - 1.4, 'The Vanderpump Hotel', { h: 1.8, hex: '#fff8ff', k: 1.1, out: 1.8, max: .8 });
+    var Lw = R.L.trim(.2, '#ffe2b4', '#ece6da'); R.cyl(-7.5, 28.5, 5.2, h.t - 7, h.t + 5.4, 20, Lw, R.L.roof(.005)); R.cyl(-7.5, 28.5, 5.4, h.t - 1.6, h.t + .2, 20, R.L.trim(0, '#000', '#3c4650'));
   }
   drawPools(R, pools, { roofLoungers: true });
-  pylonAt(R, [[-16, 15], [-15, 0], [-14, 30]], PI / 2, { h: 20, w: 8, name: 'The Cromwell' });
+  R.nPylon = (R.nPylon || 0) + 1;   // the sign wall is the hotel's own sign: no pylon stands here in the photograph of 2026
   var park = fpsWhere(R, function (f) { return f.kind === 'parking'; })[0]; if (park) R.parking(park);
   R.autoAll();
   return R.finish();
 };
 
 /* ========================================================================================== */
-/*  FLAMINGO: pink-lit slab wings, the neon plume on the Boulevard front, the garden with its  */
+/* the timeshare hotel at the east end of the garden: white wings, two dark red towers either side of a white middle bay
+   with a tall window, and a crown of four fins (photographs from the High Roller, 2019) */
+function timeshare(R, f) {
+  massRoof(R, f, .005, { facade: 'stone', albedo: '#e2e2e0', light: '#eef0ff', lit: .22, crown: 0, parapet: 1.2, plant: .5, wash: .7 });
+  var Lm = R.facade('stone', { H: f.t + 4, crown: 0, lit: .16, albedo: '#5c3034', light: '#ffd8c8', wash: .8 }), Lc = R.L.trim(.05, '#ffd8c8', '#5c3034');
+  [-10.5, 10.5].forEach(function (s) { var r = K.rect(319.5, 186 + s, 17, 9.5, 0); R.walls(r, 0, f.t + 4, Lm, 0); R.cap(K.offset(r, .5), [], f.t + 3.2, R.L.roof(.005)); R.band(r, K.offset(r, .5), f.t + 4, f.t + 4, Lc);
+    R.walls(K.offset(r, .5).slice().reverse(), f.t + 3.2, f.t + 4, Lc, f.t); });
+  var Lw = R.L.trim(.05, '#eef0ff', '#dcdcda');
+  [[-4, -3.4], [4, -3.4], [-4, 3.4], [4, 3.4]].forEach(function (q) { R.box(319.5 + q[0], 186 + q[1], f.t, 2.6, 2, 9, 0, Lw, Lw); });
+  [[1, 327.2], [-1, 310.6]].forEach(function (q) { var x = q[1], A = q[0] > 0 ? [x, 184.4] : [x, 187.6], B = q[0] > 0 ? [x, 187.6] : [x, 184.4]; panel(R, A, B, 8, f.t - 3, R.facade('glass', { H: f.t, crown: 0, lit: .3, albedo: '#4a6a72' }), .4, 0); });
+}
+
+/* ========================================================================================== */
+/*  FLAMINGO: rose glass slabs in a cream grid, the neon plume on the Boulevard front, the garden with its  */
 /*  pools and wildlife habitat in the courtyard.                                               */
 /* ========================================================================================== */
 SR.builders['flamingo'] = function (ctx) {
@@ -558,11 +733,13 @@ SR.builders['flamingo'] = function (ctx) {
   var clear = poolClear(pools, 6); towers.forEach(function (f) { clear = clear.concat(clearFor(f, 8)); });
   fpsWhere(R, function (f) { return f.t <= 25 && f.area > 4000 && f.kind !== 'parking'; }).forEach(function (f) { R.mass(f, { facade: 'podium', plant: .9, skylights: 2, clear: clear }); });
   towers.forEach(function (f) {
-    R.mass(f, { facade: 'stone', color: '#ff62b0', lit: .33, crown: 6, cornice: { h: .9, out: .5 }, parapet: .8, plant: .6 });
-    neon(R, f.o, [f.t - .6, f.t - 3.4], '#ff5fb4', 1.35, { out: .4, th: .5 });
+    if (f.area < 2000) { timeshare(R, f); return; }
+    // rose mirror glass behind a cream grid, a blank fascia with the name, blank ends with one dark slot (photographs 2019, 2020, 2023)
+    slab(R, f, { glass: '#54404c', coat: .4, light: '#ffc9dc', lit: .1, wall: '#e9e0d6', y0: 10, minLen: 30, floor: 3.1, band: 1.3, bay: 9, pier: .8, midPier: 3.2, fascia: 5, gap: 4.6, margin: 4, slot: 11, plant: .5, clear: clear });
     R.floods(f.o, 10.05, { off: 1.2, color: '#ffd0e8', glow: false });
   });
-  var big = towers[0]; if (big) R.wallSign(big.o, big.t - .3, [-1, 0], { h: 5, name: 'Flamingo', color: '#ffe0ef' });
+  // the pink script name on the fascia (drawn in plain letters)
+  var big = towers[0]; if (big) [[-1, 0], [0, -1]].forEach(function (d) { var e = faceOf(big.o, d, .8); if (e) letters(R, e.a, e.b, big.t - 3.4, 'Flamingo', { h: 4, wt: 1.05, hex: '#ff2f78', k: 1.1, at: d[0] ? .62 : .3, max: .4 }); });
   // the neon plume on the Boulevard frontage
   var front = R.at(12, 230);
   if (front) { var best = null; edgesFacing(front.o, [-1, 0], .85, function (a, b, l) { if (!best || l > best.l) best = { a: a, b: b, l: l }; });
@@ -577,7 +754,8 @@ SR.builders['flamingo'] = function (ctx) {
 };
 
 /* ========================================================================================== */
-/*  THE LINQ: blue-lit hotel slabs over the casino, the LINQ Promenade running east to the     */
+/*  THE LINQ: blue balcony slabs between white stair towers, the hexagon-tiled block on the     */
+/*  Boulevard, the LINQ Promenade running east to the                                          */
 /*  High Roller (the wheel is a hero model) with shops on both sides and string lights.        */
 /* ========================================================================================== */
 SR.builders['linq'] = function (ctx) {
@@ -589,11 +767,30 @@ SR.builders['linq'] = function (ctx) {
   var clear = poolClear(pools, 5); towers.forEach(function (f) { clear = clear.concat(clearFor(f, 8)); });
   if (cas) R.mass(cas, { facade: 'podium', plant: .9, skylights: 3, clear: clear });
   towers.forEach(function (f) {
-    R.mass(f, { facade: 'stone', lit: .3, crown: 5, cornice: { h: .9, out: .5 }, parapet: .9, plant: .6 });
-    neon(R, f.o, [f.t - .5], '#7cc8ff', 1.2, { out: .35, th: .45 });
-    R.floods(f.o, 0, { off: 1.3, color: '#d8ecff', glow: false });
-    R.wallSign(f.o, f.t - .4, [-1, 0], { h: 5, name: 'The LINQ' });
+    slab(R, f, { glass: '#1d4c94', coat: .45, light: '#dce9ff', lit: .24, wall: '#e8eaec', roof: .05, y0: cas ? cas.t : 0, minLen: 22, floor: 3.1, band: 1.3, band2: '#3a6fb8', bay: 4.4, pier: .5, pierColor: '#c9d6ea', fascia: 3.6, gap: 0, margin: 0, plant: .7, clear: clear });
+    // the white stair towers stand a storey above the roof at the end of every wing
+    var Ls = R.facade('stone', { H: f.t + 5, crown: 0, lit: 'blank', albedo: '#e8eaec', light: '#e6f0ff' });
+    [[246, 319.2, 16.6, 5.4], [155, 321.4, 18.6, 6], [196.6, 413, 5.4, 18.6], [86.6, 367.6, 4.6, 13.6], [95, 424, 16.6, 7], [157, 424, 19.6, 6.6]].forEach(function (s) {
+      var r = K.rect(s[0], s[1], s[2] + .8, s[3] + .8, 0); if (!inFp(f, s[0], s[1])) return;
+      R.walls(r, cas ? cas.t : 0, f.t + 5, Ls, 0); R.cap(r, [], f.t + 5, R.L.roof(.005)); });
+    var e = faceOf(f.o, [1, 0], .9); if (e) letters(R, e.a, e.b, f.t - 9.5, 'The LINQ', { h: 5.4, hex: '#f6f8ff', k: .9, at: .72, max: .55 });
+    letters(R, [84, 374.6], [84, 360.6], f.t - 1.5, 'The LINQ', { h: 2.6, alb: '#23306e', out: .3, max: .86 });
   });
+  // the block on the Boulevard: white tile with coloured hexagons, a dark screen wall below (photographs 2020 and 2025; its
+  // height, 27 m, is judged against the hotel behind it, likely within 4 m)
+  if (cas && inFp(cas, 15, 347)) {
+    var hb = K.rect(15.5, 347.5, 57, 45, 0), ht = 27, Lt = R.facade('stone', { H: ht, crown: 0, lit: 'blank', albedo: '#e3e8e8', light: '#e6f0ff', wash: .8 });
+    R.walls(hb, cas.t, ht, Lt, 0); R.cap(K.offset(hb, .5), [], ht - .9, R.L.roof(.005)); R.band(hb, K.offset(hb, .5), ht, ht, R.L.trim(.03, '#fff', '#c8cccc')); R.walls(K.offset(hb, .5).slice().reverse(), ht - .9, ht, R.L.trim(.03, '#fff', '#9a9c9c'), 0);
+    R.plant(K.offset(hb, 3), [], ht - .9, { density: .5, skylights: 0 });
+    var pal = ['#93bfc2', '#262b63', '#a4966f', '#6a737c', '#c6b7ba', '#56636f', '#93bfc2', '#6a737c'];
+    [[hb[3], hb[0], 45], [hb[2], hb[3], 57]].forEach(function (e, fi) { var l = e[2], tx = (e[1][0] - e[0][0]) / l, ty = (e[1][1] - e[0][1]) / l, nx = ty, ny = -tx, r = 1.75, c = 0;
+      for (var sx = 2.4; sx < l - 2; sx += r * 1.5, c++) for (var sy = cas.t + 2 + (c % 2 ? r * .87 : 0); sy < ht - 2; sy += r * 1.74) {
+        var nse = Math.sin(sx * .21 + fi * 2) + Math.sin(sy * .55 + sx * .12) + (R.rand() - .5) * 1.3; if (nse < -.25 || (sy > ht - 6.5 && sx > l * .55)) continue;
+        var Lh = R.L.trim(.05, '#e6f0ff', pal[Math.floor(R.rand() * 8)]), v = [];
+        for (var q = 0; q < 6; q++) { var an = q * PI / 3, u = sx + Math.cos(an) * r, h = sy + Math.sin(an) * r; v.push(R.M.v(e[0][0] + tx * u + nx * .15, h, e[0][1] + ty * u + ny * .15, nx, 0, -ny, u, h, Lh)); }
+        for (q = 1; q < 5; q++) R.M.tri(v[0], v[q], v[q + 1], nx, 0, -ny); }
+      letters(R, e[0], e[1], ht - 5, 'The LINQ', { h: 3, alb: '#262b63', out: .35, at: .76, max: .4 }); });
+  }
   // the promenade: the long strip south of the hotel splits into two rows of shops and the street between
   var prom = R.at(150, 307);
   if (prom && prom.kind !== 'hotel' && prom.t < 15) {
@@ -632,7 +829,8 @@ SR.builders['linq'] = function (ctx) {
 };
 
 /* ========================================================================================== */
-/*  HARRAH'S: purple-lit towers with a gold carnival crown, the low casino on the Boulevard,   */
+/*  HARRAH'S: plain cream towers with the name in red, the baroque front and the globe sign on   */
+/*  the Boulevard (photographs 2009, 2019, 2022, 2025),                                         */
 /*  the pool on the casino roof.                                                               */
 /* ========================================================================================== */
 SR.builders['harrahs'] = function (ctx) {
@@ -643,17 +841,19 @@ SR.builders['harrahs'] = function (ctx) {
   var clear = poolClear(pools, 8); towers.forEach(function (f) { clear = clear.concat(clearFor(f, 8)); });
   if (cas) {
     R.mass(cas, { facade: 'podium', color: gold, plant: .9, skylights: 3, clear: clear });
-    edgesFacing(cas.o, [-1, 0], .7, function (a, b, l) { if (l > 12 && Math.min(a[0], b[0]) < 50) panel(R, a, b, 2.5, cas.t - 1.2, R.L.led(1, '#7a2fd0', .9), .35, 1); });
+    edgesFacing(cas.o, [-1, 0], .7, function (a, b, l) { if (l > 12 && Math.min(a[0], b[0]) < 50) panel(R, a, b, 6, cas.t + 2.2, R.L.trim(.12, '#ffeccc', '#e2dccd'), .5, -.3); panel(R, a, b, 5.2, 6, R.L.trim(.1, '#8a7cff', '#2c2a66'), .55, -.3); });
     pools.forEach(function (p) { if (p.fp === cas) poolDeck(R, p, 7, K.offset(cas.o, 1.5)); });
   }
   drawPools(R, pools, { roofLoungers: true });
   towers.forEach(function (f) {
-    R.mass(f, { facade: 'stone', lit: .3, crown: 7, cornice: { h: 1.3, out: .8 }, parapet: 1.2, plant: .5, color: '#b066f0' });
-    neon(R, f.o, [f.t + 1.15, f.t - 1.6, f.t - 4.4], gold, 1.35, { out: .5, th: .5 });
+    massRoof(R, f, .005, { facade: 'stone', albedo: '#e6dfd2', light: '#fff2e2', lit: .28, crown: 0, parapet: 1.2, plant: f.t > 100 ? 0 : .6 });
     R.floods(f.o, cas ? cas.t + .05 : 0, { off: 1.2, color: '#ffe3a0', glow: false });
   });
-  var big = towers[0]; if (big) R.wallSign(big.o, big.t - 7.5, [-1, 0], { h: 5, name: "Harrah's", color: '#ffe7a8' });
-  pylonAt(R, [[6, 470], [8, 455], [6, 490]], PI / 2, { h: 24, w: 10, name: "Harrah's", color: gold });
+  // the name in red on the blank head of each wing of the tall tower
+  var big = towers[0]; if (big) [[[175, 508], [175, 477], .5], [[252, 522], [252, 541], .5], [[220, 442], [232, 442], .5]].forEach(function (e) {
+    var l = Math.hypot(e[1][0] - e[0][0], e[1][1] - e[0][1]); panel(R, e[0], e[1], big.t - 7.5, big.t + 1.2, R.L.trim(.08, '#fff2e2', '#ece6da'), 1.4, -.3);
+    letters(R, e[0], e[1], big.t - 5.4, "Harrah's", { h: Math.min(5, l * .22), hex: '#ff3b50', k: 1, out: 1.7, max: .86 }); });
+  if (cas) harrahsFront(R, [7.6, 487], [13.2, 439]);
   var park = fpsWhere(R, function (f) { return f.kind === 'parking'; })[0]; if (park) R.parking(park);
   R.autoAll();
   return R.finish();
@@ -670,10 +870,16 @@ SR.builders['casino-royale'] = function (ctx) {
     R.mass(b, { facade: 'podium', plant: .8, clear: poolClear(pools, 5) });
     edgesFacing(b.o, [-1, .3], .6, function (a, c, l) { if (l > 10) panel(R, a, c, b.t - 2.6, b.t - .8, R.L.light(col, 1.2), .3, .5); });
     pools.forEach(function (p) { if (p.fp === b) poolDeck(R, p, 3, K.offset(b.o, 1)); });
-    R.roofSign(b.c[0] - 15, b.c[1] + 20, b.t, PI / 2 + .3, 22, 3.5, { name: 'Casino Royale', color: '#ffd2a8' });
+    // the Boulevard corner: a copper dome on a round bay and a square tower with a flared copper mansard and the screen
+    // (photograph of 2015; heights judged against the street, tower about 21 m, 3 m either way)
+    var cop = '#8a5236', tw = K.rect(38, 588, 11, 11, .33), Lo = R.facade('podium', { H: 14, color: col, albedo: '#d29a5c' });
+    R.walls(tw, 0, 14.5, Lo, 0); R.band(K.offset(tw, -1), tw, 14.5, 14.5, R.L.trim(.3, '#ffe2b8', '#e8d6b4')); R.walls(K.offset(tw, -1), 13.8, 14.5, R.L.trim(.3, '#ffe2b8', '#e8d6b4'), 13.8);
+    var nk = R.slope(K.offset(tw, -1), 14.5, 6.4, 4, R.L.tile(cop, 1, .3)); R.cap(nk, [], 20.9, R.L.roof(.9));
+    R.cyl(43, 603, 6, 0, 13.6, 16, Lo, R.L.roof(.9)); R.cyl(43, 603, 6.6, 13, 13.8, 16, R.L.trim(.3, '#ffe2b8', '#e8d6b4')); R.dome(43, 603, 6.1, 13.8, 5.6, R.L.tile(cop, 1, .3), 16, 5); R.cone(43, 603, 1.1, 19.1, 2, R.L.tile(cop, 1, .3), 8);
+    var ta = tw[3], tb = tw[0]; panel(R, ta, tb, 4.6, 10.4, R.L.led(0, '#5dff7a', .9), .4, 1.2); letters(R, ta, tb, 11, 'Casino Royale', { h: 1.7, hex: '#eef4ff', k: 1, out: .6, max: .94 });
   }
   drawPools(R, pools, { roofLoungers: true });
-  pylonAt(R, [[30, 590], [35, 575], [40, 650]], PI / 2 + .3, { h: 16, w: 7, name: 'Casino Royale' });
+  R.nPylon = (R.nPylon || 0) + 1;   // the screen on the corner tower is the sign here
   R.autoAll({ tile: '#c8823c' });
   return R.finish();
 };
@@ -695,30 +901,22 @@ SR.builders['caesars-forum'] = function (ctx) {
 };
 
 /* ========================================================================================== */
-/*  THE FORUM SHOPS: the long Roman mall north of Caesars: big roof with domed rotundas and    */
-/*  glazed vaults, a temple portico and fountains on the Boulevard. Warm white like Caesars.   */
+/*  THE FORUM SHOPS: the long Roman mall north of Caesars: a big pale roof with three shallow      */
+/*  eight-sided white tents over the rotundas (photographs from the High Roller, 2019), a temple   */
+/*  portico and fountains on the Boulevard. Warm white like Caesars.                               */
 /* ========================================================================================== */
 SR.builders['forum-shops'] = function (ctx) {
   var col = '#f3e3c6', R = K.begin(ctx, { color: col });
   var m = fpsWhere(R, function (f) { return f.area > 20000; })[0];
-  var domes = [[-513, 456, 17], [-322, 462, 21], [-152, 470, 16]], vaults = [[-488, 455, -350, 455], [-296, 468, -174, 468], [-130, 470, -72, 470]];
+  var domes = [[-513, 456, 17], [-322, 462, 21], [-152, 470, 16]];
   if (m) {
     var y = m.t;
     domes = domes.filter(function (d) { return K.circle(d[0], d[1], d[2] + 3, 12).every(function (p) { return inFp(m, p[0], p[1]); }); });
-    vaults = vaults.filter(function (v) { return K.rect((v[0] + v[2]) / 2, v[1], v[2] - v[0], 12, 0).every(function (p) { return inFp(m, p[0], p[1]); }); });
     var clear = domes.map(function (d) { return [d[0], d[1], d[2] + 5]; });
-    vaults.forEach(function (v) { for (var x = v[0]; x <= v[2]; x += 12) clear.push([x, v[1], 8]); });
-    R.mass(m, { facade: 'podium', color: '#ffd9a0', plant: .7, skylights: 2, cornice: { h: 1, out: .5 }, clear: clear });
-    var Ld = R.L.tile('#d9d0bf', 1, .3), Lg = R.L.glassRoof('#ffdcaa', .24);
-    domes.forEach(function (d) {
-      R.lathe(d[0], d[1], [[d[2] + .8, y], [d[2] + .8, y + 2.2]], 32, R.facade('stone', { H: 2.2, crown: 0, lit: 'blank' }));
-      R.lathe(d[0], d[1], [[d[2] + 1.2, y + 2.2], [d[2] + 1.2, y + 3]], 32, R.L.trim(.45, '#ffe2b4'));
-      R.cap(K.circle(d[0], d[1], d[2] + 1.2, 32), [], y + 3, R.L.roof(.5));
-      R.dome(d[0], d[1], d[2], y + 3, d[2] * .62, Ld, 32, 7);
-      R.cyl(d[0], d[1], d[2] * .2, y + 3 + d[2] * .58, y + 3 + d[2] * .7, 12, R.L.light('#ffdca0', 1.2), Lg);
-      R.glow(d[0], d[1], y + 3.2, d[2] * 1.7, d[2] * 1.7, 0, '#ffd9a8', .08);
-    });
-    vaults.forEach(function (v) { R.barrel((v[0] + v[2]) / 2, v[1], v[2] - v[0], 10, 0, y, 4, Lg, 10); });
+    massRoof(R, m, .005, { facade: 'podium', color: '#ffd9a0', plant: .7, skylights: 2, cornice: { h: 1, out: .5 }, clear: clear });
+    var Ld = R.L.trim(.03, '#fff2dc', '#dedbd2'), Le = R.L.trim(.12, '#ffe2b4', '#d6cdba');
+    domes.forEach(function (d) { var o8 = K.circle(d[0], d[1], d[2] + 1, 8);
+      R.walls(o8, y, y + 2.4, Le, y); R.cone(d[0], d[1], d[2] + 1.4, y + 2.4, d[2] * .36, Ld, 8); R.cyl(d[0], d[1], 1, y + 2.2 + d[2] * .33, y + 3.6 + d[2] * .36, 8, Le, Le); });
   }
   // the Boulevard front: a temple portico and fountains
   if (siteClear(ctx.data, [[-33.5, 488]], 1)) { R.temple(-38.6, 488, 22, 8, PI / 2, 0, 10, { cols: 8, k: .42, color: '#fff3e0' }); R.floods(K.rect(-38.6, 488, 8, 22, 0), 0, { off: 2, spacing: 6, k: 2, glow: false }); }
