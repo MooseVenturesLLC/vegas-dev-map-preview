@@ -38,6 +38,10 @@
       var GU = GG ? { uLM: { value: GG.lm }, uAO: { value: GG.ao }, uLMBox: { value: GG.box }, uLMS: { value: GG.lms }, uAmb: { value: GG.amb }, uCtxK: { value: 1 } }
         : { uAmb: { value: new T.Vector3(0.32, 0.43, 0.7) } };
       var GLSL_G = GG ? GG.glsl : 'uniform vec3 uAmb;vec3 gLight(vec2 p){return vec3(0.);}vec3 gLightB(vec2 p,float b){return vec3(0.);}vec4 gAO(vec2 p){return vec4(0.);}float gCtx(vec2 p){return 1.;}\n';
+      /* outside the Guide's box its lamp light map has nothing to say, and the map's own rule there (js/strip.js gLight) repeats the box edge's nearest
+         blurred value for ever outward: a bright spot on the edge lit a band of grass and trees for kilometres beyond it (the lawn by the art museum,
+         2 km north of the box, glowed yellow-green). Here the edge's light fades within 150 m to the whole map's mean, "a lit city", the same everywhere */
+      if (GG) GLSL_G += '\nvec3 nLight(vec2 p){vec2 q=max(max(uLMBox.xy-p,p-uLMBox.zw),0.);float far=smoothstep(0.,150.,length(q));vec3 m=textureLod(uLM,vec2(.5),20.).rgb*.8;return mix(gLight(p),m*m*uLMS,far);}\n#define gLight nLight\n';
       var GLSL_S = SKY ? SKY.glsl : 'vec3 skyLight(vec3 N){float up=clamp(N.y*.5+.5,0.,1.);return mix(vec3(.04,.045,.06),vec3(.32,.43,.7),up*up*(3.-2.*up));}vec3 skyRefl(vec3 R){return mix(vec3(.11,.13,.22),vec3(.03,.06,.19),smoothstep(0.,.5,R.y));}\n';
       /* the land layer's haze (farview: the Guide's valley haze, which thins round the point looked at and turns to the sky far off):
          the ground here takes the same haze as the land under it, so a park far off is the land's tone gone green, not a dark hole */

@@ -186,6 +186,15 @@
     return { position: new Float32Array(this.P), aK: new Float32Array(this.A), aU: new Float32Array(this.U), index: nv < 65535 ? new Uint16Array(this.I) : new Uint32Array(this.I) };
   };
 
+  /* flood detention basins that the map data calls standing water. The data's kind for all of them is "pond" (it puts ponds, basins and treatment
+     pools under that one name); most carry its mark for water that comes and goes ("intermittent") and are left to the land layer as dry ground,
+     but these do not, and were drawn as flat black water. Chosen by the data's own number: every "pond" of 5 hectares or more in the valley
+     without the mark, whose floor in the elevation data also rises and falls by about 3 m or more, where the real ponds (Sunset Park,
+     the Henderson bird ponds, the Wetlands) are smaller and lie flatter; through some of them the same data draws tracks. That they stand
+     dry is our reading, not a published fact */
+  var DRY_POND = { 463207203: 1, 27500589: 1, 27550026: 1, 27696763: 1, 617019119: 1, 39350439: 1, 463487015: 1 };
+  function dryBasin(p) { return p['class'] !== 'river' && (!!p.intermittent || DRY_POND[p.id] === 1); }
+
   /* lakes and the river that the far view draws (Lake Mead, Lake Mohave, the Colorado): not ours */
   function bigWater(env, ring, area) {
     var c = env.centroid(ring), ll = env.toLngLat(c[0], c[1]);
@@ -259,7 +268,7 @@
         var cc = env.centroid(r);
         // an intermittent "lake" in this valley is a flood detention basin or a dry lot: bare ground most of the year. It is left to the
         // land layer's own desert soil (its tone, grain and relief); a fill here drew it as a pale flat board with a hard rim
-        if (ft.props.intermittent && c !== 'river') { stat('basin'); return; }
+        if (dryBasin(ft.props)) { stat('basin'); return; }
         M.fill(P, 0.05, { k: K.POND, a: Math.min(1, Math.sqrt(a) / 300), b: hash2(cc[0], cc[1]) }, CELL);
         // a soft shore: damp ground going down to the water, round the outer ring and every island
         P.forEach(function (ring) { band(ring, -Math.min(3, 0.8 + Math.sqrt(a) * 0.02), K.SHORE); });
@@ -437,7 +446,7 @@
       polys(env, ft, e).forEach(function (P) { if (Math.abs(ringArea(P[0])) < (golf ? 8000 : 15000)) return; M.fill(P, 0.03, { k: golf ? K.GOLF : K.LAWN, a: 1, b: 0.5 }, cell); });
     });
     (L.water || []).forEach(function (ft) {
-      if (ft.type !== 3) return; var c = ft.props['class']; if (c === 'swimming_pool' || (ft.props.intermittent && c !== 'river')) return;
+      if (ft.type !== 3) return; var c = ft.props['class']; if (c === 'swimming_pool' || dryBasin(ft.props)) return;
       polys(env, ft, e).forEach(function (P) { var a = Math.abs(ringArea(P[0])); if (a < 6000 || (c === 'river' && a > 60000) || bigWater(env, P[0], a)) return; M.fill(P, 0.05, { k: K.POND, a: 1, b: 0.5 }, cell); });
     });
     var m = M.out(); return m ? { data: { mesh: m } } : null;
@@ -531,10 +540,11 @@
       for (var a = -2; a <= 2; a++) for (var b = -2; b <= 2; b++) { var L2 = occ.get((bi + a) * 4096 + (bj + b)); if (!L2) continue; for (var q = 0; q < L2.length; q += 3) { var dx = L2[q] - x, dz = L2[q + 1] - z, m = r + L2[q + 2]; if (dx * dx + dz * dz < m * m * 0.55) return false; } }
       return true;
     }
+    var ghost = false;   // true: the place and the random numbers of a tree are used up but no tree is drawn, so every other tree of the tile stays where it was
     function put(x, z, kind, h, r, lit) {
       if (Math.abs(x) > e || Math.abs(z) > e || blocked(x, z)) return false;
       var key = Math.floor(x / 4) * 4096 + Math.floor(z / 4), L2 = occ.get(key); if (!L2) occ.set(key, L2 = []); L2.push(x, z, kind === 4 ? r * 0.6 : r * (kind < 2 ? 0.5 : 0.8));
-      trees.push(x, env.ground(x, z), z, kind, h, r, rnd(), lit || 0); return true;
+      var sd0 = rnd(); if (!ghost) trees.push(x, env.ground(x, z), z, kind, h, r, sd0, lit || 0); return true;
     }
     function broad(x, z, sc, lit) { var r = (3 + rnd() * 2.2) * sc; return put(x, z, 2, r * (1.55 + rnd() * 0.5), r, lit); }
     function fan(x, z, lit) { return put(x, z, 0, 12 + rnd() * 10, 2.3 + rnd() * 0.7, lit); }
@@ -568,6 +578,8 @@
       for (var i = 0; i < m; i += 2) {
         var j = (i + 2) % m, dx = r[j] - r[i], dz = r[j + 1] - r[i + 1], l = Math.sqrt(dx * dx + dz * dz); if (l < 4) continue;
         var nx = -dz / l * s, nz = dx / l * s, k = Math.max(1, Math.round(l / sp));
+        // where a ground is cut by the tile's own edge there is no border: no row of trees along it (they stood in dead straight lines across open land)
+        var E3 = e - 0.05; ghost = (Math.abs(r[i]) > E3 && Math.abs(r[j]) > E3 && r[i] * r[j] > 0) || (Math.abs(r[i + 1]) > E3 && Math.abs(r[j + 1]) > E3 && r[i + 1] * r[j + 1] > 0);
         for (var q = 0; q < k; q++) {
           var t = (q + 0.5) / k, x = r[i] + dx * t + nx * inset + (rnd() - 0.5) * 2, z = r[i + 1] + dz * t + nz * inset + (rnd() - 0.5) * 2;
           if (Math.abs(x) > e - 1 || Math.abs(z) > e - 1) continue;
@@ -575,6 +587,7 @@
           if (free(x, z, 4)) kindFn(x, z);
         }
       }
+      ghost = false;
     }
     parkP.forEach(function (P) {
       var ps = hash2(P[0][0], P[0][1]);
@@ -685,63 +698,78 @@
   }
   function sstep(a, b, x) { var t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
   VDMW.define('nature-plants', function (tile, env, params) {
-    var n = PN, e = tile.size / 2, cs = tile.size / n, L = tile.layers, R = new Uint8Array(n * n);
-    var DEV = 1, BLD = 2, WASH = 4, RIV = 8, SCREE = 16, ROCK = 32, WLV = 64, chan = [];
-    (L.building || []).forEach(function (ft) { if (ft.type === 3) polys(env, ft, e + 20).forEach(function (P) { rFill(R, n, cs, e, P, DEV | BLD); }); });
+    var n = PN, e = tile.size / 2, cs = tile.size / n, L = tile.layers;
+    // what lies round the plants is worked out on a grid with a margin of 4 cells (30 m, all the map data holds past a tile's edge), so a tile
+    // and its neighbour know the same things about the ground where they meet
+    var PD = 4, m2 = n + 2 * PD, e2 = e + PD * cs, R = new Uint16Array(m2 * m2);
+    var DEV = 1, BLD = 2, WASH = 4, RIV = 8, SCREE = 16, ROCK = 32, WLV = 64, QRY = 128, AIR = 256, YARD = 512, SITE = 1024, chan = [];
+    (L.building || []).forEach(function (ft) { if (ft.type === 3) polys(env, ft, e2).forEach(function (P) { rFill(R, m2, cs, e2, P, DEV | BLD); }); });
     // every way the roads layer may draw (its widths with sidewalks, ways under construction too) plus a metre each side
     (L.transportation || []).forEach(function (ft) { if (ft.type !== 2 || ft.props.brunnel === 'tunnel') return; var w = wayWidth(ft.props); if (!w) return;
       var raised = ft.props.brunnel === 'bridge' || ft.props.ramp == 1 || ft.props.ramp == 2 || /_construction$/.test(ft.props['class'] || '');
-      ft.rings.forEach(function (line) { rLine(R, n, cs, e, line, w + (raised ? 14 : 2), DEV); }); });   // a raised deck is seen over a wider strip of ground
-    (L.water || []).forEach(function (ft) { if (ft.type !== 3) return; var c = ft.props['class']; polys(env, ft, e).forEach(function (P) { rFill(R, n, cs, e, P, DEV | (c === 'river' ? RIV : 0) | (c !== 'swimming_pool' && Math.abs(ringArea(P[0])) > 20000 ? WLV : 0)); }); });
+      ft.rings.forEach(function (line) { rLine(R, m2, cs, e2, line, w + (raised ? 14 : 2), DEV); }); });   // a raised deck is seen over a wider strip of ground
+    // a dry basin carries thin scrub like a quarry's floor, with the same soft border; a lake bed that is dry most of the year stays bare
+    (L.water || []).forEach(function (ft) { if (ft.type !== 3) return; var c = ft.props['class']; polys(env, ft, e2).forEach(function (P) { rFill(R, m2, cs, e2, P, dryBasin(ft.props) ? (c === 'pond' ? QRY : YARD) : DEV | (c === 'river' ? RIV : 0) | (c !== 'swimming_pool' && Math.abs(ringArea(P[0])) > 20000 ? WLV : 0)); }); });
     (L.waterway || []).forEach(function (ft) { if (ft.type !== 2 || ft.props.brunnel === 'tunnel') return; var c = ft.props['class'];
-      ft.rings.forEach(function (line) { if (c === 'river') rLine(R, n, cs, e, line, 20, RIV); else if (c === 'stream' || c === 'drain' || c === 'ditch' || c === 'canal') { rLine(R, n, cs, e, line, c === 'stream' ? 14 : 10, WASH); if (c === 'drain' || c === 'canal') chan.push(line); } }); });
+      ft.rings.forEach(function (line) { if (c === 'river') rLine(R, m2, cs, e2, line, 20, RIV); else if (c === 'stream' || c === 'drain' || c === 'ditch' || c === 'canal') { rLine(R, m2, cs, e2, line, c === 'stream' ? 14 : 10, WASH); if (c === 'drain' || c === 'canal') chan.push(line); } }); });
     (L.landcover || []).forEach(function (ft) { if (ft.type !== 3) return; var c = ft.props['class'], s = ft.props.subclass;
-      if (c === 'grass' && s !== 'scrub' && s !== 'heath' && s !== 'grassland' && s !== 'shrubbery') polys(env, ft, e).forEach(function (P) { rFill(R, n, cs, e, P, DEV); });
-      else if (c === 'wood' || c === 'farmland' || c === 'wetland') polys(env, ft, e).forEach(function (P) { rFill(R, n, cs, e, P, DEV); });
-      else if (c === 'rock') polys(env, ft, e).forEach(function (P) { rFill(R, n, cs, e, P, s === 'scree' ? SCREE : ROCK); }); });
-    (L.landuse || []).forEach(function (ft) { if (ft.type !== 3 || !DEVC[ft.props['class']]) return; polys(env, ft, e).forEach(function (P) { rFill(R, n, cs, e, P, DEV); }); });
-    (L.aeroway || []).forEach(function (ft) { if (ft.type === 3) polys(env, ft, e).forEach(function (P) { rFill(R, n, cs, e, P, DEV); }); else if (ft.type === 2) ft.rings.forEach(function (line) { rLine(R, n, cs, e, line, 60, DEV); }); });
+      if (c === 'grass' && s !== 'scrub' && s !== 'heath' && s !== 'grassland' && s !== 'shrubbery') polys(env, ft, e2).forEach(function (P) { rFill(R, m2, cs, e2, P, DEV); });
+      else if (c === 'wood' || c === 'farmland' || c === 'wetland') polys(env, ft, e2).forEach(function (P) { rFill(R, m2, cs, e2, P, DEV); });
+      else if (c === 'rock') polys(env, ft, e2).forEach(function (P) { rFill(R, m2, cs, e2, P, s === 'scree' ? SCREE : ROCK); }); });
+    (L.landuse || []).forEach(function (ft) { if (ft.type !== 3 || !DEVC[ft.props['class']]) return; polys(env, ft, e2).forEach(function (P) { rFill(R, m2, cs, e2, P, YARD); }); });
+    (L.aeroway || []).forEach(function (ft) { if (ft.type === 3) polys(env, ft, e2).forEach(function (P) { rFill(R, m2, cs, e2, P, ft.props['class'] === 'aerodrome' ? AIR : DEV); }); else if (ft.type === 2) ft.rings.forEach(function (line) { rLine(R, m2, cs, e2, line, 60, DEV); }); });
     // quarries and gravel pits: mapped generously over open desert, so plants thin there instead of stopping at a line
-    var QRY = 128; (L.landuse || []).forEach(function (ft) { if (ft.type === 3 && ft.props['class'] === 'quarry') polys(env, ft, e).forEach(function (P) { rFill(R, n, cs, e, P, QRY); }); });
-    var DB0 = rDist(R, n, cs, BLD);
+    (L.landuse || []).forEach(function (ft) { if (ft.type === 3 && ft.props['class'] === 'quarry') polys(env, ft, e2).forEach(function (P) { rFill(R, m2, cs, e2, P, QRY); }); });
+    var DB0 = rDist(R, m2, cs, BLD);
     // a drain or canal in town is a concrete channel (drawn by nature-ground): nothing grows in it
-    chan.forEach(function (line) { for (var q = 0; q + 1 < line.length; q += 2) { var ci = Math.floor((line[q] + e) / cs), cj = Math.floor((line[q + 1] + e) / cs); if (ci >= 0 && cj >= 0 && ci < n && cj < n && DB0[cj * n + ci] < 150) { rLine(R, n, cs, e, line, 14, DEV); return; } } });
-    var DB = DB0, DR = rDist(R, n, cs, RIV), DW = rDist(R, n, cs, WASH), DD = rDist(R, n, cs, DEV);
+    chan.forEach(function (line) { for (var q = 0; q + 1 < line.length; q += 2) { var ci = Math.floor((line[q] + e2) / cs), cj = Math.floor((line[q + 1] + e2) / cs); if (ci >= 0 && cj >= 0 && ci < m2 && cj < m2 && DB0[cj * m2 + ci] < 150) { rLine(R, m2, cs, e2, line, 14, DEV); return; } } });
+    var DB = DB0, DR = rDist(R, m2, cs, RIV), DW = rDist(R, m2, cs, WASH), DD = rDist(R, m2, cs, DEV);
     // the ground on the grid: relief (slope, hollows), absolute height (Joshua tree country), flats (dry lake beds)
-    var G = new Float32Array(n * n), base0 = env.elevation(0, 0) - env.ground(0, 0);
-    for (var j = 0; j < n; j++) for (var i = 0; i < n; i++) G[j * n + i] = env.ground(-e + (i + 0.5) * cs, -e + (j + 0.5) * cs);
-    function g(i, j) { i = i < 0 ? 0 : i >= n ? n - 1 : i; j = j < 0 ? 0 : j >= n ? n - 1 : j; return G[j * n + i]; }
+    // with a margin of 9 cells: the elevation squares a tile loads reach well past its own edges (engine/worker.js demFor), so the relief is read
+    // the same way on both sides of an edge. It used to be read one-sided there, and scrub and bare flats changed on the line
+    var GP = 9, gm = n + 2 * GP, G = new Float32Array(gm * gm), base0 = env.elevation(0, 0) - env.ground(0, 0);
+    for (var j = 0; j < gm; j++) for (var i = 0; i < gm; i++) G[j * gm + i] = env.ground(-e + (i - GP + 0.5) * cs, -e + (j - GP + 0.5) * cs);
+    function g(i, j) { return G[(j + GP) * gm + i + GP]; }
     // desert plants keep off sites (outlines) but not off the round clearing a model asks for round its point: that circle is for
     // the city's buildings and street trees, and as bare ground it would show as a disc in the desert
     function isCircle(r) { if (r.length !== 40) return false; var c = env.centroid(r), d0 = Math.hypot(r[0] - c[0], r[1] - c[1]); for (var q = 2; q < 40; q += 2) if (Math.abs(Math.hypot(r[q] - c[0], r[q + 1] - c[1]) - d0) > d0 * 0.03) return false; return true; }
     var C = tile.guide || null, masks = (tile.masks || []).filter(function (r) { return !isCircle(r); }).map(function (r) { return { r: r, b: bbox(r) }; });
-    function masked(x, z) { for (var q = 0; q < masks.length; q++) { var m = masks[q], b = m.b; if (x < b[0] || x > b[2] || z < b[1] || z > b[3]) continue; if (inRing(x, z, m.r)) return true; } return false; }
+    masks.forEach(function (m) { rFill(R, m2, cs, e2, [m.r], SITE); });
+    // the borders of mapped areas (an airfield, a quarry, a school's or a hospital's grounds, scree, bare rock) are drawn on a map as ruled lines; on the
+    // ground the scrub thins out over some tens of metres. Metres from the border, inside less than 0; null where the tile has no such area
+    function border(bit) { var has = false, inv, q; for (q = 0; q < R.length; q++) if (R[q] & bit) { has = true; break; } if (!has) return null;
+      inv = new Uint8Array(R.length); for (q = 0; q < R.length; q++) inv[q] = (R[q] & bit) ? 0 : 1;
+      var A = rDist(R, m2, cs, bit), B = rDist(inv, m2, cs, 1); for (q = 0; q < A.length; q++) A[q] -= B[q]; return A; }
+    var soft = [[AIR, 0], [QRY, 0.35], [SCREE, 0.55], [ROCK, 0.3]].map(function (q) { return [border(q[0]), q[1]]; }).filter(function (q) { return !!q[0]; });
+    var hasOf = function (bit) { for (var q = 0; q < R.length; q++) if (R[q] & bit) return true; return false; }, DY = hasOf(YARD) ? rDist(R, m2, cs, YARD) : null, DS = hasOf(SITE) ? rDist(R, m2, cs, SITE) : null;
     var out = new Uint8Array(n * n * 4), any = 0;
     for (var jj = 0; jj < n; jj++) for (var ii = 0; ii < n; ii++) {
-      var k = jj * n + ii, o = k * 4; if (R[k] & DEV) continue;
-      var x = -e + (ii + 0.5) * cs, z = -e + (jj + 0.5) * cs; if (masked(x, z)) continue;
-      // relief from stencils that stay inside the tile (shrunk, never clamped, at its edges), so nothing changes at a tile edge
-      var h = G[k], ex0 = Math.min(ii, n - 1 - ii), ez0 = Math.min(jj, n - 1 - jj);
-      function dif(R) { var a = Math.min(R, n - 1 - ii), b = Math.min(R, ii), c = Math.min(R, n - 1 - jj), d = Math.min(R, jj);
-        var sx2 = a + b ? (g(ii + a, jj) - g(ii - b, jj)) / ((a + b) * cs) : 0, sz2 = c + d ? (g(ii, jj + c) - g(ii, jj - d)) / ((c + d) * cs) : 0; return Math.sqrt(sx2 * sx2 + sz2 * sz2); }
+      var k = jj * n + ii, o = k * 4, kr = (jj + PD) * m2 + ii + PD; if (R[kr] & (DEV | YARD | SITE)) continue;
+      // how far this cell may look: 30 m at the tile's edge (what lies farther off there is in the next tile, unknown here), more by every metre
+      // inside. Every reach below stops at it, so both sides of an edge come to the same number and nothing shows where two tiles meet
+      var toEdge = (Math.min(ii, n - 1 - ii, jj, n - 1 - jj) + 0.5) * cs, see = toEdge + PD * cs, wB = Math.min(140, see), wR = Math.min(170, see);
+      var h = g(ii, jj);
+      function dif(R) { var sx2 = (g(ii + R, jj) - g(ii - R, jj)) / (2 * R * cs), sz2 = (g(ii, jj + R) - g(ii, jj - R)) / (2 * R * cs); return Math.sqrt(sx2 * sx2 + sz2 * sz2); }
       var slope = dif(3);
-      var rl = Math.min(6, ex0, ez0), q4 = Math.round(rl * 0.67), lap = rl >= 2 ? (g(ii + rl, jj) + g(ii - rl, jj) + g(ii, jj + rl) + g(ii, jj - rl) + g(ii + q4, jj + q4) + g(ii - q4, jj - q4) + g(ii + q4, jj - q4) + g(ii - q4, jj + q4) - 8 * h) / (rl * rl * cs * cs * 1.5) : 0;
+      var rl = 6, q4 = 4, lap = (g(ii + rl, jj) + g(ii - rl, jj) + g(ii, jj + rl) + g(ii, jj - rl) + g(ii + q4, jj + q4) + g(ii - q4, jj - q4) + g(ii + q4, jj - q4) + g(ii - q4, jj + q4) - 8 * h) / (rl * rl * cs * cs * 1.5);
       var flat = dif(9);
-      var wash = Math.max(sstep(0.004, 0.012, lap) * 0.45, 1 - sstep(6, 22, DW[k])), rip = 1 - sstep(40, 170, DR[k]);
+      var wash = Math.max(sstep(0.004, 0.012, lap) * 0.45, 1 - sstep(6, 22, DW[kr])), rip = 1 - sstep(wR * 0.235, wR, DR[kr]);
       var gx = tile.x * n + ii, gz = tile.y * n + jj, patch = 0.55 + 0.75 * vnoise(gx / 40, gz / 40) * (0.6 + 0.4 * vnoise(gx / 13 + 7, gz / 13 + 3));
-      var dens = 0.85 * patch * (0.12 + 0.88 * sstep(20, 140, DB[k]));                 // thin near houses: graded lots, cleared edges
+      var dens = 0.85 * patch * (0.12 + 0.88 * sstep(wB / 7, wB, DB[kr]));                 // thin near houses: graded lots, cleared edges
       dens *= 1 - 0.92 * sstep(0.22, 0.6, slope);                             // steep rocky slopes carry little
-      if (R[k] & SCREE) dens *= 0.55; if (R[k] & ROCK) dens *= 0.3;
+      var bn = vnoise(gx / 19 + 5, gz / 19 + 9) * 0.65 + vnoise(gx / 6.5, gz / 6.5 + 4) * 0.35 - 0.5;   // borders wander, by up to a good part of their own width
+      for (var sq = 0; sq < soft.length; sq++) { var wS = Math.min(170, see); dens *= soft[sq][1] + (1 - soft[sq][1]) * sstep(-0.5, 0.5, soft[sq][0][kr] / wS + bn * 0.9); }
+      if (DY) { var wY = Math.min(90, see); dens *= sstep(0, 1, DY[kr] / wY + bn * 0.5); }
+      if (DS) { var wM = Math.min(22, toEdge); dens *= sstep(0, 1, DS[kr] / wM + bn * 0.8); }   // a site just past the edge is not known here: its soft rim closes toward the edge
       if (flat < 0.0022 && slope < 0.003 && lap > -0.0005) dens *= sstep(0.0008, 0.0022, flat);   // a dry lake bed: bare
       var jos = sstep(940, 1150, h + base0) * (1 - sstep(0.2, 0.4, slope));
-      if (R[k] & QRY) dens *= 0.35;
       // every edge of cleared ground is soft and uneven, never a ruled line
-      dens *= sstep(0, 1, (DD[k] + (vnoise(gx / 6 + 3, gz / 6) - 0.5) * 18) / 22);
+      dens *= sstep(0, 1, (DD[kr] + (vnoise(gx / 6 + 3, gz / 6) - 0.5) * 18) / 22);
       dens *= 1 + 0.9 * wash;   // the washes carry the most plants: dendritic dark lines down the bajadas
       if (dens <= 0.004) continue;
       out[o] = Math.round(Math.min(1, dens) * 255); out[o + 1] = Math.round(wash * 255); out[o + 2] = Math.round(rip * 255); out[o + 3] = Math.round(jos * 255); any++;
     }
-    if (typeof location !== 'undefined' && /pdbg=7/.test(location.search) && any < 8000) { var gmin = 1e9, gmax = -1e9, nd = 0; for (var q7 = 0; q7 < n * n; q7++) { gmin = Math.min(gmin, G[q7]); gmax = Math.max(gmax, G[q7]); if (R[q7] & DEV) nd++; } var ll7 = env.toLngLat(0, 0);
+    if (typeof location !== 'undefined' && /pdbg=7/.test(location.search) && any < 8000) { var gmin = 1e9, gmax = -1e9, nd = 0; for (var q7 = 0; q7 < G.length; q7++) { gmin = Math.min(gmin, G[q7]); gmax = Math.max(gmax, G[q7]); if (R[q7] & DEV) nd++; } var ll7 = env.toLngLat(0, 0);
       console.error('PDBG7 ' + tile.z + '/' + tile.x + '/' + tile.y + ' ' + ll7[0].toFixed(3) + ',' + ll7[1].toFixed(3) + ' any ' + any + ' dev ' + nd + ' g ' + gmin.toFixed(1) + '..' + gmax.toFixed(1)); }
     if (!any) return null;
     // the ground's height on a 129 x 129 grid (corners): the bushes near the eye stand on exactly this ground
