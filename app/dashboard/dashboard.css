@@ -413,7 +413,23 @@ html.is-play .sec-time > .card { animation-delay: 210ms; }
 .pin.is-dim { opacity: 0.16; pointer-events: none; }
 .pin:focus-visible { outline: none; }
 .pin:focus-visible i { transform: scale(1.3); opacity: 1; box-shadow: 0 0 0 1.5px #fff, 0 0 0 4px rgba(255, 255, 255, 0.5); }
-@media (hover: hover) and (pointer: fine) { .pin:hover { z-index: 5; } .pin:hover i { transform: scale(1.3); opacity: 1; box-shadow: 0 0 0 1.5px #fff, 0 1px 3px rgba(0, 0, 0, 0.55); } }
+/* the dot that answers (the nearest to the pointer), and every dot of a pile, at full strength */
+.pin.is-hot, .pin:focus-visible { z-index: 5; }
+.pin.is-hot i, .pin.is-lit i { transform: scale(1.3); opacity: 1; box-shadow: 0 0 0 1.5px #fff, 0 1px 3px rgba(0, 0, 0, 0.55); }
+/* the list of a pile: the map's own chooser (.vdm-pick in app/ui/ui.css) */
+.pick { position: absolute; z-index: 45; width: 288px; max-width: calc(100vw - 16px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 0 6px 6px; border: 1px solid rgba(255, 255, 255, 0.26); border-radius: 16px; background: #0b0f14; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45); }
+.pick[hidden] { display: none; }
+.pick:focus { outline: none; }
+.pick-h { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; margin: 0 -6px; padding: 6px 6px 2px 16px; border-radius: 15px 15px 0 0; background: #0b0f14; font-size: 13px; line-height: 16px; font-weight: 500; color: var(--tx-2); }
+.pick-x { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--tx-2); }
+.pick-x:active { background: rgba(255, 255, 255, 0.14); }
+.pick ul { list-style: none; margin: 0; padding: 0; }
+.pick a { display: grid; grid-template-columns: 10px minmax(0, 1fr); column-gap: 10px; align-items: start; min-height: 44px; padding: 8px 10px; border-radius: 10px; color: #fff; text-decoration: none; transition: background-color 150ms ease; }
+.pick a:active { background: rgba(255, 255, 255, 0.14); }
+.pick .dot { width: 10px; height: 10px; margin-top: 5px; }
+.pick b { display: block; font-size: 15px; line-height: 20px; font-weight: 500; text-wrap: balance; }
+.pick small { display: block; margin-top: 2px; font-size: 12px; line-height: 16px; color: var(--tx-3); font-variant-numeric: tabular-nums; }
+@media (hover: hover) and (pointer: fine) { .pick a:hover, .pick-x:hover { background: rgba(255, 255, 255, 0.1); } }
 .jumps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding: 12px 16px 0; }
 .jb { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 36px; padding: 0 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.06); box-shadow: inset 0 0 0 1px var(--edge);
   font: 500 13px/1 var(--f-body); color: #fff; white-space: nowrap; text-decoration: none; transition: background-color 150ms ease, transform 160ms var(--ease); }
@@ -776,7 +792,6 @@ body.only .sec, body.only .band, body.only .bands { margin-top: 0; }
   .jumps { grid-template-columns: 1fr 1fr; padding: 12px 12px 0; }
   .jb { height: 44px; }
   .frame { aspect-ratio: 1 / 1; }
-  .pin i::before { inset: -13px; }
   .bh, .brow { grid-template-columns: minmax(0, 1fr) 40px 100px; gap: 8px; }
   .ss-hrow { display: none; }
   .ss-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); row-gap: 8px; padding: 12px 8px; }
@@ -816,5 +831,35 @@ body.only .sec, body.only .band, body.only .bands { margin-top: 0; }
   .tbl td .st-m { display: inline; }
   .tip { width: 328px; }
 }
+
+/* ============================================ a thumb: on a phone everything that answers a tap is at least 40 px tall.
+   Where the drawing must stay small (a thin bar, a name in a row) an unseen margin round it answers for it. */
+@media (max-width: 899px) {
+  .mapc { padding: 0 0 4px; }                    /* the picture fills its card, edge to edge */
+  .toc-in { padding: 2px; }
+  .toc a { height: 40px; }
+  .catchip { height: 40px; }
+  .hc { min-height: 40px; }
+  .hero-cats { gap: 8px; }
+  .st-bar { height: 40px; }
+  #status-body .ss-track, #cat-body .vc-share-track { height: 40px; }
+  #money-body .vc-money-ncl li { padding: 10px 0; }
+  #bands-body .vc-bands-lg a { pointer-events: none; }   /* the whole row answers: it lists the band's projects */
+  #tl-cols .vc-when-top a { min-height: 40px; }
+  .vc-when .vc-when-see, .vc-sizes .vc-sizes-see, .vc-money .vc-money-see { min-height: 40px; padding: 0 16px; }
+  .xd-go, .fchips .chip, .chip-all { height: 40px; }
+  .xb { width: 40px; height: 40px; }
+  .tv summary { min-height: 40px; }
+  .split button, .cov.is-btn, .sparkw, .vc-money-fn, .vc-money-name a, .vc-money-ncl a, .vc-sizes-nt a, .tbl tr[data-row] td:first-child a, .szb-s { position: relative; }
+  .split button::before, .cov.is-btn::before, .sparkw::before, .vc-money-fn::before, .vc-money-name a::before, .vc-money-ncl a::before, .vc-sizes-nt a::before, .tbl tr[data-row] td:first-child a::before, .szb-s::before { content: ""; position: absolute; inset: -10px 0; }
+  .hero .split button::before { inset: 0 0 -30px; }
+  .cov.is-btn::before { inset: -4px 0 -28px; }
+  .szb-s::before { inset: -22px 0 -4px; }
+  .sparkw::before { inset: -2px 0; }
+  .vc-money-name a::before { inset: -12px 0; }
+  .tbl tr[data-row] td:first-child a::before { inset: -11px 0; }
+  .vc-money-name a, .vc-money-ncl a, .tbl tr[data-row] td:first-child a { display: block; width: fit-content; }   /* a name on two lines answers as one block; its first line stays level with its number */
+}
+@media (max-width: 599px) { .frame { aspect-ratio: 7 / 8; } .stage { transform: translate(-54%, -50%); } }   /* a taller picture on a phone, so the dots stand further apart */
 
 @media (forced-colors: active) { .pin i, .split span, .bm .trk i, .cov i, .st-bar span, .ycols-b i { forced-color-adjust: none; } }

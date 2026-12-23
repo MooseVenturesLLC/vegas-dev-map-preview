@@ -193,7 +193,7 @@
     }
     $('body').hidden = false;
     catsInit(); pinsInit(); timeInit(); tableInit(); partsInit(); tocInit(); layerInit();
-    tipDelegate($('body')); roveInit($('body')); sparkInit($('body')); filterClickInit();
+    pileInit(); tipDelegate($('body')); roveInit($('body')); sparkInit($('body')); filterClickInit();
     render();
     $('body').setAttribute('aria-busy', 'false');
     document.documentElement.setAttribute('data-ready', '1');
@@ -226,7 +226,7 @@
     var u = new URL(location.href);
     if (S.cat) u.searchParams.set('cat', S.cat); else u.searchParams.delete('cat');
     history.replaceState(null, '', u.pathname + (u.search || '') + u.hash);
-    hideTip(); render();
+    hideTip(); pickClose(); render();
   }
 
   function cleanHistory(h) {
@@ -468,10 +468,11 @@
     else onResize($('frame'), function () { fitStage(); placesDraw(); });
   }
   /* the picture always covers its frame: wide enough for the frame's width (the valley across 56 percent of the picture)
-     and for its height (92 percent of the picture's height) */
+     and for its height (96 percent of the picture's height at most; 93 on a phone, where dashboard.css also moves it a
+     little so the picture's own printed corner stays out of sight) */
   function fitStage() {
     var f = $('frame'), w = f.clientWidth, h = f.clientHeight; if (!w) return;
-    $('stage').style.width = Math.ceil(Math.max(w / 0.56, h * 1.6 / 0.97)) + 'px';
+    $('stage').style.width = Math.ceil(Math.max(w / 0.56, h * 1.6 / (window.innerWidth < 600 ? 0.93 : 0.96))) + 'px';
   }
   /* a project's card: its name, its cost, its share of all disclosed cost, then category, status, finish, area, size */
   function projTip(p) {
@@ -479,6 +480,82 @@
       s: p.cost !== null && D.now.costSum ? (p.cost / D.now.costSum < 0.005 ? 'Under 1%' : share(p.cost, D.now.costSum)) + ' of all disclosed cost' : '',
       rows: [['Category', esc(p.categoryLabel), 'var(--c-' + p.category + ')'], ['Status', esc(p.statusLabel)], ['Expected finish', p.done.year ? esc(p.done.text) : 'To be decided'], ['Area', esc(p.area.label)]]
         .concat(p.sqft !== null ? [['Published size', sqft(p.sqft)]] : []) });
+  }
+  /* ---------------------------------------------------- piles: several dots under one finger or pointer */
+  /* The map's own way (app/ui/ui.js, pileAt and openPick; the owner chose plain dots over numbered ones): every dot stays
+     a dot, and a press where several share a spot opens a short list of exactly those projects, each a full-size row that
+     opens the project on the map. What answers is always the dot nearest to the press, never the one drawn on top, so
+     every dot in the picture can be reached at any size. A dot by itself answers as before: a click opens it on the map;
+     on a touch screen the first tap shows its card and the second opens it. */
+  var PK = { ids: null, key: '', x: 0, y: 0, armed: '' };
+  var REACH = { touch: 20, mouse: 13 }, PILE = { touch: 16, mouse: 8 };   // px from the press: how far a dot still answers, and how close dots count as one pile (the map's own numbers)
+  function pinEl(id) { return $('dots').querySelector('.pin[data-id="' + CSS.escape(id) + '"]'); }
+  /* the projects under a press, the nearest first when alone; several in the page's one order: under construction, then planned, by name */
+  function pileAt(x, y, touch) {
+    var k = touch ? 'touch' : 'mouse', st = $('stage').getBoundingClientRect(), fr = $('frame').getBoundingClientRect(), near = [];
+    D.projects.forEach(function (p) {
+      if (S.cat && p.category !== S.cat) return;
+      var px = st.left + p.px * st.width, py = st.top + p.py * st.height;
+      if (px < fr.left || px > fr.right || py < fr.top || py > fr.bottom) return;
+      var d = Math.hypot(px - x, py - y); if (d <= REACH[k]) near.push([d, p]);
+    });
+    if (!near.length) return [];
+    near.sort(function (a, b) { return a[0] - b[0]; });
+    var out = near.filter(function (n, i) { return !i || n[0] <= PILE[k]; }).map(function (n) { return n[1]; });
+    return out.sort(function (a, b) { return (a.status === 'construction' ? 0 : 1) - (b.status === 'construction' ? 0 : 1) || a.name.localeCompare(b.name); }).map(function (p) { return p.id; });
+  }
+  function litPins(ids) { Array.prototype.forEach.call($('dots').querySelectorAll('.is-lit'), function (a) { a.classList.remove('is-lit'); }); (ids || []).forEach(function (i) { var a = pinEl(i); if (a) a.classList.add('is-lit'); }); }
+  /* the pointer over a pile: how many, and the first of them by name (a click lists them all) */
+  function pileTip(ids) {
+    var N = 6, L = ids.slice(0, N).map(function (i) { return BYID[i]; });
+    return tipCard({ t: ids.length + ' projects here', rows: L.map(function (p) { return ['<i class="ti" style="background:var(--c-' + p.category + ')"></i>' + esc(p.name), p.cost !== null ? '<span class="mny">' + money1(p.cost) + '</span>' : 'Not disclosed']; }),
+      note: ids.length > N ? 'And ' + (ids.length - N) + ' more. Click to list them all.' : 'Click to choose one.' });
+  }
+  function pickClose(back) {
+    if (!PK.ids) return; PK.ids = null; litPins(); $('pick').hidden = true; $('pick').innerHTML = '';
+    if (back) { var a = $('frame'); a.setAttribute('tabindex', '-1'); a.focus({ preventScroll: true }); }
+  }
+  function pickOpen(ids, x, y) {
+    var el = $('pick'), touch = TIP.touch; TIP.touch = false; hideTip(true); TIP.touch = touch; PK.key = '';
+    el.innerHTML = '<div class="pick-h"><span>' + ids.length + ' projects here</span><button type="button" class="pick-x" aria-label="Close the list"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"/></svg></button></div><ul>' + ids.map(function (i) {
+      var p = BYID[i];
+      return '<li><a href="' + mapLink(p.id) + '" aria-label="' + esc(p.name + ', ' + p.statusLabel + ', ' + (p.cost !== null ? money1(p.cost) : 'cost not disclosed') + '. Open on the map') + '"><i class="dot" style="--c:var(--c-' + p.category + ')"></i><span><b>' + nm(p.name) + '</b><small>' + esc(p.statusLabel) + ' \u00b7 ' + (p.cost !== null ? money1(p.cost) : 'Cost\u00a0not\u00a0disclosed') + '</small></span></a></li>';
+    }).join('') + '</ul>';
+    PK.ids = ids; litPins(ids); el.setAttribute('aria-label', ids.length + ' projects here'); el.hidden = false; el.scrollTop = 0;
+    // beside the press: under it or over it, whichever has the room, inside the window and clear of the header; it scrolls with the page
+    var W = document.documentElement.clientWidth, H = document.documentElement.clientHeight, top0 = hdrBottom() + 8, below = H - 8 - (y + 18), above = y - 18 - top0;
+    el.style.maxHeight = Math.max(180, Math.min(380, Math.max(below, above))) + 'px';
+    var w = el.offsetWidth, h = el.offsetHeight, up = h > below && above > below;
+    var l = Math.max(8, Math.min(W - 8 - w, x - w / 2)), t = Math.max(top0, Math.min(H - 8 - h, up ? y - 18 - h : y + 18));
+    el.style.left = Math.round(l + window.pageXOffset) + 'px'; el.style.top = Math.round(t + window.pageYOffset) + 'px';
+    el.focus({ preventScroll: true });
+  }
+  function pileInit() {
+    var fr = $('frame'), el = $('pick');
+    function over(e) {
+      if (e.pointerType !== 'mouse' || PK.ids) return;
+      var ids = pileAt(e.clientX, e.clientY, false), key = ids.join();
+      if (key === PK.key) return;
+      PK.key = key; fr.style.cursor = ids.length ? 'pointer' : ''; litPins(ids.length > 1 ? ids : []);
+      if (!ids.length) hideTip(); else if (ids.length === 1) tipAt(pinEl(ids[0]), projTip(BYID[ids[0]])); else showTip(pileTip(ids), e.clientX, e.clientY - 6, null);
+    }
+    fr.addEventListener('pointermove', over); fr.addEventListener('pointerenter', over);
+    fr.addEventListener('pointerleave', function (e) { if (e.pointerType !== 'mouse') return; PK.key = ''; if (!PK.ids) litPins(); hideTip(); });
+    fr.addEventListener('click', function (e) {
+      if (!e.detail) return;   // the keyboard on a dot: every dot is its own stop and opens itself
+      var touch = TIP.touch, ids = pileAt(e.clientX, e.clientY, touch), id = ids[0], armed = PK.armed; PK.armed = '';
+      if (!ids.length) { if (e.target.closest('.pin')) e.preventDefault(); return; }
+      if (ids.length > 1) { e.preventDefault(); pickOpen(ids, e.clientX, e.clientY); return; }
+      if (touch && armed !== id) { e.preventDefault(); PK.armed = id; tipAt(pinEl(id), projTip(BYID[id])); return; }
+      var a = e.target.closest('.pin'); if (a && a.getAttribute('data-id') === id) return;   // the dot's own link does it
+      e.preventDefault(); pinEl(id).click();
+    });
+    el.addEventListener('click', function (e) { if (e.target.closest('.pick-x')) pickClose(true); });
+    // a press anywhere else, Escape, a change of the window's width and leaving for the map close the list
+    document.addEventListener('pointerdown', function (e) { if (PK.ids && !el.contains(e.target)) pickClose(); if (!fr.contains(e.target)) PK.armed = ''; }, { capture: true, passive: true });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && PK.ids) { e.preventDefault(); e.stopPropagation(); pickClose(true); } }, true);
+    onResize(document.documentElement, function () { pickClose(); });
+    window.addEventListener('message', function (e) { if (e.origin === location.origin && e.data && e.data.vdmDash === 'hidden') pickClose(); });
   }
   function pinsDraw() {
     Array.prototype.forEach.call($('dots').children, function (a) {
@@ -504,7 +581,7 @@
       return '<a class="jb" href="../site/#v=' + j.v + '" data-jump="' + j.id + '" aria-label="Open the map at ' + j.label + ', ' + plural(n, 'project') + '">' + j.label + ' <b>' + n + '</b></a>';
     }).join('');
     $('mkey').innerHTML = CATS.map(function (k) { return '<span><i class="dot" style="--c:var(--c-' + k + ')"></i>' + esc(catLabel(k)) /* site controls: esc */ + ' ' + P.filter(function (p) { return p.category === k; }).length + '</span>'; }).join('');
-    $('map-sub').textContent = 'Select a dot to open it on the map.';
+    $('map-sub').textContent = 'Select a dot to open it on the map. Where dots share a spot, choose from a list.';
     // the projects whose dots fall outside the visible picture, named so none is dropped silently
     var fr = $('frame').getBoundingClientRect(), st = $('stage').getBoundingClientRect();
     if (!fr.width || !st.width) return;
@@ -1021,7 +1098,7 @@
       if (!TIP.touch) return;
       var m = e.target.closest && e.target.closest('[data-tk],[data-mk],.pin,.vc-cstrip a');
       if (!m || !(m.matches('button, a, [role="button"]') || m.hasAttribute('data-sf'))) return;
-      if (m.closest('#all')) return;
+      if (m.closest('#all, #frame')) return;   // the dots have their own rule (pileInit)
       if (TIP.armed === m) { TIP.armed = null; return; }   // the second tap acts
       TIP.armed = m; e.preventDefault(); e.stopPropagation();
     }, true);
@@ -1033,11 +1110,11 @@
   function tipDelegate(root) {
     function markOf(t) { var m = t && t.closest && t.closest('[data-tk],[data-id]'); return m && root.contains(m) && !m.closest('#all') ? m : null; }
     function on(e) {
-      var m = markOf(e.target); if (!m || m === TIP.el) return;
+      var m = markOf(e.target); if (!m || m === TIP.el || (e.type === 'pointerover' && m.classList.contains('pin'))) return;
       var html = m.hasAttribute('data-tk') ? screenTip(m.getAttribute('data-tk')) : BYID[m.getAttribute('data-id')] ? projTip(BYID[m.getAttribute('data-id')]) : '';
       if (html) tipAt(m, html);
     }
-    function off(e) { var m = markOf(e.target); if (!m) return; if (e.relatedTarget && m.contains(e.relatedTarget)) return; if (m === TIP.el) hideTip(); }
+    function off(e) { var m = markOf(e.target); if (!m || (e.type === 'pointerout' && m.classList.contains('pin'))) return; if (e.relatedTarget && m.contains(e.relatedTarget)) return; if (m === TIP.el) hideTip(); }
     root.addEventListener('pointerover', on); root.addEventListener('focusin', on);
     root.addEventListener('pointerout', off); root.addEventListener('focusout', off);
   }
