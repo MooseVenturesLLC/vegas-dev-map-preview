@@ -2450,7 +2450,7 @@ K.begin = function (info, opts) {
       var ai = inner[i], bi = inner[(i + 1) % n], ao = outer[i], bo = outer[(i + 1) % n];
       var segs = [];   // a solid side in pieces of at most 10 m: in one piece a side of 100 to 560 m sank into uneven land and the line broke up
       if (uc) for (var c = sideCuts(l, SITE_STEP), sc = 0; sc < c; sc++) segs.push([sc / c, (sc + 1) / c]);
-      if (!uc) { var s0 = (per - (u % per)) % per - per; for (var d = s0; d < l; d += per) { var t0 = Math.max(0, d) / l, t1 = Math.min(l, d + dash[0]) / l; if (t1 > t0 + .01) segs.push([t0, t1]); } }
+      if (!uc) { var s0 = (per - (u % per)) % per - per; for (var d = s0; d < l; d += per) { var t0 = Math.max(0, d) / l, t1 = Math.min(l, d + dash[0]) / l; if (t1 > t0 + Math.min(.01, .5 / l)) segs.push([t0, t1]); } }   // shortest dash half a metre: as a share of the side alone (.01) a side over 700 m lost every dash
       segs.forEach(function (sg) { var P = function (p, q, t) { return [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]; };
         var A = P(ai, bi, sg[0]), B = P(ai, bi, sg[1]), C = P(ao, bo, sg[1]), D = P(ao, bo, sg[0]);
         var q0 = M.v(A[0], y, A[1], 0, 1, 0, 0, 0, L), q1 = M.v(B[0], y, B[1], 0, 1, 0, 1, 0, L), q2 = M.v(C[0], y, C[1], 0, 1, 0, 1, 1, L), q3 = M.v(D[0], y, D[1], 0, 1, 0, 0, 1, L);
