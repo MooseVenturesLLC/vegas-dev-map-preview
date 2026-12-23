@@ -241,9 +241,10 @@
       /* kept tiles (app/engine/tiles.js): out of the chunk while hidden, back with the same record */
       function showGround(tile, o) { if (!o.userData.rec) return; groundTiles[tile.key] = o.userData.rec; chunkDirty[chunkKey(tile)] = 1; instDirty = true; }
       /* a tile built again (its cleared ground changed) puts its new record in before the old one is taken away, and taking the old one
-         away used to drop the new one with it: grass, trees and pools gone from that tile. It shows on phones, where models are built as
-         the view comes near them, so there a record is only dropped by its own token. (Computers: as before; see app/PERFORMANCE.md.) */
-      function stale(list, tile, o) { return !!Q.save && !!o && !!o.userData.rec && list[tile.key] !== o.userData.rec; }
+         away used to drop the new one with it: grass, trees and pools gone from that tile. It shows on phones, where models are built
+         as the view comes near them, and on computers too, most when the page starts slowly (measured 2026-12-23, Strip view, page opened in a
+         hidden tab: 28% of the ground pieces and 73% of the desert plants left), so a record is only dropped by its own token. */
+      function stale(list, tile, o) { return !!o && !!o.userData.rec && list[tile.key] !== o.userData.rec; }
       function offGround(tile, o) { if (!groundTiles[tile.key] || stale(groundTiles, tile, o)) return; delete groundTiles[tile.key]; chunkDirty[chunkKey(tile)] = 1; instDirty = true; }
       function rebuildChunk(ck) {
         var c = chunks[ck], list = [];
