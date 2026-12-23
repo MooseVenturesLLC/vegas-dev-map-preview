@@ -147,12 +147,13 @@
     }
     return pts.length >= 6 ? pts : null;
   }
-  /* Douglas-Peucker: which points of a polyline to keep within tol metres */
+  /* Douglas-Peucker: which points of a polyline to keep within tol metres. On a closed loop both ends are one spot, so the line
+     between them has no length: there a point's distance is taken from that spot (or every point falls away and the loop vanishes) */
   function dp(xs, zs, tol) {
     var n = xs.length, keep = new Uint8Array(n), st = [0, n - 1]; keep[0] = keep[n - 1] = 1;
     while (st.length) {
-      var b = st.pop(), a = st.pop(), ax = xs[a], az = zs[a], dx = xs[b] - ax, dz = zs[b] - az, l = Math.hypot(dx, dz) || 1e-9, md = -1, mi = -1;
-      for (var i = a + 1; i < b; i++) { var d = Math.abs((xs[i] - ax) * dz - (zs[i] - az) * dx) / l; if (d > md) { md = d; mi = i; } }
+      var b = st.pop(), a = st.pop(), ax = xs[a], az = zs[a], dx = xs[b] - ax, dz = zs[b] - az, l = Math.hypot(dx, dz), ring = l < 0.5, md = -1, mi = -1;
+      for (var i = a + 1; i < b; i++) { var d = ring ? Math.hypot(xs[i] - ax, zs[i] - az) : Math.abs((xs[i] - ax) * dz - (zs[i] - az) * dx) / l; if (d > md) { md = d; mi = i; } }
       if (md > tol) { keep[mi] = 1; st.push(a, mi, mi, b); }
     }
     return keep;
@@ -310,7 +311,7 @@
       }
       // stitch: a piece that ends where another of the same kind starts continues in it
       var starts = {};
-      /* a loop street that crosses a tile edge is not joined all the way round: dp() reduces a closed ring to nothing */
+      /* a loop street that crosses a tile edge is not joined all the way round: its pieces simply meet at the edges */
       function closes(a, b) { return Math.abs(a.x[0] - b.x[b.x.length - 1]) < 1.2 && Math.abs(a.z[0] - b.z[b.z.length - 1]) < 1.2; }
       /* nor is a stretch of the Boulevard joined to a neighbour's road that is not: the look is chosen for a whole way by its share */
       function isBl(a) { if (a.bl === undefined) a.bl = blvdShare(a.x, a.z) > 0.6; return a.bl; }
@@ -345,6 +346,7 @@
       var w = { sp: sp, p: p, x: xs, z: zs, n: xs.length, id: W.length, bridge: !isAero && p.brunnel === 'bridge', layer: +p.layer || 0, keys: [], S: [0], aero: !!isAero };
       for (var j = 1; j < w.n; j++) w.S.push(w.S[j - 1] + Math.hypot(xs[j] - xs[j - 1], zs[j] - zs[j - 1]));
       w.L = w.S[w.n - 1];
+      w.ring = !isAero && w.n > 3 && Math.hypot(xs[0] - xs[w.n - 1], zs[0] - zs[w.n - 1]) < 0.5;   // a closed loop
       for (var k = 0; k < w.n; k++) { var kk2 = key(xs[k], zs[k]); w.keys.push(kk2); (NODE[kk2] = NODE[kk2] || []).push(w.id, k); }
       // where a stitched way stops at the edge of the neighbourhood it really goes on: no cap, no ramp down there
       w.cut = [Math.max(Math.abs(xs[0]), Math.abs(zs[0])) > OUT - 2, Math.max(Math.abs(xs[w.n - 1]), Math.abs(zs[w.n - 1])) > OUT - 2];
@@ -508,10 +510,11 @@
     /* ---------- 3. junctions: where paint stops, crossings and stop bars ---------- */
     function isEnd(w, i) { return i === 0 || i === w.n - 1; }
     W.forEach(function (w) {
-      w.jr = new Float32Array(w.n); w.jc = new Uint8Array(w.n); w.endFree = [false, false];
+      w.jr = new Float32Array(w.n); w.jc = new Uint8Array(w.n); w.endFree = [false, false]; w.seam = false;
       for (var i = 0; i < w.n; i++) {
         var l = NODE[w.keys[i]], others = [], idx = [], deg = 0;
         for (var q = 0; q < l.length; q += 2) { var o = W[l[q]]; deg += isEnd(o, l[q + 1]) ? 1 : 2; if (o.id !== w.id && others.indexOf(o) < 0) { others.push(o); idx.push(l[q + 1]); } }
+        if (!others.length && w.ring && isEnd(w, i)) { w.seam = true; continue; }   // a loop that closes on itself, no other road there: it has no ends (no turning circle, no round end)
         if (!others.length) { if (i === 0) w.endFree[0] = true; if (i === w.n - 1) w.endFree[1] = true; continue; }
         if (others.length === 1 && isEnd(w, i) && isEnd(others[0], idx[0]) && others[0].sp.cls === w.sp.cls) continue;   // a way simply continues
         var r = 0, mr = -1;
@@ -613,6 +616,11 @@
         var a = pc[Math.max(i - 1, 0)], b = pc[i], c = pc[Math.min(i + 1, n - 1)];
         var d1x = b.x - a.x, d1z = b.z - a.z, d2x = c.x - b.x, d2z = c.z - b.z, l1 = Math.hypot(d1x, d1z) || 1, l2 = Math.hypot(d2x, d2z) || 1;
         if (i === 0) { d1x = d2x; d1z = d2z; l1 = l2; } if (i === n - 1) { d2x = d1x; d2z = d1z; l2 = l1; }
+        if (w.seam && ((i === 0 && pc.startT === 'real') || (i === n - 1 && pc.endT === 'real'))) {   // where a loop closes on itself its two ends share one mitre
+          var one = pc.startT === 'real' && pc.endT === 'real';
+          if (i === 0) { var bk = one ? pc[n - 2] : { x: w.x[w.n - 2], z: w.z[w.n - 2] }; d1x = b.x - bk.x; d1z = b.z - bk.z; l1 = Math.hypot(d1x, d1z) || 1; }
+          else { var fw = one ? pc[1] : { x: w.x[1], z: w.z[1] }; d2x = fw.x - b.x; d2z = fw.z - b.z; l2 = Math.hypot(d2x, d2z) || 1; }
+        }
         d1x /= l1; d1z /= l1; d2x /= l2; d2z /= l2;
         var tx = d1x + d2x, tz = d1z + d2z, tl = Math.hypot(tx, tz); if (tl < 1e-4) { tx = d2x; tz = d2z; tl = 1; } tx /= tl; tz /= tl;
         var nx = tz, nz = -tx, mi = 1 / Math.max(0.35, nx * d2z - nz * d2x); mi = Math.min(mi, 2.5);   // left normal
@@ -683,7 +691,7 @@
       // round ends where a road really ends; a turning circle at a residential dead end
       [0, 1].forEach(function (e) {
         if (!NEAR || (cls > SRV && cls !== RACE)) return;
-        if ((e === 0 ? pc.startT : pc.endT) !== 'real') return;
+        if ((e === 0 ? pc.startT : pc.endT) !== 'real' || w.seam) return;
         var p = e === 0 ? pc[0] : pc[n - 1], o = e === 0 ? offs[0] : offs[n - 1], sp = secs[e === 0 ? 0 : n - 1], bulb = cls === MIN && w.endFree[e] && !w.bridge;
         var rad = bulb ? 12 : Math.max(sp.wl, sp.wr), sg = bulb ? 18 : 8, dir = e === 0 ? -1 : 1, jj = jvals(w, p.seg, p.s);
         var fl = flagsBase | (bulb ? FL_BULB : 0), hw = bulb ? 10.2 : sp.hw, T2 = p.y - gnd(p.x, p.z) > 0.3 ? GS : G;

@@ -75,7 +75,7 @@ VDMModels.define('1070', {
     } else {
       var gTop = 7 * LV;
       R.tower(gar, gTop, { facade: 'parking', kind: 'parking', parapet: 1.1, crown: 0, plant: 0, roof: 'none' });
-      R.cap(K.offset(gar, .45), [], gTop, R.L.decktop());
+      R.cap(K.offset(gar, .45), [], gTop, R.L.decktop(K.mainDir(gar)));
       for (i = 0; i < 6; i++) for (j = 0; j < 2; j++) R.box(95 + i * 32, 185 + j * 40, gTop + 3.2, 26, 12, .35, 0, R.L.mat('steel'), R.L.solar());
       [[70, 160], [280, 250]].forEach(function (q) { R.tower(K.rect(q[0], q[1], 9, 14, 0), gTop + 4, { facade: 'glass', lit: .7, crown: 0, parapet: .6, plant: 0 }); });
       R.letters3D(GX + GW / 2, GY, gTop - 4.5, 3.2, 0, { name: 'brightline', style: 'painted', albedo: '#f2c418', depth: .3, out: .25 });

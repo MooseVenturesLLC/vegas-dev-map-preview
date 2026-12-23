@@ -128,7 +128,7 @@ VDMModels.define('2232', {
     /* ---- the garage and the central utility plant on the south-east (phase list) ---- */
     var gar = [[106, -186], [250, -186], [250, -254], [106, -254]];
     R.tower(gar, 14.5, { facade: 'parking', color: '#ffe8cc', roof: 'none' });
-    R.cap(K.offset(gar, .4), [], 14.55, R.L.decktop());
+    R.cap(K.offset(gar, .4), [], 14.55, R.L.decktop(K.mainDir(gar)));
     R.walls(K.offset(gar, .3), 14.5, 15.6, R.L.concrete(.05, '#c8c2b6'), 14.5);
     var cup = [[258, -190], [306, -190], [306, -250], [258, -250]];
     R.tower(cup, 13, { facade: 'plain', color: '#ffe0c0', albedo: '#bdb5a8', plant: .2 });

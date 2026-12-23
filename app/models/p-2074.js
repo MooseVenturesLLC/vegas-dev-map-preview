@@ -74,7 +74,7 @@ VDMModels.define('2074', {
     /* ---- the parking garage behind, the drive, planting along Sunset Road ---- */
     var gar = K.rect(-6, 72, 84, 64, 0), gt = 15.6;
     R.tower(gar, gt, { facade: 'parking', kind: 'parking', parapet: 1.1, plant: 0, albedo: '#d2cec6', roof: 'none' });
-    R.cap(K.offset(gar, .45), [], gt, R.L.decktop());
+    R.cap(K.offset(gar, .45), [], gt, R.L.decktop(K.mainDir(gar)));
     R.drive([[-52, 18], [38, 18]], 9, .1);
     R.canopy(K.rect(-8, 8, 22, 7, 0), 4.2, 4.8, { color: '#fff0e0', pool: .2 });
     R.trees([[-44, -38], [-30, -38], [-16, -38], [-2, -38], [12, -38], [26, -38], [40, -38]], 'tree', { h: 7, color: '#5e7234' });

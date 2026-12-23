@@ -197,7 +197,7 @@ VDMModels.define('L-golden-nugget', {
     /* ---- the garage on Casino Center Boulevard, 40 ft (OpenStreetMap names it the Golden Nugget's self parking) ---- */
     var gar = [[18.0, -18.6], [16.6, -21.2], [21.6, -23.9], [-17.0, -95.5], [-52.4, -76.6], [-11.8, 0.2], [-12.6, -2.3]];
     R.tower(O(gar), 40 * FT, { facade: 'parking', color: '#ffe4c0', roof: 'none' });
-    R.cap(K.offset(O(gar), .4), [], 40 * FT + .05, R.L.decktop());
+    R.cap(K.offset(O(gar), .4), [], 40 * FT + .05, R.L.decktop(K.mainDir(O(gar))));
     R.walls(K.offset(O(gar), .3), 40 * FT, 40 * FT + 1.1, R.L.concrete(.05, '#d8d0c0'), 40 * FT);
 
     // gold light washing the street fronts

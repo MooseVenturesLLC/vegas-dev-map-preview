@@ -136,6 +136,16 @@ VDMModels.define('L-upper-class-complex', {
       masks.push(ring([[-33.4, -7.3], [-16.1, -7.3], [-16.1, -4], [17.6, -4], [17.6, -7.9], [34.4, -7.9], [36.7, 7.4], [19.9, 7.4], [19.9, 13.6], [12.4, 13.6], [12.4, 10.7], [-4.9, 10.7], [-4.9, 13.8], [-17.5, 13.8], [-17.5, 8.05], [-34.4, 8.05]]));
     })();
 
+    /* ================= the low residential life building between halls B and C: outline only, plain, a flat roof (UNLV air photograph D74864_019) =================
+       not one of the four halls. OpenStreetMap way 158777676; its height (4 m) is measured on the same photograph, give or take 0.6 m */
+    (function () {
+      var r = [[-19.5, 4.6], [-19.1, -21.6], [-10.9, -21.5], [-11.1, -13.6], [-1.6, -13.5], [-1.7, -8.5], [-2, 7.5], [-8.6, 7.4], [-8.5, 4.7]], LH = 4, TAN = R.L.paint('#9a8c78', .02), CREAM = R.L.paint('#b3a48e', .02), i = K.offset(r, .3);
+      R.walls(r, 0, LH, TAN); R.walls(K.offset(r, -.04), LH - 1.9, LH - 1.3, BASE); R.band(r, i, LH, LH, CREAM); R.walls(i.slice().reverse(), LH - .55, LH, CREAM); R.cap(i, [], LH - .5, ROOF);
+      R.box(-15.8, -8.7, LH - .5, 1.5, 1.5, 2.6, 0, BASE, CREAM);                                                        // the chimney
+      [[-8.7, -6.2, 1.9, 1.4], [-5.5, -4.3, 1.4, 1.2], [-12.1, -7.8, 1.4, 1.2], [-11.6, -4.3, 2.2, 1], [-14, -4.4, 1, 1], [-12.4, 2.9, 2, 1], [-14.8, 3, 1.2, 1], [-14.4, -16.9, 2.2, 1.4]].forEach(function (q) { R.box(q[0], q[1], LH - .5, q[2], q[3], 1, 0, AC, AC); });      // roof units, as in the photograph
+      masks.push(r);
+    })();
+
     var res = R.finish();
     res.masks = masks.map(function (r, i) { return K.offset(r, i === 3 ? -2.2 : .6); });   // Hughes: a little outside the walls, so that no random tree grows into them
     if (/[?&]lmstatsU=1/.test(location.search)) console.log('LMSTATS L-upper-class-complex tris ' + res.stats.tris + ' calls ' + res.stats.calls);

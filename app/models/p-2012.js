@@ -89,7 +89,7 @@ VDMModels.define('2012', {
     /* ---- the white parking garage with solar panels on top, north-west ---- */
     var gar = K.rect(-62, 300, 120, 54, 0), gt = 18.6;
     R.tower(gar, gt, { facade: 'parking', kind: 'parking', parapet: 1.1, plant: 0, albedo: '#e8e6e0', roof: 'none' });
-    R.cap(K.offset(gar, .45), [], gt, R.L.decktop());
+    R.cap(K.offset(gar, .45), [], gt, R.L.decktop(K.mainDir(gar)));
     R.walls(K.rect(-2, 300, 10, 14, 0), 0, gt + 4, R.facade('plain', { H: gt + 4, albedo: '#eeeeea' }), 0);
     for (var i = 0; i < 4; i++) for (var j = 0; j < 2; j++) {
       var px = -104 + i * 26, py = 287 + j * 26;

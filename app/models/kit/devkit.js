@@ -83,7 +83,7 @@
  *   the scene's sun pass then reads the albedo back and adds the sun and shadows. Dark matte looks are lifted against ACES' toe and
  *   bright ones held under the pass's light threshold, so the read-back lands on the true albedo. Lit windows thin out on faces
  *   the low western sun reaches. DevKit.config({day: false}) gives the round-one blue-hour look.
- *               rect circle offset obb inRing area centroid clean orient triangulate mixHex lightOf look KIND C
+ *               rect circle offset obb mainDir inRing area centroid clean orient triangulate mixHex lightOf look KIND C
  *
  * LIGHT LEVELS (linear, before ACES; bloom threshold .78 on tone-mapped output)
  *   floodlit stone peaks ~.6, lit windows ~.8; trims, LED, pools, signs 1.0 to 2.0; work lights and aviation lights 3 to 4.
@@ -152,6 +152,19 @@ function obb(r) {
   if (best.d > best.w) { var t = best.w; best.w = best.d; best.d = t; best.rot += PI / 2; }
   return best;
 }
+/* the direction most of a ring's wall length runs along (radians, a quarter turn either way counts as the same). Unlike obb it is not
+   pulled off by one slanted side: a lot with a cut corner keeps the direction of its long sides */
+function mainDir(r) {
+  var Q = PI / 2, n = r.length, e = [], best = 0, bl = -1;
+  for (var i = 0; i < n; i++) { var a = r[i], b = r[(i + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1]; e.push([Math.atan2(dy, dx), Math.hypot(dx, dy)]); }
+  e.forEach(function (p) { var l = 0, t = 0; e.forEach(function (q) { var d = q[0] - p[0]; d -= Q * Math.round(d / Q); if (Math.abs(d) < .05) { l += q[1]; t += q[1] * d; } });
+    if (l > bl + 1e-6) { bl = l; best = p[0] + t / l; } });
+  return best - Q * Math.round(best / Q);
+}
+/* the turn DECKTOP takes, in hundredths of a degree on the map: ang (model metres) + rot (degrees), brought to within 45 degrees either way
+   (the stalls lie square to the walls all the same); under half a degree counts as straight and gives 0, the pattern as it always was.
+   Steps of half a degree, so that the parts of one roof, a hair apart in their outlines, share one pattern */
+function deckTurn(ang, rot) { var d = ang * 180 / PI + (+rot || 0); d -= 90 * Math.round(d / 90); return Math.abs(d) < .5 ? 0 : Math.round(d * 2) * 50; }
 function triangulate(outer, holes) {
   var c = outer.map(function (p) { return new T.Vector2(p[0], p[1]); });
   var hs = (holes || []).map(function (h) { return h.map(function (p) { return new T.Vector2(p[0], p[1]); }); });
@@ -160,7 +173,7 @@ function triangulate(outer, holes) {
   f.forEach(function (t) { var A = all[t[0]], B = all[t[1]], D = all[t[2]]; if (A && B && D) out.push([[A.x, A.y], [B.x, B.y], [D.x, D.y]]); });
   return out;
 }
-K.rect = rect; K.circle = circle; K.offset = offset; K.obb = obb; K.inRing = inRing; K.area = function (r) { return Math.abs(area(r)); };
+K.rect = rect; K.circle = circle; K.offset = offset; K.obb = obb; K.mainDir = mainDir; K.inRing = inRing; K.area = function (r) { return Math.abs(area(r)); };
 K.centroid = centroid; K.clean = clean; K.orient = orient; K.triangulate = triangulate;
 
 /* small seeded rng */
@@ -700,16 +713,18 @@ var GLSL_SHADE = [
   '  if(p2<.5)E=col*p1*a+col*.012;else if(p2<1.5){E=mix(col*p1,alb*kAmb(N),smoothstep(.3,.7,a));}',
   '  else{if(a<.42)discard;E=p2<2.5?col*p1:alb*kAmb(N)*1.6;}fac=.5;',
   ' }else if(k<16.5){', // DECKTOP: open parking deck: asphalt, bay stripes, lamp pools
+  // p1 = the turn of the pattern on the map (R.L.decktop), hundredths of a degree from east; 0 = rows along the compass
+  '  vec2 dq=wp;if(abs(p1)>.5){float dt=floor(p1+.5)*1.74532925e-4,dc=cos(dt),ds=sin(dt);dq=vec2(dc*wp.x+ds*wp.y,dc*wp.y-ds*wp.x);}',
   // evenly lit (overlapping pole pools settle to their mean), stall paint, rows of parked cars that become bands far off
-  '  vec2 fq2=fwidth(wp);float fwq=max(fq2.x,fq2.y);vec3 a=vec3(.12,.12,.125)*(.92+.16*kvn(wp/9.));',
-  '  float y=mod(wp.y,16.);float row=y<5.?1.:(y>11.?2.:0.);float cx=floor(wp.x/2.6+.5);float fx=wp.x-cx*2.6;',
+  '  vec2 fq2=fwidth(dq);float fwq=max(fq2.x,fq2.y);vec3 a=vec3(.12,.12,.125)*(.92+.16*kvn(dq/9.));',
+  '  float y=mod(dq.y,16.);float row=y<5.?1.:(y>11.?2.:0.);float cx=floor(dq.x/2.6+.5);float fx=dq.x-cx*2.6;',
   '  float pnt=step(.5,row)*kline(abs(fx)-1.3,.07,fq2.x);pnt=mix(pnt,.03,smoothstep(.45,1.3,fwq));a=mix(a,vec3(.5,.5,.47),pnt);',
-  '  vec2 cell=vec2(cx,floor(wp.y/16.)*2.+row);float has=step(.5,row)*step(kh(cell+3.7),.62);vec2 f=vec2(fx,y-(row<1.5?2.5:13.5));',
+  '  vec2 cell=vec2(cx,floor(dq.y/16.)*2.+row);float has=step(.5,row)*step(kh(cell+3.7),.62);vec2 f=vec2(fx,y-(row<1.5?2.5:13.5));',
   '  float cov=kbox(f,vec2(-.85,-2.15),vec2(.85,2.15),fq2)*has*(1.-smoothstep(.5,1.3,fwq));',
   '  float ct=kh(cell+5.1);vec3 cb=ct<.35?vec3(.7,.7,.68):ct<.6?vec3(.05):ct<.82?vec3(.32,.33,.35):vec3(.42,.1,.08);a=mix(a,cb,cov);',
   '  float fy=max(fq2.y,1e-3);float rwm=clamp((2.5-abs(y-2.5))/fy+.5,0.,1.)+clamp((2.5-abs(y-13.5))/fy+.5,0.,1.);rwm=mix(min(rwm,1.),.625,smoothstep(.25,.7,fy/16.));',
   '  a=mix(a,mix(a,vec3(.22,.22,.23),rwm*.4),smoothstep(.5,1.3,fwq));',
-  '  vec2 c=(fract(wp/vec2(26.,32.))-.5)*vec2(26.,32.);float pool=exp(-dot(c,c)/260.);pool=mix(pool,.36,smoothstep(.08,.35,fwq/26.));',
+  '  vec2 c=(fract(dq/vec2(26.,32.))-.5)*vec2(26.,32.);float pool=exp(-dot(c,c)/260.);pool=mix(pool,.36,smoothstep(.08,.35,fwq/26.));',
   '#ifdef K_DAY',
   '  D=a*.04;E=a*(kAmb(N)+vec3(.95,.93,.88)*.012*pool);',
   '#else',
@@ -1049,7 +1064,9 @@ K.begin = function (info, opts) {
     lawn: function (h) { return look(KIND.LAWN, h || C.lawn); },
     water: function (h, k) { return look(KIND.WATER, h || C.water, k == null ? 1.0 : k); },
     sign: function (h, k) { return look(KIND.SIGN, h || '#fff4e0', k == null ? 1.6 : k); },
-    decktop: function () { return look(KIND.DECKTOP, '#888'); }
+    /* open deck or car park. ang = the direction of its walls in the model's own metres (radians, counter-clockwise from east);
+       the model's own turn (rot in its definition) is added here, since the pattern is painted from the map position */
+    decktop: function (ang) { return look(KIND.DECKTOP, '#888', deckTurn(ang || 0, info._rot)); }
   };
   /* facade look: type stone|glass|led|podium|parking|plain; H = facade top above its ground; crown = lit crown zone height.
      o.color = the light that washes it (default the resort's flood colour); o.albedo = its material colour (default the
@@ -1686,7 +1703,7 @@ K.begin = function (info, opts) {
     R.walls(fp.o, g, top + 1.1, R.facade('parking', { H: top + 1.1 - g, color: o.color || hex }), g);
     fp.h.forEach(function (h) { R.walls(h, g, top + 1.1, R.facade('parking', { H: top + 1.1 - g }), g); });
     var inn = offset(fp.o, .35); R.band(fp.o, inn, top + 1.1, top + 1.1, R.L.trim(.003, '#c9c4b8', '#6c6a66')); R.walls(inn.slice().reverse(), top, top + 1.1, R.L.trim(.03, '#777'), top);
-    R.cap(inn, fp.h.map(function (h) { return offset(h, .35); }), top, R.L.decktop());
+    R.cap(inn, fp.h.map(function (h) { return offset(h, .35); }), top, R.L.decktop(mainDir(fp.o)));
     var bb = obb(fp.o), c = Math.cos(bb.rot), s = Math.sin(bb.rot);
     [[-.5, -.5], [.5, .5]].forEach(function (q) { var u = q[0] * (bb.w - 8), v = q[1] * (bb.d - 8), px = bb.cx + u * c - v * s, py = bb.cy + u * s + v * c;
       if (inRing([px, py], inn)) R.box(px, py, top, 5, 6, 4.2, bb.rot, R.facade('plain', { H: 4.2 }), R.L.roof(.8)); });
@@ -1990,7 +2007,7 @@ K.begin = function (info, opts) {
   /* surface car park: asphalt with stalls and parked cars (the kit's deck-top look), a kerb, LED pole lamps and their pools */
   R.parkingLot = function (shape, o) {
     o = o || {}; var ring = toRing(shape), y = o.y == null ? .1 : o.y, lt = o.light || '#eef0ff', sp = o.lamp || 32;
-    R.cap(ring, [], y, R.L.decktop());
+    R.cap(ring, [], y, R.L.decktop(mainDir(ring)));
     R.walls(offset(ring, -.25), 0, y + .16, R.L.concrete(.03, '#bdb8ae'), 0);
     R.band(offset(ring, -.25), ring, y + .16, y + .16, R.L.concrete(.03, '#bdb8ae'));
     var bb = obb(ring), c = Math.cos(bb.rot), s = Math.sin(bb.rot), inn = offset(ring, 5), Lp = R.L.paint('#5a5b5e', .02), Ll = R.L.light(lt, 1.7), cnt = 0;
@@ -2334,6 +2351,7 @@ K.begin = function (info, opts) {
       if (mx) { px = 2 * c - px; nx = -nx; } else { pz = -2 * c - pz; nz = -nz; }
       M.p.push(px, py, pz); M.n.push(nx, ny, nz); M.u.push(M.u[i * 2], M.u[i * 2 + 1]);
       for (var k = 0; k < 4; k++) { M.k.push(M.k[i * 4 + k]); M.a.push(M.a[i * 4 + k]); }
+      if (M.k[i * 4] === KIND.DECKTOP) M.k[M.k.length - 3] = deckTurn(-M.k[i * 4 + 1] * PI / 18000, 2 * (+info._rot || 0));   // a mirrored deck turns the other way
       M.c.push(M.c[i * 3], M.c[i * 3 + 1], M.c[i * 3 + 2]); M.sl.push(M.sl[i]); M.rfa.push(M.rfa[i]); M.e.push(M.e[i * 2], M.e[i * 2 + 1]); M.cnt++;
     }
     var off = base - M0, I1 = M.i.length; for (i = I0; i < I1; i += 3) M.i.push(M.i[i] + off, M.i[i + 2] + off, M.i[i + 1] + off);

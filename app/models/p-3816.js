@@ -26,7 +26,7 @@ VDMModels.define('3816', {
     /* ---- the garage ---- */
     var g = R.fp(K.rect(C[0], C[1], L, D, th), { h: H, kind: 'parking' });
     R.mass(g, { facade: 'parking', parapet: 1.3, plant: 0, color: '#eaf0ff', albedo: '#e2e0dc' });
-    R.cap(K.offset(K.rect(C[0], C[1], L, D, th), 1), [], H + .05, R.L.decktop());
+    R.cap(K.offset(K.rect(C[0], C[1], L, D, th), 1), [], H + .05, R.L.decktop(th));
     for (var i = 0; i < 12; i++) { var q = P(-46 + (i % 6) * 18.4, i < 6 ? -11 : 11);
       R.member([q[0], q[1], H], [q[0], q[1], H + 10], .22, .22, R.L.paint('#5a5b5e', .02)); R.box(q[0], q[1], H + 10, 1.4, .5, .25, th, R.L.light('#f0f4ff', 2.2), R.L.light('#f0f4ff', 2.2));
       R.glow(q[0], q[1], H + .2, 14, 14, 0, '#eef2ff', .1); }
