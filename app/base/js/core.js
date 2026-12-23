@@ -183,6 +183,9 @@ function makePost(){
     var mc=new THREE.OrthographicCamera(-1,1,1,-1,10,14000);mc.quaternion.copy(sc.quaternion);
     var aoT=new THREE.WebGLRenderTarget(4,4,{format:THREE.RGBAFormat,type:type,minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter,depthBuffer:false}),
       out=new THREE.WebGLRenderTarget(4,4,{format:THREE.RGBAFormat,type:type,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,depthBuffer:false});
+    /* VDM: wp(): where a pixel's surface is, MEASURED FROM THE EYE (world axes), never from the map's origin: Mesquite and Laughlin lie
+       about 120 km out, where a 32-bit number moves in steps of about 0.8 cm, and facings made from the differences of such numbers came
+       out as a woven grain. uVP, uSM, uSM2 and uSN take positions from the eye too (sunlight()); add uEye for a true height */
     var POS='uniform sampler2D tDepth;uniform mat4 uInv;uniform vec2 res;vec3 wp(vec2 uv){vec4 q=uInv*vec4(vec3(uv,texture2D(tDepth,uv).r)*2.-1.,1.);return q.xyz/q.w;}';
     // light.r = sunlight that arrives (facing x shadow), light.g = contact shading, light.b = distance, light.a = two measures in
     // eight steps each, packed into 0..1 so it survives an 8-bit target: how upright the surface is (0 = ground or roof, 1 = wall)
@@ -191,8 +194,8 @@ function makePost(){
       'float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}',
       'void main(){float z=texture2D(tDepth,vUv).r;if(z>=.999999){gl_FragColor=vec4(0.,1.,1.,0.);return;}',
       ' vec3 P=wp(vUv);vec2 e=1./res;vec3 r=wp(vUv+vec2(e.x,0.))-P,l=P-wp(vUv-vec2(e.x,0.)),u=wp(vUv+vec2(0.,e.y))-P,d=P-wp(vUv-vec2(0.,e.y));',
-      ' vec3 dx=dot(r,r)<dot(l,l)?r:l,dy=dot(u,u)<dot(d,d)?u:d;vec3 N=normalize(cross(dx,dy)+1e-9);vec3 V=uEye-P;float D=length(V);if(dot(N,V)<0.)N=-N;',
-      ' if(uDbg>.5){gl_FragColor=vec4(P.y,N.x,N.y,N.z);return;}', // VDM debug (VX.sunDebug): world height and the rebuilt normal
+      ' vec3 dx=dot(r,r)<dot(l,l)?r:l,dy=dot(u,u)<dot(d,d)?u:d;vec3 N=normalize(cross(dx,dy)+1e-9);vec3 V=-P;float D=length(V);if(dot(N,V)<0.)N=-N;',
+      ' if(uDbg>.5){gl_FragColor=vec4(P.y+uEye.y,N.x,N.y,N.z);return;}', // VDM debug (VX.sunDebug): world height and the rebuilt normal
       ' float nl=max(dot(N,uSun),0.),px=D*2./res.y*.36;',
       // shadow: 6 rotated taps, softer with distance from the camera so edges never crawl
       ' float n=ign(gl_FragCoord.xy)*6.2832,sh=0.;vec4 q=uSM*vec4(P+N*(2.2+px*1.5),1.);vec3 s=q.xyz*.5+.5;',
@@ -208,14 +211,14 @@ function makePost(){
       // contact shading: points around in the half space the surface faces; what hides them darkens it
       ' float ao=0.,R=clamp(D*.016,7.,60.);vec3 T=normalize(abs(N.y)<.9?cross(N,vec3(0.,1.,0.)):cross(N,vec3(1.,0.,0.))),B=cross(N,T);',
       ' for(int i=0;i<AOS;i++){float f=float(i);float a=n+f*2.4,h=(f+.5)/float(AOS),rr=sqrt(1.-h*h)*.98;vec3 o=(T*cos(a)+B*sin(a))*rr+N*(h+.06);vec3 S=P+o*R*(.2+.8*fract(h*5.3+n));',
-      '  vec4 c=uVP*vec4(S,1.);vec2 uv=c.xy/c.w*.5+.5;if(uv.x<0.||uv.x>1.||uv.y<0.||uv.y>1.)continue;vec3 H=wp(uv);float ds=distance(uEye,S),dh=distance(uEye,H);ao+=step(dh+R*.03,ds)*smoothstep(R*2.2,R*.6,ds-dh);}',
+      '  vec4 c=uVP*vec4(S,1.);vec2 uv=c.xy/c.w*.5+.5;if(uv.x<0.||uv.x>1.||uv.y<0.||uv.y>1.)continue;vec3 H=wp(uv);float ds=length(S),dh=length(H);ao+=step(dh+R*.03,ds)*smoothstep(R*2.2,R*.6,ds-dh);}',
       // VDM: a surface drawn with alpha under .75 (real terrain marks itself 0.5) is ground, never a roof, however high it stands
       // VDM: alpha 0.75 to 0.9 marks a roof material (pitched, hipped, shells): any face of it tilted up by more than about 10 to 20
       // degrees is a roof whatever its slope or height, and is never a wall; walls of the same material stay walls
       ' float A=texture2D(tCol,vUv).a,mk=step(.75,A)*(1.-step(.9,A))*smoothstep(.15,.35,N.y);',
-      ' float rf=max(smoothstep(.75,.95,N.y)*smoothstep(2.5,6.,P.y)*step(.75,A),mk);',
+      ' float rf=max(smoothstep(.75,.95,N.y)*smoothstep(2.5,6.,P.y+uEye.y)*step(.75,A),mk);',
       ' gl_FragColor=vec4(nl*sh,1.-ao/float(AOS),min(D/(40000.*uDK),1.),(floor((1.-abs(N.y))*(1.-mk)*7.+.5)+8.*floor(rf*7.+.5))/63.);}'].join('\n').replace(/AOS/g,PHONE_SUN?'3':VX.LITE?'5':'8'),
-      {uDbg:{value:0},tCol:{value:rt.texture},tSunM:{value:smid?smid.depthTexture:null},uSM2:{value:new THREE.Matrix4()},mres:{value:new THREE.Vector2(MW,MH)},uMK:{value:0},uDK:{value:1},tDepth:{value:rt.depthTexture},tSun:{value:sm.depthTexture},uInv:{value:new THREE.Matrix4()},uVP:{value:new THREE.Matrix4()},uSM:{value:SM},tSunN:{value:sn.depthTexture},uSN:{value:new THREE.Matrix4()},nres:{value:new THREE.Vector2(NW,NH)},uNK:{value:0},uNB:{value:new THREE.Vector2(.3,.3/5990)},uSun:{value:SD},uEye:{value:new THREE.Vector3()},res:{value:new THREE.Vector2(4,4)},sres:{value:new THREE.Vector2(SW,SH)}});
+      {uDbg:{value:0},tCol:{value:rt.texture},tSunM:{value:smid?smid.depthTexture:null},uSM2:{value:new THREE.Matrix4()},mres:{value:new THREE.Vector2(MW,MH)},uMK:{value:0},uDK:{value:1},tDepth:{value:rt.depthTexture},tSun:{value:sm.depthTexture},uInv:{value:new THREE.Matrix4()},uVP:{value:new THREE.Matrix4()},uSM:{value:new THREE.Matrix4()},tSunN:{value:sn.depthTexture},uSN:{value:new THREE.Matrix4()},nres:{value:new THREE.Vector2(NW,NH)},uNK:{value:0},uNB:{value:new THREE.Vector2(.3,.3/5990)},uSun:{value:SD},uEye:{value:new THREE.Vector3()},res:{value:new THREE.Vector2(4,4)},sres:{value:new THREE.Vector2(SW,SH)}});
     var cm=mat(['uniform sampler2D tSrc;uniform sampler2D tL;uniform vec2 res;uniform vec3 uSunC;uniform float uAO;uniform float uK;uniform vec3 uShade;uniform vec3 uShadeW;uniform vec3 uShadeR;uniform vec3 uSkyR;uniform vec3 uSkyW;varying vec2 vUv;',
       'void main(){vec3 c=texture2D(tSrc,vUv).rgb;vec4 m=texture2D(tL,vUv);float w=1.;vec2 L=m.rg;',
       // the grain of the taps is averaged over 4 x 4 pixels of the same surface (same distance)
@@ -231,7 +234,7 @@ function makePost(){
       // street reads as a roof, while every shadow on the ground stays as deep as before
       '  c*=mix(mix(mix(uShade,uShadeR,rf),uShadeW,wl),vec3(1.),smoothstep(.02,.24,l))*ao;c=1.-(1.-min(c,1.))*exp(-sun);}',
       ' gl_FragColor=vec4(c,1.);}'].join('\n').replace(/SMN/g,PHONE_SUN?'2':'4'),{tSrc:{value:rt.texture},tL:{value:aoT.texture},res:{value:new THREE.Vector2(4,4)},uSunC:{value:new THREE.Vector3(2.9,1.68,.84)},uAO:{value:.85},uK:{value:1},uShade:{value:new THREE.Vector3(.6,.7,.96)},uShadeW:{value:new THREE.Vector3(1,1.06,1.2)},uShadeR:{value:new THREE.Vector3(1.05,1.02,.96)},uSkyR:{value:new THREE.Vector3(.012,.012,.012)},uSkyW:{value:new THREE.Vector3(.008,.012,.022)}});
-    lit={smid:smid,mc:mc,mid:null,sm:sm,sc:sc,sn:sn,nc:nc,near:null,aoT:aoT,out:out,lm:lm,cm:cm,at:-1}}
+    lit={wSM:SM,wSM2:new THREE.Matrix4(),wSN:new THREE.Matrix4(),smid:smid,mc:mc,mid:null,sm:sm,sc:sc,sn:sn,nc:nc,near:null,aoT:aoT,out:out,lm:lm,cm:cm,at:-1}}
   return {lit:lit,rt:rt,down:down,up:up,pre:pre,dn:dn,upm:upm,fin:fin,quad:quad,qs:qs,qc:qc,strength:.8,radius:.4,threshold:.78};
 }
 /* VDM: something new that casts was added to the scene (a streamed tile): redraw both sun maps at the next quiet frame */
@@ -256,12 +259,17 @@ VX.sunDir=new THREE.Vector3(-.84,.25,-.485).normalize();
 VX.SHADOW_LAYER=4;
 function casts(o){var m=Array.isArray(o.material)?o.material[0]:o.material,n=o.name||'';
   return !!o.isMesh&&!!o.userData.casts||!!o.isMesh&&m.depthWrite!==false&&!m.transparent&&(/^(context|resorts|decks)/.test(n)||!n&&!m.isShaderMaterial)}
+var EYE={r:new THREE.Matrix4(),t:new THREE.Matrix4()};
 function sunlight(scene,cam){
   var L=post.lit;if(!L||VX.noSun)return post.rt.texture;var w=VX.wide||0;
   var due=Math.abs(L.at-w)>(MV.on?.15:.04)||(!MV.on&&L.at!==w&&(w===0||w===1));
   if(L.at<0||due&&heavyOK()){L.at=w;casters(scene,L.sc,L.sm);MV.heavy=MV.frame}
   midShadow(scene,L);nearShadow(scene,cam,L,w);
-  var u=L.lm.uniforms;u.uVP.value.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);u.uInv.value.copy(u.uVP.value).invert();u.uEye.value.setFromMatrixPosition(cam.matrixWorld);
+  var u=L.lm.uniforms,e=u.uEye.value.setFromMatrixPosition(cam.matrixWorld);
+  // VDM: everything the pass reads is measured from the eye (see wp): the view without its move, and the shadow maps' matrices with
+  // the eye added here, in the page's own 64-bit numbers
+  EYE.r.copy(cam.matrixWorldInverse).setPosition(0,0,0);u.uVP.value.multiplyMatrices(cam.projectionMatrix,EYE.r);u.uInv.value.copy(u.uVP.value).invert();
+  EYE.t.makeTranslation(e.x,e.y,e.z);u.uSM.value.multiplyMatrices(L.wSM,EYE.t);u.uSM2.value.multiplyMatrices(L.wSM2,EYE.t);u.uSN.value.multiplyMatrices(L.wSN,EYE.t);
   u.uDK.value=Math.max(1,(VX.rig?VX.rig.dist:0)/(VX.HAZE_D0||9000)); // VDM: beyond the Guide's farthest view the sun fades over a longer distance
   L.cm.uniforms.uK.value=VX.sunK==null?1:VX.sunK;pass(L.lm,L.aoT);pass(L.cm,L.out);return L.out.texture}
 /* draw the shadow casters alone from the sun into a map */
@@ -286,7 +294,7 @@ function midShadow(scene,L){
   var C=MV2.c.set(cx,0,cz),tx=2*E/L.smid.width,ty=2*Ey/L.smid.height,lx=Math.round(C.dot(MV2.r)/tx)*tx,ly=Math.round((C.dot(MV2.u)+300)/ty)*ty,lz=C.dot(VX.sunDir);
   mc.position.copy(MV2.r).multiplyScalar(lx).addScaledVector(MV2.u,ly).addScaledVector(VX.sunDir,lz+6000);mc.updateMatrixWorld(true);
   if(VX.SHADOW_LAYER!=null)mc.layers.enable(VX.SHADOW_LAYER);
-  var t0=performance.now();casters(scene,mc,L.smid,true);u.uSM2.value.multiplyMatrices(mc.projectionMatrix,mc.matrixWorldInverse);
+  var t0=performance.now();casters(scene,mc,L.smid,true);L.wSM2.multiplyMatrices(mc.projectionMatrix,mc.matrixWorldInverse);
   L.mid={x:cx,z:cz};u.uMK.value=k;MV.heavy=MV.frame;VX.midSun={x:Math.round(cx),y:Math.round(-cz),texel:+tx.toFixed(2),ms:+(performance.now()-t0).toFixed(2),draws:(VX.midSun?VX.midSun.draws:0)+1}}
 function nearShadow(scene,cam,L,w){
   var u=L.lm.uniforms,k=1-VX.smooth(.12,.3,w);if(VX.noNearSun)k=0;u.uNK.value=0;if(k<=0){L.near=null;return}
@@ -300,7 +308,7 @@ function nearShadow(scene,cam,L,w){
   var C=NV.c.set(cx,0,cz),tx=2*E/L.sn.width,ty=2*Ey/L.sn.height,lx=Math.round(C.dot(NV.r)/tx)*tx,ly=Math.round((C.dot(NV.u)+80)/ty)*ty,lz=C.dot(VX.sunDir);
   nc.position.copy(NV.r).multiplyScalar(lx).addScaledVector(NV.u,ly).addScaledVector(VX.sunDir,lz+3000);nc.updateMatrixWorld(true);
   if(VX.SHADOW_LAYER!=null)nc.layers.enable(VX.SHADOW_LAYER);
-  casters(scene,nc,L.sn);u.uSN.value.multiplyMatrices(nc.projectionMatrix,nc.matrixWorldInverse);
+  casters(scene,nc,L.sn);L.wSN.multiplyMatrices(nc.projectionMatrix,nc.matrixWorldInverse);
   L.near={x:cx,z:cz,E:E,w:w};u.uNK.value=k;MV.heavy=MV.frame;VX.nearSun={E:E,x:cx,y:-cz,texel:+tx.toFixed(3),draws:(VX.nearSun?VX.nearSun.draws:0)+1}}
 function pass(m,target){post.quad.material=m;renderer.setRenderTarget(target);renderer.render(post.qs,post.qc)}
 function bloom(src){

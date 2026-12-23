@@ -249,14 +249,14 @@
         L.uCov = { value: L.covTex }; L.uCovO = { value: new T.Vector4(0, 0, 1, COV) }; L.uCovZ = { value: new Array(COV + 1).fill(0) }; }
     });
 
-    var TERR_VS = ['#include <fog_pars_vertex>', 'uniform float uHalf;uniform float uTexN;varying vec3 vW;varying vec2 vUv;varying vec2 vL;varying vec4 vC0;varying vec4 vCY;',
+    var TERR_VS = ['#include <fog_pars_vertex>', 'uniform float uHalf;uniform float uTexN;varying vec3 vE;varying vec3 vW;varying vec2 vUv;varying vec2 vL;varying vec4 vC0;varying vec4 vCY;',
       'void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vL=position.xz;vUv=(position.xz/(2.*uHalf)+.5)*(uTexN-1.)/uTexN+.5/uTexN;',
-      ' vec4 mvPosition=viewMatrix*w;gl_Position=projectionMatrix*mvPosition;vC0=gl_Position;vCY=projectionMatrix*viewMatrix*vec4(0.,1.,0.,0.);', '#include <fog_vertex>', '}'].join('\n');
+      ' vec4 mvPosition=viewMatrix*w;gl_Position=projectionMatrix*mvPosition;vE=(modelViewMatrix*vec4(position,1.)).xyz;vC0=gl_Position;vCY=projectionMatrix*viewMatrix*vec4(0.,1.,0.,0.);', '#include <fog_vertex>', '}'].join('\n');
     var TERR_FS = ['#include <fog_pars_fragment>',
       'uniform sampler2D uNrm;uniform sampler2D uDen;uniform vec4 uDenO;uniform sampler2D uCov;uniform vec4 uCovO;uniform float uCovOn;uniform float uCovZ[33];uniform sampler2D uDevT;uniform float uDevOn;uniform sampler2D uWtr;uniform float uWtrOn;uniform sampler2D uBlt;uniform vec4 uBltO;uniform sampler2D uBake;uniform vec4 uBakeO;uniform float uNow;uniform float uBorn;uniform float uHK;uniform sampler2D uDL;uniform vec4 uDenMean;',
       'uniform vec4 uBox;uniform float uFarBox;uniform vec3 uBoxTint;uniform vec3 uTownTint;uniform float uBoxBand;uniform float uTerrCut;uniform float uGlow;uniform float uDots;uniform float uHazeD;uniform float uHazeH;uniform float uHazeMix;',
       'uniform vec3 uHaze;uniform vec3 uHazeW;uniform vec3 uAmb;uniform vec3 uSun;uniform vec3 uSunC;uniform float uPostSun;uniform vec3 uShade;uniform vec2 uFade;uniform vec2 uNearK;uniform float uTime;uniform vec3 uLampMean;uniform vec2 uTgt;uniform float uOpenK;uniform sampler2D uShd;uniform vec4 uShdO;uniform float uShdK;uniform vec4 uRZ[8];uniform vec3 uRA[8];uniform vec3 uRB[8];',
-      'varying vec3 vW;varying vec2 vUv;varying vec2 vL;varying vec4 vC0;varying vec4 vCY;',
+      'varying vec3 vE;varying vec3 vW;varying vec2 vUv;varying vec2 vL;varying vec4 vC0;varying vec4 vCY;',
       '#ifdef EXACT', 'uniform sampler2D uHpx;uniform float uPxN;uniform float uPxOff;uniform float uPxSize;uniform float uHalf;uniform float uExactBias;uniform float uExactMax;uniform float uLvlBias;uniform float uOpenStride;uniform vec2 uTK;uniform mat4 uProj;uniform float uMidStride;uniform float uTownSink;',
       'float hpx(vec2 q){return texture2D(uHpx,(q+.5)/uPxSize).r;}',
       'vec4 bsw(float t){float t2=t*t,t3=t2*t;return vec4((1.-t)*(1.-t)*(1.-t),3.*t3-6.*t2+4.,-3.*t3+3.*t2+3.*t+1.,t3)/6.;}',
@@ -296,13 +296,15 @@
       // the depth where this pixel's own view ray meets the smooth ground (three fixed-point steps from the mesh point, in tile
       // metres); the sun pass rebuilds the surface from this depth, so its facing is the smooth ground's, not the mesh's
       ' {vec4 dm=uDevOn>.5?texture2D(uDevT,vUv):vec4(1.,1.,0.,1.);fvOw=1.;float sk=4.*dm.b;',
-      '  vec3 rdW=vW-cameraPosition;vec3 dL=vec3(rdW.x/uTK.x,min(rdW.y,-1e-3),rdW.z/uTK.y);vec3 P0=vec3(vL.x,vW.y,vL.y),PL=P0;',
+      // vE: this point measured from the eye (the page's own 64-bit numbers); the ray and the depth come from it, never from vW, whose
+      // 32-bit steps (about 0.8 cm at Mesquite and Laughlin) the sun pass showed as a woven grain on the ground
+      '  vec3 rdW=vE*mat3(viewMatrix);vec3 dL=vec3(rdW.x/uTK.x,min(rdW.y,-1e-3),rdW.z/uTK.y);vec3 P0=vec3(vL.x,vW.y,vL.y),PL=P0;',
       '  for(int it=0;it<3;it++){float h=fvH(PL.xz)-uExactBias-sk;PL+=dL*((h-PL.y)/dL.y);}',
       '#ifdef FVFLAT', '  PL=P0+dL*((FVFLAT-P0.y)/dL.y);', '#endif',
       '  vec3 dd=PL-P0;float m=abs(dd.y);if(m>uExactMax)PL=P0+dd*(uExactMax/m);',   // clamp the correction, never fall back
-      '  vec3 Pw=vW+vec3((PL.x-P0.x)*uTK.x,PL.y-P0.y,(PL.z-P0.z)*uTK.y);fvHx=PL.y;',
-      '  if(uFarBox>0.&&max(max(uBox.x-Pw.x,Pw.x-uBox.z),max(uBox.y+Pw.z,-Pw.z-uBox.w))<0.&&fract(sin(dot(floor(gl_FragCoord.xy),vec2(12.9898,78.233)))*43758.5453)<uFarBox)Pw.y=max(Pw.y,35.);',   // over the Guide's floor and its low buildings (its towers still stand through: the Strip's spine); the far lights are lifted over this inside the box   // far off: over the Guide's ground (a screen-door fade)
-      '  vec4 cp=uProj*viewMatrix*vec4(Pw,1.);gl_FragDepthEXT=cp.z/cp.w*.5+.5+uLvlBias;}',
+      '  vec3 dP=vec3((PL.x-P0.x)*uTK.x,PL.y-P0.y,(PL.z-P0.z)*uTK.y),Pw=vW+dP;fvHx=PL.y;',
+      '  if(uFarBox>0.&&max(max(uBox.x-Pw.x,Pw.x-uBox.z),max(uBox.y+Pw.z,-Pw.z-uBox.w))<0.&&fract(sin(dot(floor(gl_FragCoord.xy),vec2(12.9898,78.233)))*43758.5453)<uFarBox)dP.y=max(dP.y,35.-vW.y);',   // over the Guide's floor and its low buildings (its towers still stand through: the Strip's spine); the far lights are lifted over this inside the box   // far off: over the Guide's ground (a screen-door fade)
+      '  vec4 cp=uProj*vec4(vE+mat3(viewMatrix)*dP,1.);gl_FragDepthEXT=cp.z/cp.w*.5+.5+uLvlBias;}',
       '#endif',
       // the finer level's tiles: columns are even in x; rows come as their edges in z (uCovZ), as the meshes lie
       // a band of a few pixels round each finer tile is drawn by both (the finer one wins the depth test): no hairline crack where the
