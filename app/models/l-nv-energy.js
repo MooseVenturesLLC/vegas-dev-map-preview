@@ -86,6 +86,8 @@ VDMModels.define('L-nv-energy', {
     var r = R.finish();
     r.masks = [[[-54.6, -10.9], [-51.6, -11], [-51.6, -37.3], [23.2, -35.5], [23.2, -14.5], [62, -14.5], [62.6, -7.1], [66.6, 6], [66.8, 13], [61.7, 20.3], [53.5, 22.9], [45.8, 20.5], [40.5, 14.6], [8.2, 45.4], [14.8, 53], [13.5, 60.4], [5.3, 61.8], [-2.4, 54.5], [-25.9, 76.8], [-26.8, 103.2], [-57.2, 102.6]]];
     if (/[?&]lmstats=(1|nv-energy)/.test(location.search)) console.log('LMSTATS L-nv-energy ' + JSON.stringify(r.stats));
+    // a pine and a palm of the map's own in front of the white wedge give way (plants only); the city stays and the ground is not lowered
+    r.plants = [[[0.3, -47.6], [8.3, -47.6], [8.3, -39.6], [0.3, -39.6]], [[-31.9, -48.3], [-23.9, -48.3], [-23.9, -40.3], [-31.9, -40.3]]];
     return r;
   }
 });
