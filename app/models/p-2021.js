@@ -13,8 +13,9 @@ VDMModels.define('2021', {
     'open lattice canopy that projects well past the roofline to shade the entry plaza; a sculpture plaza with desert planting. The ' +
     'faceted brick block on arches in the site\'s hero picture is the earlier scheme and is not modelled. The renderings ' +
     'show the gallery box widening slightly as it rises and the canopy reaching much further out over the plaza than at ' +
-    'the back. Assumed: box 62 x 44 m, 21 m tall over a 7 m glass base; canopy 104 x 76 m at about 30 m, 1.6 m thick; ' +
-    'turned to the downtown grid (62 and 152 degree lines in the street data), the plaza to the south-west. Planned: ' +
+    'the back. Assumed: box 62 x 44 m, 21 m tall over a 7 m glass base; canopy 104 x 76 m at about 30 m, 1.6 m thick, about a quarter open; ' +
+    'turned to the downtown grid (62 and 152 degree lines in the street data), the plaza to the south-west, kept (2026-12-23) short of the ' +
+    'buildings south and west of it; its size is assumed. Planned: ' +
     'a dashed site outline.',
   build: function (K, info) {
     var R = K.begin(info, { color: '#ffd9b0', material: { stone: '#c47a54', glass: '#3a3632', coat: .2, light: '#ffd9b0' } });
@@ -50,26 +51,31 @@ VDMModels.define('2021', {
     R.member([tx - tw / 2, y0 - .2, tz], [tx, y0 - .2, tb], .5, .5, Lfr); R.member([tx + tw / 2, y0 - .2, tz], [tx, y0 - .2, tb], .5, .5, Lfr);
     R.glow(tx, y0 - 8, .2, 10, 8, 0, '#ffe2c0', .08);
 
-    /* ---- the roof canopy: an open golden lattice, thin at the edge: girders both ways, fine slats between, sky through ---- */
+    /* ---- the roof canopy: a wide flat screen of golden slats, thin at the edge. In the rendering of December 2025 it reads as a
+       nearly closed screen with fine gaps, crossed by darker ribs. Each slat drawn by itself was too thin to be kept from afar
+       and shimmered close up, so the screen is two perforated sheets, one over the ribs and one under them, always drawn. ---- */
     var can = K.rect(6, cy0 - 8, CW, CD, 0), cx0 = 6 - CW / 2, cx1 = 6 + CW / 2, cyA = cy0 - 8 - CD / 2, cyB = cy0 - 8 + CD / 2;
-    var Lg = R.L.mat('#b8925a'), Lg2 = R.L.mat('#a07c48');
+    var Lg = R.L.mat('#8c7557'), Lg2 = R.L.mat('#6b583f');
     R.walls(can, CY + .4, CY + 1.4, Lg, CY + .4);                                  // the thin edge fascia
     R.walls(K.offset(can, .5).slice().reverse(), CY + .4, CY + 1.4, Lg2, CY + .4);
-    for (i = 1; i < 12; i++) { var gx = cx0 + i * CW / 12; R.member([gx, cyA + .5, CY + .9], [gx, cyB - .5, CY + .9], .5, 1.0, Lg2); }
-    for (j = 1; j < 9; j++) { var gy = cyA + j * CD / 9; R.member([cx0 + .5, gy, CY + .9], [cx1 - .5, gy, CY + .9], .5, 1.0, Lg2); }
-    // fine slats, set diagonally like the renderings' lattice, about three quarters open
-    var nS = 110;
-    for (i = 0; i < nS; i++) { var sx = cx0 + 1 + i * (CW - 2) / (nS - 1); R.member([sx, cyA + .6, CY + 1.3], [sx, cyB - .6, CY + 1.3], .32, .22, Lg); }
-    for (j = 0; j < 36; j++) { var sy = cyA + 1 + j * (CD - 2) / 35; R.member([cx0 + .6, sy, CY + .55], [cx1 - .6, sy, CY + .55], .28, .2, Lg2); }
-    R.walls(K.offset(can, -.05), CY + .35, CY + .5, R.L.light('#ffe8c4', .6), CY + .35);
+    for (i = 1; i < 12; i++) { var gx = cx0 + i * CW / 12; R.member([gx, cyA + .5, CY + .9], [gx, cyB - .5, CY + .9], .8, .8, Lg2); }
+    for (j = 1; j < 5; j++) { var gy = cyA + j * CD / 5; R.member([cx0 + .5, gy, CY + .9], [cx1 - .5, gy, CY + .9], .8, .8, Lg2); }
+    // the top sheet is laid in bays between the ribs, the ribs themselves 1.7 m wide and solid at the same level (nothing overlaps), so from afar the
+    // canopy still shows light and dark: bays in two tones, ribs darker (2026-12-23, with the bronze a notch less saturated)
+    var bx = CW / 12, by = CD / 5, rw = .85, zt = CY + 1.34, Lbay = [R.L.mesh('#887459', .26, 1.1), R.L.mesh('#796850', .26, 1.1)], Lrib = R.L.mat('#54442f');
+    function flat(xa, xb, ya, yb, L) { R.cap([[xa, ya], [xb, ya], [xb, yb], [xa, yb]], [], zt, L); }
+    for (i = 0; i < 12; i++) { var xa = cx0 + i * bx + (i ? rw : 0), xb = cx0 + (i + 1) * bx - (i < 11 ? rw : 0); if (i) flat(xa - 2 * rw, xa, cyA, cyB, Lrib);
+      for (j = 0; j < 5; j++) { var ya = cyA + j * by + (j ? rw : 0); flat(xa, xb, ya, cyA + (j + 1) * by - (j < 4 ? rw : 0), Lbay[i % 2]); if (j) flat(xa, xb, ya - 2 * rw, ya, Lrib); } }
+    R.cap(can, [], CY + .46, R.L.mesh('#947c58', .26, 1.1), true);
+    R.walls(K.offset(can, -.05), CY + .35, CY + .5, R.L.light('#ffe8c4', .3), CY + .35);
     R.glow(0, cy0, CY - .4, CW * .5, CD * .5, 0, '#ffcf90', .04);
 
     /* ---- the plaza: pale paving, desert planting, a few trees, the site ---- */
-    R.paving(K.rect(0, cy0 - 14, CW + 10, CD + 26, 0), { color: '#c0a68c', size: 1.5 });
-    [[-48, -44], [-36, -50], [30, -48], [46, -42], [-52, 30], [52, 34]].forEach(function (p, k) { R.lawn(K.circle(p[0], p[1], 5 + (k % 2) * 2, 10), [], .12, '#5a6640'); });
-    R.trees([[-56, -40], [-44, -52], [56, -40], [-58, 40], [58, 44], [40, 52]], 'tree', { h: 6, color: '#56663c' });
-    R.palm(-62, 10, { h: 8 }); R.palm(62, 6, { h: 8.5 });
-    R.site(K.rect(0, cy0 - 8, CW + 24, CD + 40, 0), { padColor: '#24221f', feather: 16 });
+    R.paving([[-49, -47], [57, -47], [57, 41], [-49, 41]], { color: '#c0a68c', size: 1.5 });
+    [[-42, -38], [-32, -40], [32, -41], [48, -38], [-42, 30], [50, 34]].forEach(function (p, k) { var bed = K.circle(p[0], p[1], 4 + (k % 2) * 1.2, 16); R.walls(bed, -.4, .8, R.L.concrete(.02, '#b09a84'), 0); R.lawn(bed, [], .8, '#7c8656'); });   // raised beds: laid flat at .12 the paving cut through them and they read as black holes
+    R.trees([[-46, -31], [-38, -44], [54, -40], [-46, 37], [58, 44], [40, 50]], 'tree', { h: 6, color: '#56663c' });
+    R.palm(-47, 12, { h: 8 }); R.palm(62, 6, { h: 8.5 });
+    R.site([[-51.5, -50], [64, -50], [64, 54], [-51.5, 54]], { padColor: '#24221f', feather: 16 });
     return R.finish();
   }
 });

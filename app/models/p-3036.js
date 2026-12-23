@@ -33,7 +33,7 @@
       'bank, about 465 m long, with four covered slips about 27 x 120 m with white gabled metal roofs at its west end reaching ' +
       'toward the bank, twelve open finger docks about 100 m long and 20 m apart full of boats to the east, a single dock at ' +
       'the far west, the scrub island north of the docks, lamps along the main dock, a small dock office and a gangway. Scale ' +
-      'read from the houses across the river in the picture (about 1.75 m a pixel): all sizes approximate. Planned: a dashed outline.',
+      'read from the houses across the river in the picture (about 1.75 m a pixel): all sizes approximate. Planned: a dashed outline round the docks, lying on the water (drawn by us, not surveyed).',
     build: function (K, info) {
       var R = K.begin(info, { color: '#fff2e0', material: 'precast' });
       var PI = Math.PI, W0 = 1.4, fy = W0 + .55;                       // water surface and dock deck above the model's base
@@ -96,7 +96,13 @@
       R.walls(K.orient(isl, true), W0 - .2, W0 + .35, R.L.mat('#8a7a62'), W0 - .2);
       for (ii = 0; ii < 34; ii++) { var ra = R.rand() * 2 * PI, rr = Math.sqrt(R.rand()) * .85; R.tree(ib[0] + Math.cos(ra) * rr * 40, ib[1] + Math.sin(ra) * rr * 24, { h: 2.5 + R.rand() * 3, y0: W0 + .35, color: R.rand() < .5 ? '#6a5a3c' : '#8a6e4a' }); }
 
-      R.site(K.rect(-10, -20, 500, 160, 0), { pad: false });
+      /* the outline: round the docks themselves, about 13 m outside them, a point every 12 m. It lies on the water: the kit draws an
+         outline at the model's base, which here is under the lagoon's surface (that is why half of it was missing). */
+      var round = [[-246, 53], [244, 85], [244, -8], [170, -8], [170, -52], [-14, -64], [-14, -84], [-234, -98]], ring = [], v0 = R.M.p.length, g0 = R.G.p.length, vi;
+      round.forEach(function (a, i) { var b = round[(i + 1) % round.length], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 12); for (var t = 0; t < n; t++) ring.push([a[0] + (b[0] - a[0]) * t / n, a[1] + (b[1] - a[1]) * t / n]); });
+      R.site(K.orient(ring, true), { pad: false });
+      for (vi = v0 + 1; vi < R.M.p.length; vi += 3) R.M.p[vi] = W0 + .35;
+      for (vi = g0 + 1; vi < R.G.p.length; vi += 3) R.G.p[vi] = W0 + .33;
       var res = R.finish(), water = lagoonMesh(K, R._lagoon);
       res.group.add(water);
       res.masks = [lag.map(function (p) { return [p[0], p[1]]; })];   // the whole lagoon: plants, lots and the city keep off the water

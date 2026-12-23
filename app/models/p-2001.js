@@ -12,8 +12,8 @@ VDMModels.define('2001', {
     'seen from outside: a contractor compound beside the building (two lit site offices, skips, stacked materials, a ' +
     'loader, hoarding with lamps, two site lights) and the property outline. Placed from the map data: the ' +
     'resort building covers the map point, so the compound stands in the east car park beside its east wall (assumed ' +
-    'position); the outline (about 560 x 380 m) takes in the casino, the hotel tower, the garage and the car parks, read from the map, not ' +
-    'surveyed. Research (notes-I.md) found no outside works reported for this renovation. Planned status would show the outline only.',
+    'position); the outline follows the inner edge of Alta Drive and Rampart Boulevard and the edge of the golf course round the casino, the ' +
+    'hotel, the garage and the car parks, read from our map, not surveyed. Research (notes-I.md) found no outside works reported for this renovation. Planned status would show the outline only.',
   build: function (K, info) {
     var R = K.begin(info, { color: '#ffe6c8', material: 'stucco' });
     var PI = Math.PI, uc = R.status === 'uc', i;
@@ -34,7 +34,13 @@ VDMModels.define('2001', {
       R.scaffold([[cx - 35, cy + 4], [cx - 25, cy + 4]], 0, 3.2, { open: true, off: 1.5 });
       R.glowLine([[cx - 25, cy], [cx - 35, cy]], 4, .2, '#ffe6c8', .14);
     }
-    R.site(K.rect(20, -80, 560, 380, 0), { pad: false, halo: .06 });
+    /* the resort's own land: north of Alta Drive, west of Rampart Boulevard, south of the golf course, as our own map draws the roads
+       (open map data, read from our page on 2026-12-23). Not surveyed, not a property line. */
+    var LAND = [[-529, 105], [326, 105], [326, 23], [324, -51], [316, -71], [307, -91], [295, -119], [279, -157], [262, -188], [247, -204], [238, -208], [220, -192], [178, -166], [131, -150], [83, -144], [15, -147], [-53, -153], [-114, -156], [-172, -153], [-229, -139], [-287, -112], [-325, -87], [-365, -44], [-422, 22], [-477, 68], [-529, 96]];
+    /* a point every 10 m: the kit draws each side of an outline as one straight strip, and a long one sinks into the land between its
+       ends */
+    var ring = []; LAND.forEach(function (a, i) { var b = LAND[(i + 1) % LAND.length], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 10)); for (var t = 0; t < n; t++) ring.push([a[0] + (b[0] - a[0]) * t / n, a[1] + (b[1] - a[1]) * t / n]); });
+    R.site(K.orient(ring, true), { pad: false, halo: .06 });
     return R.finish();
   }
 });

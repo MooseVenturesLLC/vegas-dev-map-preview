@@ -12,7 +12,7 @@
   var LON0 = -115.1725, LAT0 = 36.115, KX = 89900, KY = 111000;
   var REPLACES = { '1483': 'hard-rock-site', '1979': 'ballpark-site' };   // the Guide's plain site models that a development model stands in for
   var MAN = [];
-  try { var x = new XMLHttpRequest(); x.open('GET', HERE + 'models/manifest.json?v=1223095740', false); x.send(); MAN = JSON.parse(x.responseText); }
+  try { var x = new XMLHttpRequest(); x.open('GET', HERE + 'models/manifest.json?v=1223100228', false); x.send(); MAN = JSON.parse(x.responseText); }
   catch (e) { console.error('devmodels: no manifest: ' + e.message); }
   var BY = {}; MAN.forEach(function (m) { BY[m.id] = m; var o = m.offset || [0, 0]; m.clng = m.lng + o[0] / 89900; m.clat = m.lat + o[1] / 111000;   /* where the model really stands: the clearing follows it */
     m.gx = (m.clng - LON0) * KX; m.gy = (m.clat - LAT0) * KY; });
@@ -56,7 +56,7 @@
       var self = this, VM = window.VDMModels, id = it.m.id; it.state = 2; this.loading++;
       function done() { self.loading--; self.build(it); }
       if (VM.has(id)) { done(); return; }
-      var s = document.createElement('script'); s.src = HERE + 'models/' + VM.file(id) + '?v=1223095740'; s.onload = done; s.onerror = function () { self.loading--; it.state = 9; console.warn('devmodels: no file for ' + id); }; document.head.appendChild(s);
+      var s = document.createElement('script'); s.src = HERE + 'models/' + VM.file(id) + '?v=1223100228'; s.onload = done; s.onerror = function () { self.loading--; it.state = 9; console.warn('devmodels: no file for ' + id); }; document.head.appendChild(s);
     },
     build: function (it) {
       var ctx = this.ctx, m = it.m, again = !!it.masked, r = window.VDMModels.build(m.id, { id: m.id, name: m.name, category: m.category, status: m.status, description: m.description });
@@ -76,6 +76,9 @@
       // extra outlines a model declares itself (r.masks: rings in the model's own metres, [east, north], e.g. a lagoon it draws): plants, lots and the general city keep off them, whatever `clear` is
       if (!again && !m.inGuide && r.masks && r.masks.length) { try { r.group.updateMatrixWorld(true); var v4 = new ctx.THREE.Vector3();
         r.masks.forEach(function (ring) { if (ring && ring.length > 2) ctx.mask.add(ring.map(function (q) { v4.set(q[0], 0, -q[1]).applyMatrix4(r.group.matrixWorld); var g = ctx.geo.toLngLat(v4.x, v4.z); return [g.lng, g.lat]; }), 'dev-site'); }); } catch (e) { console.error('devmodels: masks of ' + m.id + ': ' + e.message); } }
+      // a model's own plants-only clearings (r.plants: rings like r.masks): nothing grows there, but the city stays and the far ground is NOT lowered (a plaza or a yard on a site larger than 3 hectares; the map chat, 2026-12-23)
+      if (!again && !m.inGuide && r.plants && r.plants.length) { try { r.group.updateMatrixWorld(true); var v6 = new ctx.THREE.Vector3();
+        r.plants.forEach(function (ring) { if (ring && ring.length > 2) ctx.mask.add(ring.map(function (q) { v6.set(q[0], 0, -q[1]).applyMatrix4(r.group.matrixWorld); var g = ctx.geo.toLngLat(v6.x, v6.z); return [g.lng, g.lat]; }), 'plants'); }); } catch (e) { console.error('devmodels: plants of ' + m.id + ': ' + e.message); } }
       // where the model really stands and how tall it is (it may be away from the record's map point): labels, the beam and the camera use this
       try { r.group.updateMatrixWorld(true); var bx = new ctx.THREE.Box3(); r.group.traverse(function (o) { if (o.isMesh && o.userData.casts && o.geometry) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); bx.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld)); } });
         if (!bx.isEmpty()) { var cx = (bx.min.x + bx.max.x) / 2, cz = (bx.min.z + bx.max.z) / 2, g2 = ctx.geo.toLngLat(cx, cz); it.at = [g2.lng, g2.lat]; it.h = Math.max(12, bx.max.y - bx.min.y); } } catch (e) {}

@@ -34,10 +34,11 @@ VDMModels.define('2022', {
     var PI = Math.PI;
     /* ---------------- looks (daylight albedos read from the rendering) ---------------- */
     /* the gravel's tone: a warm grey stone mulch (GRAV), brought to the map's own desert ground (LAND, its colour read back by the
-       scene probe beside the site: albedo about .33 / .22 / .13) over the outer 40 m, so the graded ground fades into the land */
-    var GRAV = [92, 85, 78], LAND = [86, 66, 48], OLD = [129, 128, 124];
+       scene probe beside the site: albedo about .33 / .22 / .13) over the outer 80 m or so, in an uneven line, so the graded ground fades into the land. 2026-12-23: LAND was
+       (86, 66, 48) and came out more orange and lighter than the desert beside it on the map's own picture; both tones brought down */
+    var GRAV = [85, 78, 71], LAND = [72, 58, 47], OLD = [129, 128, 124];
     function hx(c) { return '#' + c.map(function (v) { v = Math.max(0, Math.min(255, Math.round(v))); return (v < 16 ? '0' : '') + v.toString(16); }).join(''); }
-    function landT(x, y) { return sm((edgeDist(x, y) + 7 * Math.sin(x * .05) + 5 * Math.sin(y * .07 + 1) - 4) / 40); }
+    function landT(x, y) { return sm((edgeDist(x, y) + 13 * Math.sin(x * .037 + 1.2 * Math.sin(y * .021)) + 9 * Math.sin(y * .053 + 1) - 14) / 74); }
     function groundRGB(x, y) { var t = landT(x, y); return [0, 1, 2].map(function (k) { return LAND[k] + (GRAV[k] - LAND[k]) * t; }); }
     // a tone given against the old grey (#81807c), moved onto the ground's own tone at (x, y), in 4 steps so the looks stay few
     function shiftHex(old, x, y, q) { q = q || 4; var o = [1, 3, 5].map(function (i) { return parseInt(old.substr(i, 2), 16); }), t = x == null ? 1 : Math.round(landT(x, y) * q) / q;

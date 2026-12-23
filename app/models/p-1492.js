@@ -67,9 +67,9 @@ VDMModels.define('1492', {
     office(-220, 55, -1, -1); office(-220, -85, -1, 1);
     R.parkingLot(K.rect(-192, -15, 40, 100, 0), { lamp: 30 });
 
-    /* ---- the park's own service road and entry (Goodsprings Road and the freeway are the city's) ---- */
+    /* ---- the park's own service road (Goodsprings Road and the freeway are the city's: the road drawn here along x = -90 lay on top of
+       Goodsprings Road and was taken out, the map's own road is the way in) ---- */
     R.road([[-610, -145], [630, -145]], 13, { lanes: 2, lamps: 45, light: '#ffd2a0' });
-    R.road([[-90, 170], [-90, -145]], 13, { lanes: 2, lamps: 45, light: '#ffd2a0' });
     R.treeRow([[-590, -162], [610, -162]], 22, 'tree', { h: 5.5, color: '#5a6438' });
 
     R.site(K.rect(0, 0, 1270, 330, 0), { feather: 30 });

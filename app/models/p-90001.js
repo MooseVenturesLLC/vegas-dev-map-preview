@@ -28,7 +28,8 @@ VDMModels.define('90001', {
     'east side up to the Sunset Road exit, and the Sunset Road ramp a second lane; lights along the new ramp. The ramp\'s ' +
     'line and its bridge follow the map data, which marks them as under construction. Assumed: the heights (deck 6.2 m ' +
     'over the on-ramp; the ramp stays at grade where it passes under the existing flyover to the eastbound I-215), a single-span bridge on sandstone-tinted abutments, desert-landscaped slopes in the rust colour ' +
-    'of the county\'s plan, the lights; the George Crockett Road realignment is left to the map\'s own road layer.',
+    'of the county\'s plan, the lights; the George Crockett Road realignment is left to the map\'s own road layer. The ' +
+    'county\'s exhibit draws the ramp close along the long building south of Pilot Road, as here.',
   build: function (K, info) {
     var R = K.begin(info, { color: '#f2f4ff', material: 'precast' });
     var OX = -105, OY = -440;
@@ -43,13 +44,15 @@ VDMModels.define('90001', {
         out.push({ x: a[0] + dx * f, y: a[1] + dy * f, nx: -dy / l, ny: dx / l, t: k / n }); }
       return out;
     }
+    // a point every 11 m or so along a road line, so it lies on the land between its corners
+    function dens(pts) { var o = [pts[0]]; for (var m = 1; m < pts.length; m++) { var A = pts[m - 1], B = pts[m], c = Math.max(1, Math.round(Math.hypot(B[0] - A[0], B[1] - A[1]) / 11)); for (var q = 1; q <= c; q++) o.push([A[0] + (B[0] - A[0]) * q / c, A[1] + (B[1] - A[1]) * q / c]); } return o; }
     function smooth(a, b) { return function (t) { var e = Math.max(0, Math.min(1, (t - a) / (b - a))); return e * e * (3 - 2 * e); }; }
 
     /* ---- the new ramp (map data: under construction, "Sunset Road"; the bridge where it crosses the Terminal 3 link) ---- */
     var ramp = line([[-201, -606], [-149, -507], [-110, -441], [-97, -419], [-85, -397], [-73, -362], [-69, -339], [-67, -317], [-63, -267], [-59, -243], [-54, -224], [-26, -121], [3, 10]]);
     var DH = 6.2, up = smooth(.155, .265), dn = smooth(.4, .56), hf = function (t) { return DH * up(t) * (1 - dn(t)); }, SP = [.268, .37];
     var S = samp(ramp, 60), hw = 3.9;
-    R.ribbon(ramp, hw * 2, function (t) { return hf(t) + .12; }, R.L.road(1, hw, 0));
+    R.ribbon(dens(ramp), hw * 2, function (t) { return hf(t) + .12; }, R.L.road(1, hw, 0));
     [1, -1].forEach(function (sd) {
       R.surface(function (s, t) { var q = S[Math.round(s * 60)]; return [q.x + q.nx * sd * (hw + .2), q.y + q.ny * sd * (hw + .2), hf(q.t) + .12 + t * 1.05]; }, 60, 1, Lc, { both: true });
       R.surface(function (s, t) { var q = S[Math.round(s * 60)], h = hf(q.t), span = q.t > SP[0] && q.t < SP[1], run = span ? .05 : Math.max(.5, h * (sd > 0 ? .25 : 1.6));
@@ -68,16 +71,19 @@ VDMModels.define('90001', {
 
     /* ---- the Connector's fourth lane, east side, from the on-ramp's merge to the Sunset Road exit (Area 2) ---- */
     var ac = line([[-52, -159], [-36, -111], [3, 10], [88, 272]]);
-    R.ribbon(R.sidePts(ac, -9.2), 3.8, .13, R.L.road(1, 1.9, 0));
-    R.ribbon(R.sidePts(ac, -11.4), .5, .9, Lc);
+    R.ribbon(R.sidePts(dens(ac), -9.2), 3.8, .13, R.L.road(1, 1.9, 0));
+    R.ribbon(R.sidePts(dens(ac), -11.4), .5, .9, Lc);
     /* ---- the Sunset Road ramp's second lane (Area 3), on its outer side ---- */
     var su = line([[88, 272], [122, 337], [135, 366], [151, 389], [169, 407], [190, 419], [211, 426], [241, 430], [300, 430]]);
-    R.ribbon(R.sidePts(su, -4.2), 3.8, .13, R.L.road(1, 1.9, 0));
-    R.ribbon(R.sidePts(su, -6.3), .5, .9, Lc);
+    R.ribbon(R.sidePts(dens(su), -4.2), 3.8, .13, R.L.road(1, 1.9, 0));
+    R.ribbon(R.sidePts(dens(su), -6.3), .5, .9, Lc);
 
-    /* ---- the site: a band round the new ramp and the widened lanes ---- */
-    var band = R.sidePts(ramp, 22).concat(R.sidePts(ramp, -26).reverse());
-    R.site(K.orient(K.clean(band), true), { pad: false, halo: .06 });
+    /* ---- the site: a narrow band round the new ramp itself, with the slope of its raised part; a point every 11 m, so the line lies
+       on the land. Kept under 3 hectares on purpose: the map then keeps its trees off the band (modules/devmodels.js, "plants-only
+       mask") and leaves the ground, the freeway and the buildings beside it as they are. ---- */
+    var west = [], east = [];
+    S.forEach(function (q) { var e = hw + 3.4 + Math.min(10, hf(q.t) * 1.6); west.push([q.x + q.nx * (hw + 3), q.y + q.ny * (hw + 3)]); east.push([q.x - q.nx * e, q.y - q.ny * e]); });
+    R.site(K.orient(K.clean(west.concat(east.reverse())), true), { pad: false, halo: .06 });
     return R.finish();
   }
 });

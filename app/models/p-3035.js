@@ -4,7 +4,7 @@
    transmission line between the proposed Arida Substation and the existing Mohave Substation near Laughlin" (the BLM's draft
    assessment as quoted by the Desert Tortoise Council, 2022-03-29). No layout, no outline of the 4,000 acres. */
 (function () {
-/* THE PLACEHOLDER (one kind for the whole map; the same code as p-3231.js and p-90006.js, with one addition: rotDeg, the
+/* THE PLACEHOLDER (one kind for the whole map; the same code as p-3231.js and p-90006.js, except the flat field, see vdmFlat, and with one addition: rotDeg, the
    model's own rot, so the faces toward the low sun are found in true map directions): a clean massing in a quiet
    blue-grey tone, matte; faint lines at the heights the record supports; a thin line of light in the category colour round
    the roof edge; the dashed site outline. No facade, windows or signs: it does not pretend to be the design. */
@@ -15,7 +15,7 @@ function vdmPlaceholder(R, K, ring, H, floors, rotDeg) {
     var a = ring[i], b = ring[(i + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, nx = dy / l, ny = -dx / l;
     var lit = nx * sun[0] + ny * sun[1];
     var alb = lit > .2 ? '#62758a' : (lit > -.2 ? '#6e7c8c' : '#83878c');
-    R.walls([a, b], 0, H, R.L.mat(alb, .002), 0, 0, true);
+    R.walls([a, b], -5, H, R.L.mat(alb, .002), 0, 0, true);
     for (j = 0; j < floors.length; j++) { var o = .06; R.member([a[0] + nx * o, a[1] + ny * o, floors[j]], [b[0] + nx * o, b[1] + ny * o, floors[j]], .08, .12, lineL); }
     R.member([a[0], a[1], H], [b[0], b[1], H], .45, .45, R.L.light(R.cat, 1.4));
   }
@@ -23,9 +23,19 @@ function vdmPlaceholder(R, K, ring, H, floors, rotDeg) {
 }
 /* flat ground the project paves or fills (an apron, a yard, a module field), in a darker shade of the same quiet tone, with the category
    light round its edge; and a mast at a published height (a power line structure), in the same tone */
-function vdmFlat(R, K, ring, h) {
-  R.pad(ring, { color: '#3c434c', feather: 3, alpha: .9 });                 // lies on the ground, whatever its slope
-  for (var i = 0; i < ring.length; i++) { var a = ring[i], b = ring[(i + 1) % ring.length]; R.member([a[0], a[1], h], [b[0], b[1], h], .35, .35, R.L.light(R.cat, 1.2)); }
+/* the field is a rectangle w x d round (cx, cy), laid in squares of about st metres that each follow the land, as in p-2052.js (one flat
+   sheet let every rise of the desert come up through it): solid, half a metre up, dark on purpose, because the evening sun lifts it.
+   Its sides go 5 m down: the map draws its own land 4 m lower inside a cleared site. Nothing here is higher than half a metre, or the
+   placer would no longer move it the whole way with the land */
+function vdmDens(ring, st) { var o = []; ring.forEach(function (a, i) { var b = ring[(i + 1) % ring.length], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / st)); for (var t = 0; t < n; t++) o.push([a[0] + (b[0] - a[0]) * t / n, a[1] + (b[1] - a[1]) * t / n]); }); return o; }
+function vdmFlat(R, K, cx, cy, w, d, st) {
+  var nx = Math.ceil(w / st), ny = Math.ceil(d / st), id = [], L = R.L.mat('#282d34', .002), i, j, x, y, k;
+  for (j = 0; j <= ny; j++) for (i = 0; i <= nx; i++) { x = cx - w / 2 + w * i / nx; y = cy - d / 2 + d * j / ny; id.push(R.M.v(x, .5, y, 0, 1, 0, x, y, L)); }
+  for (j = 0; j < ny; j++) for (i = 0; i < nx; i++) { k = j * (nx + 1) + i; R.M.quad(id[k], id[k + 1], id[k + nx + 2], id[k + nx + 1], 0, 1, 0); }
+  var ring = vdmDens(K.rect(cx, cy, w, d, 0), st), out = vdmDens(K.rect(cx, cy, w + 1.2, d + 1.2, 0), st);
+  if (out.length !== ring.length) out = K.offset(ring, -.6);
+  R.band(out, ring, .5, .5, R.L.light(R.cat, 1.2));                          // the thin line of light round the edge
+  R.walls(out, -5, .5, L, 0);
 }
 function vdmMast(R, x, y, h) {
   R.member([x, y, 0], [x, y, h], 1.4, 1.4, R.L.mat('#6e7c8c', .002));
@@ -46,12 +56,16 @@ VDMModels.define('3035', {
     'north-east. Assumed: every position and the part of the land shown.',
   build: function (K, info) {
     var R = K.begin(info, { color: '#f4f6ff', material: 'precast' });
-    vdmFlat(R, K, K.rect(-310, 206, 920, 800, 0), .3);
+    vdmFlat(R, K, -310, 206, 920, 800, 29);          // squares of about 29 m: the field is very large, and smaller ones would cost too much
     vdmPlaceholder(R, K, K.rect(220, -20, 60, 40, 0), 4, [], 0);
     var la = 35 * Math.PI / 180;
     for (var t = 0; t < 3; t++) vdmMast(R, 290 + Math.cos(la) * t * 300, 10 + Math.sin(la) * t * 300, 61);
-    R.site(K.rect(-240, 205, 1100, 850, 0), { feather: 30 });
-    return R.finish();
+    /* sides in halves: the kit leaves the dashes out of a side longer than 700 m, so this outline had none. No soft tint: one flat sheet
+       of it would cut through the field */
+    R.site(vdmDens(K.rect(-240, 205, 1100, 850, 0), 600), { pad: false });
+    var out = R.finish();
+    out.plants = [K.rect(-310, 206, 924, 804, 0)];   // no desert plants on the field
+    return out;
   }
 });
 })();

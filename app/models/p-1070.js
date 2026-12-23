@@ -30,7 +30,10 @@ VDMModels.define('1070', {
     'pavilion and canopy sizes (scaled from the renderings), the finished garage height (seven storeys, the 2020 plans). Round of 2026-12-22: the arroyo\'s slopes ' +
     'redrawn from the aerial and entrance renderings as low stepped beds (1.1 and 2.2 m, rust stone faces) under dense ' +
     'desert planting on brown mulch, with paved paths and yellow escalator flights down to the plaza, instead of one ' +
-    '4.2 m raised deck; the plaza islands planted densely; the plant counts and step heights are assumed.',
+    '4.2 m raised deck; the plaza islands planted densely; the plant counts and step heights are assumed. Round of 2026-12-23: the block lies on the ' +
+    'land. The model lays its own bare ground over the whole block, the garden\'s outer side comes down to it as a planted bank, ' +
+    'and the plaza, the drop-off loop, its road, the paths and the car park follow it; the access road and a footpath beside it ' +
+    'now run through the garden to the plaza (assumed).',
   build: function (K, info) {
     var R = K.begin(info, { color: '#fff2e2', material: { glass: '#4a5a66', coat: .3, light: '#fff2e2', stone: '#d9d4cb', podium: '#cfcac0' } });
     var uc = R.status === 'uc', lite = !!(K.cfg && K.cfg.lite), i, j, k;
@@ -74,7 +77,7 @@ VDMModels.define('1070', {
       R.box(GX - GW / 2 - 8, GY + 40, 0, 1.2, 1.2, 2.3, 0, R.L.paint('#2a5a9a', .03), R.L.paint('#2a5a9a', .03));
     } else {
       var gTop = 7 * LV;
-      R.tower(gar, gTop, { facade: 'parking', kind: 'parking', parapet: 1.1, crown: 0, plant: 0, roof: 'none' });
+      R.tower([0, 1, 2, 3].reduce(function (o, e) { var A = gar[e], B = gar[(e + 1) % 4]; for (var t = 0; t < 8; t++) o.push([A[0] + (B[0] - A[0]) * t / 8, A[1] + (B[1] - A[1]) * t / 8]); return o; }, []), gTop, { facade: 'parking', kind: 'parking', parapet: 1.1, crown: 0, plant: 0, roof: 'none' });
       R.cap(K.offset(gar, .45), [], gTop, R.L.decktop(K.mainDir(gar)));
       for (i = 0; i < 6; i++) for (j = 0; j < 2; j++) R.box(95 + i * 32, 185 + j * 40, gTop + 3.2, 26, 12, .35, 0, R.L.mat('steel'), R.L.solar());
       [[70, 160], [280, 250]].forEach(function (q) { R.tower(K.rect(q[0], q[1], 9, 14, 0), gTop + 4, { facade: 'glass', lit: .7, crown: 0, parapet: .6, plant: 0 }); });
@@ -140,6 +143,31 @@ VDMModels.define('1070', {
           for (var a = 0; a <= 8; a++) { var t = av - PI / 3 + a / 8 * 2 * PI / 3; o.push([vx + Math.cos(t) * rc, vy + Math.sin(t) * rc]); } }
         return o; }
       var pavA = { x: -95, y: -30, r: 36, rot: -PI / 2 }, pavB = { x: -190, y: 40, r: 27, rot: PI / 2 };
+      /* ---- lying on the land. The placer (modules/devmodels.js, seat) moves every point lower than half a metre to the land under
+         it, but only at its corners: a long flat piece spans the dips between them. So every low piece is cut along the squares
+         of the elevation data itself (one zoom 13 pixel, about 15.4 m; the land is straight between their lines), and long low
+         walls and strips get a point every 12 m. Low = under LOW metres; roofs and floors above it are drawn as before. ---- */
+      var LAT = 36.054091, LNG = -115.176529, N13 = 2097152, CW = 360 / N13 * 111320 * Math.cos(LAT * PI / 180), LOW = 2.6;
+      var gx0 = (LNG + 180) / 360 * N13 - .5, gy0 = (1 - Math.log(Math.tan(LAT * PI / 180) + 1 / Math.cos(LAT * PI / 180)) / PI) / 2 * N13 - .5, FX = gx0 - Math.floor(gx0), FY = gy0 - Math.floor(gy0);
+      function gX(i) { return (i - FX) * CW; } function gY(j) { return (j + FY) * CW; }   // the lines of the squares, local metres
+      function cutHalf(q, a, v, sg) { var o = []; for (var m = 0; m < q.length; m++) { var A = q[m], B = q[(m + 1) % q.length], da = (A[a] - v) * sg, db = (B[a] - v) * sg;
+        if (da >= 0) o.push(A); if ((da > 0 && db < 0) || (da < 0 && db > 0)) { var f = da / (da - db); o.push([A[0] + (B[0] - A[0]) * f, A[1] + (B[1] - A[1]) * f]); } } return o; }
+      function lay(ring, holes, y, L) { var M = R.M; K.triangulate(ring, holes || []).forEach(function (t) {
+        var xs = t.map(function (p) { return p[0]; }), ys = t.map(function (p) { return p[1]; });
+        var i0 = Math.floor(Math.min.apply(null, xs) / CW + FX), i1 = Math.ceil(Math.max.apply(null, xs) / CW + FX), j0 = Math.floor(Math.min.apply(null, ys) / CW - FY), j1 = Math.ceil(Math.max.apply(null, ys) / CW - FY);
+        for (var a = i0; a < i1; a++) { var col = cutHalf(cutHalf(t, 0, gX(a), 1), 0, gX(a + 1), -1); if (col.length < 3) continue;
+          for (var b = j0; b < j1; b++) { var q = K.clean(cutHalf(cutHalf(col, 1, gY(b), 1), 1, gY(b + 1), -1)); if (!q) continue;
+            var id = q.map(function (p) { return M.v(p[0], y, p[1], 0, 1, 0, p[0], p[1], L); }); for (var m = 1; m + 1 < id.length; m++) M.tri(id[0], id[m], id[m + 1], 0, 1, 0); } } }); }
+      function dens(pts, closed, st) { var o = [], n = pts.length; for (var m = 0; m < (closed ? n : n - 1); m++) { var A = pts[m], B = pts[(m + 1) % n], c = Math.max(1, Math.ceil(Math.hypot(B[0] - A[0], B[1] - A[1]) / (st || 12)));
+        for (var t = 0; t < c; t++) o.push([A[0] + (B[0] - A[0]) * t / c, A[1] + (B[1] - A[1]) * t / c]); } if (!closed) o.push(pts[n - 1]); return o; }
+      var cap0 = R.cap, walls0 = R.walls, ribbon0 = R.ribbon, band0 = R.band;
+      R.cap = function (ring, holes, y, L, down) { if (down || y > LOW) cap0(ring, holes, y, L, down); else lay(ring, holes, y, L); };
+      R.walls = function (ring, y0, y1, L, vB, u0, open) { return walls0(y0 > .5 || y1 > LOW ? ring : dens(ring, !open), y0, y1, L, vB, u0, open); };
+      R.ribbon = function (pts, w, h, L, o) { return ribbon0(typeof h === 'number' && h <= LOW ? dens(pts, false) : pts, w, h, L, o); };
+      R.band = function (ra, rb, ya, yb, L, m) { if (ya > LOW || yb > LOW) return band0(ra, rb, ya, yb, L, m); var a = [], b = [], n = ra.length;
+        for (var e = 0; e < n; e++) { var f = (e + 1) % n, c = Math.max(1, Math.ceil(Math.hypot(ra[f][0] - ra[e][0], ra[f][1] - ra[e][1]) / 12));
+          for (var t = 0; t < c; t++) { a.push([ra[e][0] + (ra[f][0] - ra[e][0]) * t / c, ra[e][1] + (ra[f][1] - ra[e][1]) * t / c]); b.push([rb[e][0] + (rb[f][0] - rb[e][0]) * t / c, rb[e][1] + (rb[f][1] - rb[e][1]) * t / c]); } }
+        return band0(a, b, ya, yb, L, m); };
       var plaza = [[-260, -140], [-20, -150], [10, -60], [-40, 60], [-150, 110], [-250, 90]];
       R.paving(K.orient(plaza, true), { color: '#c4baa8', size: 1.2 });
       // planted islands in the plaza (the rendering's desert gardens): low stone kerbs, gravel, shrubs and small trees
@@ -152,24 +180,37 @@ VDMModels.define('1070', {
       /* the arroyo's planted slopes (the aerial and entrance renderings): not one raised deck but low stepped beds rising
          away from the sunken plaza, each step faced in rust stone, the tops dense desert planting on red-brown mulch (shrubs,
          grasses, small trees), cut by pale paved paths and yellow escalator flights down to the plaza */
-      var ter = [[[-260, -140], [-270, -205], [60, -230], [-20, -150]], [[10, -60], [-20, -150], [60, -230], [80, -40]],
-        [[-40, 60], [10, -60], [80, -40], [40, 120]], [[-150, 110], [-40, 60], [40, 120], [-120, 180]]];
+      var GI = [[-260, -140], [-20, -150], [10, -60], [-40, 60], [-150, 110]], GO = [[-270, -205], [60, -230], [80, -40], [40, 120], [-120, 180]];   // the garden's side toward the plaza, and its outer side
+      function mix(A, B, t) { return [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t]; }
+      // the beds, each from the plaza's edge (two points) to the outer edge (two points); the first is parted where the access road passes
+      var beds = [[GI[0], mix(GI[0], GI[1], .229), mix(GO[0], GO[1], .1606), GO[0]], [mix(GI[0], GI[1], .3208), GI[1], GO[1], mix(GO[0], GO[1], .2273)],
+        [GI[1], GI[2], GO[2], GO[1]], [GI[2], GI[3], GO[3], GO[2]], [GI[3], GI[4], GO[4], GO[3]]];
+      var ends = [[0, 0], [0, 1], [1, 0], [4, 1]];   // the sides of a bed that stand open: [bed, 0 its first side | 1 its second]
       var Lrust = R.L.stoneBlock('#8a6248'), Lmulch = R.L.concrete(.01, '#665a48'), Lmulch2 = R.L.concrete(.01, '#74644e'), shrubC = ['#4f5f34', '#5a6b3a', '#66703f', '#47562f', '#76784a'];
+      var BT = 1.1, BW = 11;   // the bed's height over the land and the width of the bank that brings its outer side down to the land
+      // a small desert tree with fewer sides than the kit's
+      function dtree(x, y, h, r, y0, c) { R.cyl(x, y, .16 * h / 7, y0, y0 + h * .5, 3, R.L.paint('#4a3a2c', .01)); R.lathe(x, y, [[r * .35, y0 + h * .36], [r, y0 + h * .62], [r * .6, y0 + h * .9], [.05, y0 + h]], 6, R.L.leaf(c), R.rand() * TAU); }
       function shrub(x, y, y0, h, r, c) { R.lathe(x, y, [[r * .8, y0], [r, y0 + h * .4], [.05, y0 + h]], 4, R.L.leaf(c), R.rand() * TAU); }
-      ter.forEach(function (q, n) { var r0 = K.orient(q, true), c0 = K.centroid(r0);
-        // two steps: the outer bed 1.1 m, the inner one (pulled toward the far side, away from the plaza) 2.2 m
-        var r1 = r0.map(function (p) { return [c0[0] + (p[0] - c0[0]) * .62 + (c0[0] - pavA.x) * .1, c0[1] + (p[1] - c0[1]) * .62 + (c0[1] - pavA.y) * .1]; });
-        [[r0, 1.1, Lmulch2], [r1, 2.2, Lmulch]].forEach(function (st) { R.walls(st[0], 0, st[1], Lrust, 0); R.cap(st[0], [], st[1], st[2]); });
-        var bb = K.obb(r0);
-        for (var t = 0; t < 260; t++) { var tx2 = bb.cx + (R.rand() - .5) * bb.w * .96, ty2 = bb.cy + (R.rand() - .5) * bb.d * .96; if (!K.inRing([tx2, ty2], r0)) continue;
-          var y0 = K.inRing([tx2, ty2], r1) ? 2.2 : 1.1, c = shrubC[t % 5];
-          if (t % 10 === 0) R.tree(tx2, ty2, { h: 4.5 + R.rand() * 3, r: 2.4 + R.rand() * 1.6, y0: y0, color: c });
+      beds.forEach(function (q, n) { var la = Math.hypot(q[3][0] - q[0][0], q[3][1] - q[0][1]), lb = Math.hypot(q[2][0] - q[1][0], q[2][1] - q[1][1]);
+        var ma = mix(q[3], q[0], BW / la), mb = mix(q[2], q[1], BW / lb), top = K.orient([q[0], q[1], mb, ma], true), c0 = K.centroid(top), all = K.orient(q, true);
+        R.cap(top, [], BT, Lmulch2);
+        R.walls([q[1], q[0]], -.3, BT, Lrust, 0, 0, true);                                       // the stone face toward the plaza
+        R.surface(function (s, t) { var A = mix(q[3], q[2], s), B = mix(ma, mb, s), P = mix(A, B, t); return [P[0], P[1], -.3 + (BT + .3) * t]; }, Math.ceil(Math.hypot(q[2][0] - q[3][0], q[2][1] - q[3][1]) / 12), 2, Lmulch2, { from: [c0[0], c0[1], -60] });   // the bank
+        // a second step 1.1 m higher, pulled toward the far side, away from the plaza (not on the small bed west of the road)
+        var r1 = n ? top.map(function (p) { return [c0[0] + (p[0] - c0[0]) * .66 + (c0[0] - pavA.x) * .05, c0[1] + (p[1] - c0[1]) * .66 + (c0[1] - pavA.y) * .05]; }) : null;
+        if (r1) { R.walls(r1, BT - .2, 2 * BT, Lrust, BT - .2); R.cap(r1, [], 2 * BT, Lmulch); }
+        var bb = K.obb(all), many = n ? 180 : 32;
+        for (var t = 0; t < many; t++) { var tx2 = bb.cx + (R.rand() - .5) * bb.w * .96, ty2 = bb.cy + (R.rand() - .5) * bb.d * .96; if (!K.inRing([tx2, ty2], all)) continue;
+          var y0 = r1 && K.inRing([tx2, ty2], r1) ? 2 * BT : K.inRing([tx2, ty2], top) ? BT : .3, c = shrubC[t % 5];
+          if (t % 10 === 0) dtree(tx2, ty2, 4.5 + R.rand() * 3, 2.4 + R.rand() * 1.6, y0, c);
           else shrub(tx2, ty2, y0, 1.0 + R.rand() * 1.4, .9 + R.rand() * 1.0, c); }
+        if (!n) return;
         // a paved path up through the slope and a yellow escalator flight at its foot
-        var a = r0[n % 4], b = r0[(n + 2) % 4], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], far = [m[0] + (c0[0] - m[0]) * 1.6, m[1] + (c0[1] - m[1]) * 1.6];
-        var dir = Math.atan2(far[1] - m[1], far[0] - m[0]);
-        R.ribbon([[m[0], m[1]], far], 5, 2.25, R.L.paving('#cfc6b4', .6));
+        var m = mix(q[0], q[1], .5), far = mix(m, c0, 1.35), dir = Math.atan2(far[1] - m[1], far[0] - m[0]);
+        R.ribbon([m, far], 5, 2 * BT + .05, R.L.paving('#cfc6b4', .6));
         R.box(m[0] + Math.cos(dir) * 4, m[1] + Math.sin(dir) * 4, 0, 9, 5.4, 2.2, dir, Lyel, R.L.paint('#d8d2c4', .03)); });
+      ends.forEach(function (e) { var q = beds[e[0]], I = e[1] ? q[1] : q[0], O = e[1] ? q[2] : q[3], l = Math.hypot(O[0] - I[0], O[1] - I[1]), n = Math.ceil((l - BW) / 12), c = K.centroid(q), prev = null;
+        for (var t = 0; t <= n + 1; t++) { var P = t > n ? O : mix(I, O, (l - BW) / l * t / n), h = t > n ? -.28 : BT; if (prev) R.facePoly([[prev[0], -.3], [P, -.3], [P, h], [prev[0], prev[1]]], Lrust, { from: [c[0], c[1], .4] }); prev = [P, h]; } });
       // the pavilions: continuous glazing under rounded triangular roofs; a slightly domed metal top, a white edge, a timber
       // soffit, a skylight; gold columns; yellow escalator portals
       [pavA, pavB].forEach(function (p, n) {
@@ -199,14 +240,14 @@ VDMModels.define('1070', {
       [[-20, -170], [-200, 130], [60, 80], [-300, -60]].forEach(function (t) { R.box(t[0], t[1], 0, 4, 1.4, 16, PI / 2, Lyel, Lyel);
         R.sign(t[0] + .72, t[1], 3, 12, 2.6, PI / 2, { name: 'brightline', mixed: true, style: 'painted', albedo: '#f4f2ec', turn: 90 }); });
       // the rest of the block: desert planting on gravel, paths
-      R.pad(K.orient(SITE, true), { color: '#b6a084', feather: 12 });
       for (i = 0; i < 90; i++) { var lx = -320 + R.rand() * 660, ly = -470 + R.rand() * 600; if (lx < 40 && ly > -160 && ly < 120) continue; if (lx > 60 && ly > 140) continue; if (lx < -270) continue;
-        R.tree(lx, ly, { h: 3 + R.rand() * 4, r: 1.5 + R.rand() * 1.5, color: R.rand() < .5 ? '#6a7044' : '#7c7a4e' }); }
-      R.paving([[-200, -160], [-188, -166], [-110, -264], [-120, -256]], { color: '#c8bfae', size: .6, kerb: false });
+        if (Math.hypot(lx + 220, (ly + 300) * 1.3) < 58 || (lx < -178 && ly > -345 && ly < -140)) continue;   // off the loop and its road
+        dtree(lx, ly, 3 + R.rand() * 4, 1.5 + R.rand() * 1.5, 0, R.rand() < .5 ? '#6a7044' : '#7c7a4e'); }
+      R.ribbon([[-207, -262], [-186, -143]], 4, .12, R.L.paving('#c8bfae', .6));   // the footpath, beside the access road
       // the drop-off loop in the south-west, a bus lane, the surface car park north of the plaza with shade canopies
       var loop = []; for (i = 0; i <= 32; i++) { var a2 = i / 32 * TAU; loop.push([-220 + Math.cos(a2) * 46, -300 + Math.sin(a2) * 34]); }
-      R.road(loop, 10, { lanes: 0 }); R.grass(K.circle(-220, -300, 36, 24).map(function (p) { return [p[0], -300 + (p[1] + 300) * .72]; }), [], .15, '#5f6440');
-      R.road([[-220, -266], [-200, -160]], 10, { lanes: 2 });
+      R.road(loop, 10, { lanes: 0 }); R.grass(K.circle(-220, -300, 36, 24).map(function (p) { return [p[0], -300 + (p[1] + 300) * .72]; }), [], .12, '#5f6440');
+      R.road([[-220, -266], [-197, -143.5]], 10, { lanes: 2 });
       R.parkingLot([[-150, 150], [50, 150], [50, 290], [-150, 290]], { lamp: 34 });
       for (i = 0; i < 4; i++) R.box(-50, 172 + i * 34, 4, 180, 8, .3, 0, R.L.mat('steel'), R.L.solar());
 
@@ -234,7 +275,36 @@ VDMModels.define('1070', {
         for (i = 0; i < 8; i++) { var c0 = t[1] + 13 + i * 26.4; R.box(tx, c0, .9, 3.0, 25.6, 3.6, 0, Lb, R.L.paint('#d4d4d2', .03));
           R.box(tx, c0, 1.1, 3.04, 25, .45, 0, Lyel, Lyel); [-1, 1].forEach(function (sd) { R.box(tx + sd * 1.52, c0, 2.6, .04, 22, .9, 0, R.L.light('#fff0dc', .5)); }); }
         R.box(tx, t[1] + 1.5, .9, 2.9, 3, 3.2, 0, R.L.paint('#1a1c22', .03), R.L.paint('#1a1c22', .03)); });
-      R.site(SITE, { feather: 14 });
+      /* the block's bare ground. The map draws its own land 4 m lower inside a model's cleared site (modules/farview.worker.js: "the
+         far view's ground sinks under the model's own surfaces"), so whatever lay on the land here hung 4 m in the air. This is the
+         model's own surface: one square of the elevation data at a time, a little under everything else, its edge going down under
+         the streets round the block. Tone: the land's, read from the map's picture of this site, softly mottled. */
+      var cover = [K.orient(plaza, true), K.offset(gar, 6), [[-146, 154], [46, 154], [46, 286], [-146, 286]]].concat(beds.map(function (q) { return K.orient(q, true); }));
+      function covered(p) { for (var m = 0; m < cover.length; m++) if (K.inRing(p, cover[m])) return true; return false; }
+      var Lland = R.L.paving('#97806c', .2), X0 = SITE[0][0], Y0s = SITE[0][1], X1 = SITE[2][0], Y1s = SITE[2][1], gi, gj, vid = {};
+      function low(x, y) { var e = Math.min(x - X0, X1 - x, y - Y0s, Y1s - y); return e < 24 ? -.32 : -.1; }
+      function soil(x, y) { var n = .5 * Math.sin(x * .021 + 1.3 * Math.sin(y * .013)) + .32 * Math.sin(y * .037 + 1.1 * Math.sin(x * .017 + 2)) + .22 * Math.sin((x + y) * .061 + .7), k = 1 + .075 * n + .05 * (R.rand() - .5);
+        return Object.assign({}, Lland, { ar: Math.min(1, Lland.ar * k), ag: Math.min(1, Lland.ag * k), ab: Math.min(1, Lland.ab * (k + .02 * n)) }); }
+      function corner(a, b) { var key = a + ',' + b; if (vid[key]) return vid[key]; var x = Math.max(X0, Math.min(X1, gX(a))), y = Math.max(Y0s, Math.min(Y1s, gY(b)));
+        return (vid[key] = [R.M.v(x, low(x, y), y, 0, 1, 0, x, y, soil(x, y)), x, y]); }
+      var ga0 = Math.floor(X0 / CW + FX), ga1 = Math.ceil(X1 / CW + FX), gb0 = Math.floor(Y0s / CW - FY), gb1 = Math.ceil(Y1s / CW - FY);
+      // east of the garden nothing but trees stands on it, so there it is laid in squares twice as wide (the seam shares its corners)
+      var gs = Math.ceil(100 / CW + FX);
+      for (gi = gs; gi < ga1; gi += 2) for (gj = gb0; gj < gb1; gj += 2) { var e0 = Math.min(gi + 2, ga1), e1 = Math.min(gj + 2, gb1);
+        if (covered([gX(gi), gY(gj)]) && covered([gX(e0), gY(gj)]) && covered([gX(e0), gY(e1)]) && covered([gX(gi), gY(e1)])) continue;
+        var f4 = [corner(gi, gj), corner(e0, gj), corner(e0, e1), corner(gi, e1)].concat(gi === gs && e1 - gj > 1 ? [corner(gi, gj + 1)] : []).map(function (c) { return c[0]; });
+        R.M.tri(f4[0], f4[1], f4[2], 0, 1, 0); if (f4.length < 5) R.M.tri(f4[0], f4[2], f4[3], 0, 1, 0); else { R.M.tri(f4[4], f4[2], f4[3], 0, 1, 0); R.M.tri(f4[0], f4[2], f4[4], 0, 1, 0); } }
+      for (gi = ga0; gi < gs; gi++) for (gj = gb0; gj < gb1; gj++) { var cx0 = Math.max(X0, gX(gi)), cx1 = Math.min(X1, gX(gi + 1)), cy0 = Math.max(Y0s, gY(gj)), cyy = Math.min(Y1s, gY(gj + 1));
+        if (covered([cx0, cy0]) && covered([cx1, cy0]) && covered([cx1, cyy]) && covered([cx0, cyy]) && covered([(cx0 + cx1) / 2, (cy0 + cyy) / 2])) continue;
+        R.M.quad(corner(gi, gj)[0], corner(gi + 1, gj)[0], corner(gi + 1, gj + 1)[0], corner(gi, gj + 1)[0], 0, 1, 0); }
+      var rim = dens(K.orient(SITE, true), true, 24), rimO = K.offset(rim, -9);
+      band0(rimO, rim, -4.6, -.34, Lland);
+      // grain and patches over it: the kit's soft ground tint, in squares of about 31 m
+      var tint = new THREE.Color('#a48a70').convertSRGBToLinear(), G2 = R.G;
+      for (gi = ga0 + 1; gi < ga1 - 2; gi += 2) for (gj = gb0 + 1; gj < gb1 - 2; gj += 2) { if (covered([gX(gi + 1), gY(gj + 1)])) continue; var i4 = [[0, 0], [2, 0], [2, 2], [0, 2]].map(function (d) {
+          G2.p.push(gX(gi + d[0]), .12, -gY(gj + d[1])); G2.g.push(tint.r, tint.g, tint.b, .34); G2.q.push(0, 0); G2.m.push(1); return G2.cnt++; }); G2.i.push(i4[0], i4[1], i4[2], i4[0], i4[2], i4[3]); }
+      R.cap = cap0; R.walls = walls0; R.ribbon = ribbon0; R.band = band0;
+      R.site(dens(SITE, true, 24), { pad: false });
     }
 
     var r = R.finish();

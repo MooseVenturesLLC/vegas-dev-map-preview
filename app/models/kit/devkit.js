@@ -2422,17 +2422,24 @@ K.begin = function (info, opts) {
       G.i.push(a0, a1, a2, a0, a2, a3); }
     return ring;
   };
-  /* soft additive line on the ground (a halo under an outline) */
-  R.glowLine = function (pts, w, y, hexc, k, closed) {
+  /* how many pieces a side of l metres is cut into, each at most step long; a side up to a quarter longer than step stays whole (rings
+     that a model already gave a point every 10 to 12 m gain nothing from another cut) */
+  function sideCuts(l, step) { return l <= step * 1.25 ? 1 : Math.ceil(l / step); }
+  /* soft additive line on the ground (a halo under an outline). step (metres, optional): cut every side into pieces of at most that
+     length, end to end without overlap, so it can lie on uneven land (R.site asks for it under a solid outline; roof lines do not) */
+  R.glowLine = function (pts, w, y, hexc, k, closed, step) {
     var col = new T.Color(hexc).convertSRGBToLinear().multiplyScalar(k == null ? .15 : k), G = R.G, hw = w / 2, path = closed ? pts.concat([pts[0]]) : pts;
     for (var i = 0; i < path.length - 1; i++) { var a = path[i], b = path[i + 1], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy); if (l < .05) continue;
       var nx = -dy / l * hw, ny = dx / l * hw, ex = dx / l * hw * .5, ey = dy / l * hw * .5;
-      var i0 = gv(a[0] - ex + nx, y, a[1] - ey + ny, col, 0, 0, -1, 2), i1 = gv(b[0] + ex + nx, y, b[1] + ey + ny, col, 0, 0, -1, 2), i2 = gv(b[0] + ex - nx, y, b[1] + ey - ny, col, 0, 0, 1, 2), i3 = gv(a[0] - ex - nx, y, a[1] - ey - ny, col, 0, 0, 1, 2);
-      G.i.push(i0, i2, i1, i0, i3, i2); }
+      var x0 = a[0] - ex, y0 = a[1] - ey, dX = b[0] + ex - x0, dY = b[1] + ey - y0, c = step > 0 ? sideCuts(l, step) : 1;
+      var i0 = gv(x0 + nx, y, y0 + ny, col, 0, 0, -1, 2), i3 = gv(x0 - nx, y, y0 - ny, col, 0, 0, 1, 2);
+      for (var s = 1; s <= c; s++) { var X = x0 + dX * s / c, Y = y0 + dY * s / c, i1 = gv(X + nx, y, Y + ny, col, 0, 0, -1, 2), i2 = gv(X - nx, y, Y - ny, col, 0, 0, 1, 2);
+        G.i.push(i0, i2, i1, i0, i3, i2); i0 = i1; i3 = i2; } }
   };
   /* the site: a ground pad and a thin glowing outline in the category colour. Under construction: a solid line; planned: a
      dashed line. Status and colour come from info (R.status, R.cat) unless given. o = {status 'uc'|'planned', color, pad
      (true), padColor, feather, width (1.1 m), k (light), dash [7, 5], halo (.12)} */
+  var SITE_STEP = 10;
   R.site = function (shape, o) {
     o = o || {}; var ring = toRing(shape), uc = (o.status || R.realStatus) === 'uc', col = o.color || R.cat, w = o.width || 1.1, y = .2;
     var pu = (o.status || R.status) === 'uc';   // the pad follows the form drawn (a finished design stands on finished ground), the outline the real status
@@ -2441,14 +2448,15 @@ K.begin = function (info, opts) {
     var inner = offset(ring, w / 2), outer = offset(ring, -w / 2);
     for (var i = 0; i < n; i++) { var a = ring[i], b = ring[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
       var ai = inner[i], bi = inner[(i + 1) % n], ao = outer[i], bo = outer[(i + 1) % n];
-      var segs = uc ? [[0, 1]] : [];
+      var segs = [];   // a solid side in pieces of at most 10 m: in one piece a side of 100 to 560 m sank into uneven land and the line broke up
+      if (uc) for (var c = sideCuts(l, SITE_STEP), sc = 0; sc < c; sc++) segs.push([sc / c, (sc + 1) / c]);
       if (!uc) { var s0 = (per - (u % per)) % per - per; for (var d = s0; d < l; d += per) { var t0 = Math.max(0, d) / l, t1 = Math.min(l, d + dash[0]) / l; if (t1 > t0 + .01) segs.push([t0, t1]); } }
       segs.forEach(function (sg) { var P = function (p, q, t) { return [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]; };
         var A = P(ai, bi, sg[0]), B = P(ai, bi, sg[1]), C = P(ao, bo, sg[1]), D = P(ao, bo, sg[0]);
         var q0 = M.v(A[0], y, A[1], 0, 1, 0, 0, 0, L), q1 = M.v(B[0], y, B[1], 0, 1, 0, 1, 0, L), q2 = M.v(C[0], y, C[1], 0, 1, 0, 1, 1, L), q3 = M.v(D[0], y, D[1], 0, 1, 0, 0, 1, L);
         M.quad(q0, q1, q2, q3, 0, 1, 0); });
       u += l; }
-    R.glowLine(ring, o.haloW || 9, .18, col, o.halo == null ? (uc ? .13 : .09) : o.halo, true);
+    R.glowLine(ring, o.haloW || 9, .18, col, o.halo == null ? (uc ? .13 : .09) : o.halo, true, uc ? SITE_STEP : 0);
     R.siteRing = ring; return ring;
   };
 

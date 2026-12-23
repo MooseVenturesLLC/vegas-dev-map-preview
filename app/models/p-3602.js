@@ -25,12 +25,13 @@ VDMModels.define('3602', {
     function arc(t0, t1, ax, ay, n) { var o = []; for (var i = 0; i <= n; i++) o.push(E(t0 + (t1 - t0) * i / n, ax, ay)); return o; }
     var AXW = 116, AYW = 142, HW = 46, LEAN = 7;                 // outer wall at the ground and its lean at the top
     var oA = 62 * D, oB = 118 * D, gB = 152 * D;                 // the open end (north, toward the Strip), the glass wall west of it
-    var Lsh = R.L.shell('#9eaabb', .3, 3.0), Lshd = R.L.shell('#8592a4', .25, 3.0);
+    // the picture's metal is a deep silver-blue; the paler tones used before went white in the low sun
+    var Lsh = R.L.shell('#7b8696', .1, 3.0), Lshd = R.L.shell('#717d8e', .1, 3.0), Lwl = R.L.shell('#5f6c80', .1, 6.0), Lseam = R.L.mat('#434d5c', .002);
 
     /* ---- the pitch and the stands (open on the east side) ---- */
     var FX = 40, FY = 60;                                          // field edge half sizes (pitch 105 x 68 plus run-off)
-    R.cap(arc(0, 2 * PI, FX, FY, 48).slice(0, 48), [], .3, R.L.turf('#3e8c3a', 1.15));
-    R.cap(K.rect(cx, cy, 2 * FX - 6, 2 * FY - 8, 0), [], .32, R.L.turf('#47963f', 1.2));
+    R.cap(arc(0, 2 * PI, FX, FY, 48).slice(0, 48), [], .3, R.L.turf('#4d6032', .3));
+    R.cap(K.rect(cx, cy, 2 * FX - 6, 2 * FY - 8, 0), [], .32, R.L.turf('#586d36', .35));
     var tiers = [[0, .42, 1.2, 15], [.47, .7, 18, 29], [.74, .97, 32, 44]], Ls = R.L.seats('#3a4258', .85, 14);
     function ell(f) { return [FX + (AXW - 4 - FX) * f, FY + (AYW - 4 - FY) * f]; }
     tiers.forEach(function (tr, k) {
@@ -48,7 +49,11 @@ VDMModels.define('3602', {
     R.paving(arc(oA, oB, AXW + 30, AYW + 30, 16).concat(arc(oB, oA, FX, FY, 16)), { color: '#b4aa9a', size: .8, band: 10, kerb: false, y: .08 });
 
     /* ---- the outer walls: silver panels leaning out, the glass wall north of the opening ---- */
-    R.surface(function (s, t) { var th = gB + (oA + 2 * PI - gB) * s, h = 6.5 + (HW - 6.5) * t, p = E(th, AXW + LEAN * t * t, AYW + LEAN * t * t); return [p[0], p[1], h]; }, 60, 4, Lsh, { from: [cx, cy, 20] });
+    R.surface(function (s, t) { var th = gB + (oA + 2 * PI - gB) * s, h = 6.5 + (HW - 6.5) * t, p = E(th, AXW + LEAN * t * t, AYW + LEAN * t * t); return [p[0], p[1], h]; }, 60, 4, Lwl, { from: [cx, cy, 20] });
+    // the tall upright panels of the picture: a dark joint every 6 degrees and one line round the wall a third of the way up
+    var wl = function (th, t) { var p = E(th, AXW + LEAN * t * t + .25, AYW + LEAN * t * t + .25); return [p[0], p[1], 6.5 + (HW - 6.5) * t]; }, wn = 45, wa = oA + 2 * PI - gB;
+    for (var w1 = 1; w1 < wn; w1++) for (var w2 = 0; w2 < 3; w2++) R.member(wl(gB + wa * w1 / wn, w2 / 3), wl(gB + wa * w1 / wn, (w2 + 1) / 3), .45, .3, Lseam);
+    for (w1 = 0; w1 < 60; w1++) R.member(wl(gB + wa * w1 / 60, .34), wl(gB + wa * (w1 + 1) / 60, .34), .3, .45, Lseam);
     // the paved concourse apron all round the stadium, ringed with shade trees
     R.paving(arc(0, 2 * PI, AXW + 30, AYW + 30, 72).slice(0, 72), { holes: [arc(2 * PI, 0, AXW - 3, AYW - 3, 72).slice(0, 72)], color: '#b8ae9e', size: .8, band: 14, y: .05 });
     R.along(arc(0, 2 * PI, AXW + 25, AYW + 25, 96), 18).forEach(function (p) { var th = Math.atan2((p.y - cy) / AYW, (p.x - cx) / AXW); if (th < 0) th += 2 * PI; if (th > oA - .05 && th < oB + .05) return; R.tree(p.x, p.y, { h: 7, color: '#6a7a3a' }); });
@@ -130,6 +135,11 @@ VDMModels.define('3602', {
     R.parkingLot(K.rect(-304, -12, 60, 330, 0), { lamp: 28, trees: 24, k: .2 });
     R.parkingLot(K.rect(216, -182, 200, 44, 0), { lamp: 28, trees: 24, k: .2 });
     R.site([[-339, 208], [338, 208], [338, -208], [-339, -208]], { feather: 24 });
-    return R.finish();
+    var out = R.finish();
+    /* where nothing should grow, in the model's own metres: the stadium with its apron, the plaza, the arena with its entry pavilion, the
+       tower, the two car parks. The bare land between them keeps its desert plants. Many-sided rings of uneven size, a metre or two out. */
+    out.plants = [arc(0, 2 * PI, AXW + 32, AYW + 32, 40).slice(0, 40), K.offset(plaza, -1.5), K.circle(ac[0], ac[1], ar + 8, 36), K.rect(ac[0] - ar - 21, ac[1], 26, 50, 0), K.circle(bt[0], bt[1], btr + 9, 24),
+      K.rect(-304, -12, 63, 333, 0), K.rect(216, -182, 203, 47, 0)];
+    return out;
   }
 });
