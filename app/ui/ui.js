@@ -21,6 +21,12 @@
   /* the named places for search (app/data/places.json, made from the map data): loaded once, on the first focus of the
      search box or the first keystroke, so the opening page never waits for it */
   var PLACES_URL = new URL('../../data/places.json', ASSETS).href;
+  /* facts kept beside the list (app/data/project-extra.json). This page reads one thing from it, a project's own opening
+     view: "view": { "bearing": 120, "pitch": 60, "zoom": 16.1, "phone": { ... } }. Every part may be left out; "phone"
+     holds what differs on a phone (left out, a phone stands 0.4 of a zoom step further back, as for
+     every project). "ground", in metres above the valley floor, is only for a tall project on a hill: on a phone its dot
+     stands higher on the screen than on flat land, and the aim allows for it. A project without a view opens from the standard side (PROJECT_BEARING). */
+  var VIEWS_URL = new URL('../../data/project-extra.json', ASSETS).href;
   var ANCHOR_DEFAULT = 40;
   /* the project list: cards are the standard (owner, 2026-12-19: "I think the cards look a little bit better for sure").
      &list=lines gives the two-line rows and &list=names the plain names of before, so all three stay comparable. */
@@ -55,7 +61,7 @@
 
   var S = {
     ctx: null, data: null, list: [], byId: {}, sel: null, hover: null, hoverSrc: null, active: null,
-    open: {}, show: 'both' /* the status switch: construction, planned or both */, stOpen: {}, q: '', sheet: 'peek', listSheet: 'peek', anchors: {},
+    open: {}, show: 'both' /* the status switch: construction, planned or both */, stOpen: {}, q: '', sheet: 'peek', listSheet: 'peek', anchors: {}, feet: {} /* the ground a model stands on, by id */, views: {} /* a project's own opening view, by id */,
     camReady: false, frameN: 0, marks: {}, clusters: [], obst: [], obstN: -1, cr: null, built: false, listScroll: 0, ver: 0
   };
   ORDER.forEach(function (c) { S.stOpen[c] = { planned: true, construction: true }; });
@@ -345,7 +351,7 @@
       if (phone()) { if (!was) S.listSheet = S.sheet; setSheet(S.sheet === 'full' && was ? 'full' : 'project'); }
       if (o.fly !== false) flyTo(p); else S.flyAt = null;
     } else if (was) {
-      var back = o.back !== false && !movedByHand() ? S.back : null; S.back = null;
+      var back = o.back !== false && !movedByHand() ? S.back : null; S.back = null; if (S.flyAt) S.flyAt.own = false;   // closed: the heading is the visitor's again
       detailV.hidden = true; listV.hidden = false; side.dataset.view = 'list'; detailV.innerHTML = '';
       renderCats(); $('.vdm-scroll', listV).scrollTop = S.listScroll; thumbsSoon();
       fadeIn(listV);
@@ -366,7 +372,7 @@
   /* on a phone the open project is aimed at the middle of the strip of map above the sheet, but its dot floats at the top
      of its model: over a tall tower that put the label under the title bar. So the aim goes lower, just as far as the
      label needs to clear whatever is over it (the title bar, the compass, the buttons), never nearer than 24 px to the
-     sheet. The place of the dot is worked out for the view the map flies to (zoom 15.7, tilt 60), before it flies. */
+     sheet. The place of the dot is worked out for the view the map flies to (viewOf: zoom 15.7, tilt 60 unless it has its own), before it flies. */
   var DETAIL_ZOOM_PHONE = 15.7;
   function barBoxes() {
     var o = [];
@@ -378,8 +384,8 @@
     if (!mk || !cam || !VDM.zoomToDist) return top;
     var need = 0; barBoxes().forEach(function (b) { if (b.x0 < W / 2 + mk.w / 2 + 4 && b.x1 > W / 2 - mk.w / 2 - 4) need = Math.max(need, b.y1); });
     need += mk.h + 28;   // the label, its leader and a little air
-    var f = cam.projectionMatrix.elements[5] * H / 2, up = Math.PI / 6, E = VDM.zoomToDist(DETAIL_ZOOM_PHONE, p.lat) * Math.sin(up);
-    var h = S.anchors[p.id] != null ? S.anchors[p.id] : ANCHOR_DEFAULT, y = (H + top - bottom) / 2, last = H - bottom - 24;
+    var f = cam.projectionMatrix.elements[5] * H / 2, v = viewOf(p), up = (90 - v.pitch) * Math.PI / 180, E = VDM.zoomToDist(v.zoom, p.lat) * Math.sin(up);
+    var h = (S.anchors[p.id] != null ? S.anchors[p.id] : ANCHOR_DEFAULT) + v.ground, y = (H + top - bottom) / 2, last = H - bottom - 24;
     var dotY = function (y) { var r = E / Math.tan(Math.max(0.02, up + Math.atan((y - H / 2) / f))); return H / 2 + f * Math.tan(Math.atan((E - h) / r) - up); };
     while (y < last && dotY(y) < need) y += 2;
     return Math.round(2 * y - H + bottom);
@@ -415,12 +421,37 @@
     if (dm && dm.m && dm.m.clng != null) return [dm.m.clng, dm.m.clat];
     return [p.lng, p.lat];
   }
-  function flyTo(p) {
+  /* the opening views from project-extra.json: loaded beside the list, and never waited for longer than 2.5 s; without the
+     file every project opens from the standard side */
+  function loadViews() {
+    return new Promise(function (done) {
+      var t = setTimeout(done, 2500), end = function () { clearTimeout(t); done(); };
+      fetch(VIEWS_URL).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+        for (var id in (j || {})) if (j[id] && j[id].view && typeof j[id].view === 'object') S.views[id] = j[id].view;
+      }).then(end, end);
+    });
+  }
+  /* how a project opens at this screen size; bearing null = it has no side of its own */
+  function viewOf(p) {
+    var ph = phone(), v = S.views[p.id] || {}, w = (ph && v.phone) || {};
+    var n = function (k, d) { return typeof w[k] === 'number' ? w[k] : typeof v[k] === 'number' ? v[k] : d; };
+    return { bearing: n('bearing', null), pitch: n('pitch', 60), ground: n('ground', 0), zoom: typeof w.zoom === 'number' ? w.zoom : (typeof v.zoom === 'number' ? v.zoom : 16.1) - (ph ? 16.1 - DETAIL_ZOOM_PHONE : 0) };
+  }
+  /* the heading: a project's own side; else, close in, the heading the visitor has, unless that heading only came from the
+     last project's own side; else the standard side */
+  function bearingFor(m, v) {
+    if (v.bearing !== null) return v.bearing;
+    var last = S.flyAt, close = m.getZoom() > 14.5 && m.getPitch() > 35;
+    if (last && last.own && !last.hand && (m.isMoving() || Math.abs(((m.getBearing() - last.bearing) % 360 + 540) % 360 - 180) < 1.5)) return PROJECT_BEARING;
+    return close ? m.getBearing() : PROJECT_BEARING;
+  }
+  /* bearing (optional): a flight that is only being corrected on its way keeps the heading it set out for */
+  function flyTo(p, bearing) {
     var m = S.ctx && S.ctx.map; if (!m) return;
-    var close = m.getZoom() > 14.5 && m.getPitch() > 35;
-    var at = placeOf(p);   // the model's own place when a 3D module knows one
-    var z = phone() ? DETAIL_ZOOM_PHONE : 16.1, P = padding(true); S.flyAt = { at: at, zoom: z, pad: phone() ? P : null };
-    move({ center: at, zoom: z, pitch: 60, bearing: close ? m.getBearing() : PROJECT_BEARING, padding: P });
+    var at = placeOf(p), v = viewOf(p);   // at: the model's own place when a 3D module knows one
+    var b = bearing != null ? bearing : bearingFor(m, v), P = padding(true);
+    S.flyAt = { at: at, zoom: v.zoom, pitch: v.pitch, bearing: b, own: v.bearing !== null, pad: phone() ? P : null };
+    move({ center: at, zoom: v.zoom, pitch: v.pitch, bearing: b, padding: P });
   }
   /* the + and - buttons and the compass hold one spot still on the screen: the open project where it stands, else the
      middle of the part of the map nothing covers. (They used the middle of the whole window, part of it behind the menu:
@@ -455,9 +486,9 @@
     var P = padding(true), lower = phone() && f.pad && Math.abs(P.top - f.pad.top) > 6;   // a phone: the model turned out taller, its label needs more room
     if (metres(f.at, at) < 8 && !lower) return;
     if (!m.isMoving() && movedByHand()) return;
-    if (m.isMoving()) { flyTo(p); return; }   // still on its way: one flight, to the right place
+    if (m.isMoving()) { flyTo(p, f.bearing); return; }   // still on its way: one flight, to the right place
     f.at = at; if (f.pad) f.pad = P;
-    var cam = { center: at, zoom: f.zoom, pitch: 60, bearing: m.getBearing(), padding: P };
+    var cam = { center: at, zoom: f.zoom, pitch: f.pitch, bearing: m.getBearing(), padding: P };
     if (SHOT || RM.matches) m.jumpTo(cam); else m.easeTo(Object.assign({ duration: 700, essential: true }, cam));
   }
   /* closing a project takes the map back to where the visitor was before opening one (owner, 2026-12-21: "Back to where
@@ -1136,6 +1167,28 @@
     var attr = document.querySelector('.maplibregl-ctrl-bottom-right'); add(attr);
     return o;
   }
+  /* the open project's own model, as a box on the screen: no other project's name tag is laid over it (a neighbour's tag
+     covered the whole of a small building; its dot stays, and the pointer still gives its name). The model's extent on the
+     ground is read once from its meshes. A model that fills much of the view (a road, an airport) takes no such box, or
+     every tag near it would go. */
+  function footOf(id) {
+    if (S.feet[id] !== undefined) return S.feet[id];
+    var dm = window.VDM && VDM.devmodels && VDM.devmodels.items && VDM.devmodels.items[id], g = dm && dm.r && dm.r.group; if (!g) return null;
+    var B = new S.ctx.THREE.Box3(), q = new S.ctx.THREE.Box3();
+    g.updateMatrixWorld(true);
+    g.traverse(function (o) { if (o.isMesh && o.userData.casts && o.geometry && o.geometry.boundingBox) B.union(q.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld)); });
+    return (S.feet[id] = B.isEmpty() ? null : [B.min.x, B.max.x, B.min.z, B.max.z]);
+  }
+  function modelRect(m, cr) {
+    var b = footOf(m.p.id); if (!b) return null;
+    var top = m.gy + Math.max(4, (S.anchors[m.p.id] || ANCHOR_DEFAULT) - 10) * m.k, x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (var i = 0; i < 8; i++) {
+      V4.set(b[i & 1], i & 4 ? top : m.gy, b[2 + (i >> 1 & 1)], 1).applyMatrix4(VP); if (V4.w <= 1e-6) return null;
+      var x = cr.l + (V4.x / V4.w * 0.5 + 0.5) * cr.w, y = cr.t + (-V4.y / V4.w * 0.5 + 0.5) * cr.h;
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+    }
+    return x1 - x0 > cr.w * 0.45 || y1 - y0 > cr.h * 0.55 ? null : { x0: x0, y0: y0, x1: x1, y1: y1 };
+  }
   function hits(r, list) { for (var i = 0; i < list.length; i++) { var b = list[i]; if (r.x0 < b.x1 && r.x1 > b.x0 && r.y0 < b.y1 && r.y1 > b.y0) return true; } return false; }
   function setBelow(m, on) { if (!!m.below !== on) { m.below = on; m.el.classList.toggle('is-below', on); S.ver++; } }
   function relayout() { if (S.camReady) layout(S.ctx); }
@@ -1168,7 +1221,8 @@
     }
     /* labels: most important first; one that would sit on another, or under the menu or a button, stays a mark */
     cand.sort(function (a, b) { return b.pr - a.pr; });
-    var labRects = [];
+    var labRects = [], own = S.sel && S.marks[S.sel.id], ownBox = own && own.vis ? modelRect(own, cr) : null;
+    if (ownBox) placed.push(ownBox);   // the open project's own tag is not tested against it (below)
     cand.forEach(function (m) {
       var r = { x0: m.sx - m.w / 2 - 4, x1: m.sx + m.w / 2 + 4, y0: m.sy - 22 - m.h - 4, y1: m.sy + 8 };
       /* a phone, the open project: a label that would lie under the title bar, the compass or a button hangs below its dot;
@@ -1277,7 +1331,7 @@
   window.VDMUI = {
     select: function (id) { select(id); },
     /* h: how tall the model is. lngLat (optional): where the model really stands, when that is away from the record's map point */
-    setAnchor: function (id, h, lngLat) { id = String(id); S.anchors[id] = +h;
+    setAnchor: function (id, h, lngLat) { id = String(id); S.anchors[id] = +h; delete S.feet[id];
       if (lngLat && S.byId[id] && S.byId[id].moved) lngLat = null;   /* site controls */
       if (lngLat && S.ctx) { S.at = S.at || {}; S.at[id] = lngLat; var mk = S.marks && S.marks[id]; if (mk) { var w = S.ctx.geo.toWorld(lngLat[0], lngLat[1]); mk.wx = w.x; mk.wz = w.z; } reaim(id, lngLat); }
       relayout(); },
@@ -1351,7 +1405,7 @@
     var el = document.createElement('div'); el.className = 'vdm-dashlayer is-loading'; el.hidden = true;
     el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Project Dashboard');
     el.innerHTML = '<p class="vdm-dashlayer-wait">Opening the dashboard</p>';
-    var fr = document.createElement('iframe'); fr.title = 'Project Dashboard'; fr.src = DASH + 'index.html?layer=1&v=1223095237';
+    var fr = document.createElement('iframe'); fr.title = 'Project Dashboard'; fr.src = DASH + 'index.html?layer=1&v=1223095740';
     el.appendChild(fr); document.body.appendChild(el); DSH.el = el; DSH.fr = fr;
   }
   function dashOpen(fromHistory, noPause) {
@@ -1522,7 +1576,7 @@
     var el = document.createElement('div'); el.className = 'vdm-approvelayer is-loading'; el.hidden = true;
     el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Dev mode');
     el.innerHTML = '<p class="vdm-approvelayer-wait">Opening dev mode</p>';
-    var fr = document.createElement('iframe'); fr.title = 'Dev mode'; fr.src = APPR + 'index.html?layer=1&v=1223095237';
+    var fr = document.createElement('iframe'); fr.title = 'Dev mode'; fr.src = APPR + 'index.html?layer=1&v=1223095740';
     el.appendChild(fr); document.body.appendChild(el); APR.el = el; APR.fr = fr;
   }
   function apprOpen(fromHistory, noPause) {
@@ -1612,7 +1666,7 @@
   dashInit();
   devInit();
   var relData = hold(), relFonts = hold();
-  D.load().then(function (d) { S.data = d; S.list = d.projects; S.byId = d.byId; start(); later(relData); }).catch(function (e) { relData(); console.error('VDM ui: ' + (e && e.message || e)); });
+  Promise.all([D.load(), loadViews()]).then(function (a) { var d = a[0]; S.data = d; S.list = d.projects; S.byId = d.byId; start(); later(relData); }).catch(function (e) { relData(); console.error('VDM ui: ' + (e && e.message || e)); });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { later(relFonts); }); else relFonts();
 
   VDM.use({

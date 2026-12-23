@@ -1,6 +1,7 @@
 {
  "_rule": "A project's square footage is the floor area of the whole project in square feet, as a published source states it. Parts, land and other measures are recorded in research/sizes-2026-12-21.md but not counted. A project with two different whole figures, or whose quote was not found word for word on its source page, is left out. The page always says for how many projects a size is published.",
  "_approved": "Owner, 2026-12-21: \"you can show the 11 of the 109\". Gathered and quote-checked 2026-12-21.",
+ "_views": "A project's own opening view, read by app/ui/ui.js: bearing (which way the camera looks: 0 north, 90 east), pitch (0 straight down) and zoom, each only where it differs from the standard (39, 60, 16.1). An optional \"phone\" part holds what differs on a phone; without it a phone stands 0.4 of a zoom step further back. \"ground\" is the height of the land in metres above the valley floor, for a tall project on a hill (phones only). Only projects the standard side hides or shows badly have one.",
  "1898": {
   "sqft": {
    "value": 705000,
@@ -110,5 +111,13 @@
    "quote": "approved the 1.76MSF Summit House proposal",
    "quote_check": "FOUND"
   }
- }
+ },
+ "1475": { "view": { "bearing": 80, "ground": 121, "phone": { "zoom": 15.3 } } },
+ "1997": { "view": { "bearing": 39, "zoom": 14.5, "phone": { "zoom": 14.3 } } },
+ "2006": { "view": { "bearing": 345, "zoom": 17.3 } },
+ "2034": { "view": { "bearing": 220, "phone": { "zoom": 15.4 } } },
+ "2069": { "view": { "bearing": 0 } },
+ "2232": { "view": { "bearing": 135, "phone": { "bearing": 100 } } },
+ "2235": { "view": { "bearing": 290, "zoom": 17.5 } },
+ "90007": { "view": { "bearing": 345, "zoom": 17 } }
 }
