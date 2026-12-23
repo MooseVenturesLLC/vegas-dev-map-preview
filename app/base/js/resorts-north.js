@@ -30,25 +30,28 @@ SR.builders['venetian'] = function (ctx) {
   var podY = casino ? casino.t : 10;
   var roofPools = water.filter(function (w) { return casino && K.inRing(w.c, casino.o); });
 
-  // main tower: Y of three wings
+  // main tower and the Venezia U (the resort's own aerial): bronze window strips between pale piers from the podium up, a
+  // cornice, an arcade of tall arched windows, a plain frieze and a flat roof behind a lit cornice. No tiled roof on either.
   var tower = pick(R, 322, 724, isKind('hotel'));
   if (tower && tower.kind === 'hotel') {
-    R.mass(tower, { facade: 'stone', top: tower.t - 4.5, crown: 9, cornice: { h: 1.3, out: .9 }, parapet: .3, lit: .32, roof: tileRoof, plant: .5 });
+    stripTower(R, tower, { fb: podY, arcade: 15, frieze: 4.5, pitch: 7.4, w: 3.5 });
     R.floods(tower.o, podY + .05, { off: 1.4 });
-    R.wallSign(tower.o, tower.t - 4.5 - 1.3, [-1, 0], { h: 5, name: 'The Venetian' });
+    R.wallSign(K.offset(tower.o, -1.2), tower.t + .2, [-1, 0], { h: 5, name: 'The Venetian' });
   }
-  // Venezia tower: the U to the south, same stone, its courtyard pool on the podium
   var vz = pick(R, 215, 600, isKind('hotel'));
   if (vz && vz.kind === 'hotel') {
-    R.mass(vz, { facade: 'stone', top: vz.t - 4, crown: 7, cornice: { h: 1.2, out: .8 }, parapet: .3, lit: .3, roof: { type: 'slope', h: 4, inset: 3, color: C.redTile, pattern: 2, uplight: .3 }, plant: .4 });
+    stripTower(R, vz, { fb: podY, arcade: 11, frieze: 3.5, pitch: 7.4, w: 3.5 });
     R.floods(vz.o, podY + .05, { off: 1.3 });
   }
+  // the condominium tower halted in 2008 between the Venetian and the Palazzo: a finished stone podium with tall windows and,
+  // above it, the steel in its printed wrap (arched windows on beige); two red cranes still stand on it (December 2026)
+  if (casino) wrappedTower(R, col);
 
   // the podium; its roof carries the pool deck (north of the tower) and the theatre
   var deckRing = [[203, 772], [330, 772], [330, 862], [203, 862]];
   var theatre = K.rect(363, 606, 38, 62, 0);
   if (casino) {
-    var clear = [[322, 724, 95], [270, 615, 80], [266, 817, 70], [363, 606, 40]].concat(poolClear(roofPools));
+    var clear = [[322, 724, 95], [270, 615, 80], [266, 817, 70], [363, 606, 40], [212, 890, 52]].concat(poolClear(roofPools));
     R.mass(casino, { facade: 'podium', plant: .9, skylights: 3, clear: clear });
     if (deckRing.every(function (p) { return K.inRing(p, casino.o); })) {
       var dy = podY + .08;
@@ -107,12 +110,21 @@ SR.builders['palazzo'] = function (ctx) {
   var casino = pick(R, 320, 1060, isKind('casino')), podY = casino ? casino.t : 10;
   var tower = pick(R, 418, 1000, isKind('hotel'));
   if (tower && tower.kind === 'hotel') {
-    R.mass(tower, { facade: 'stone', top: tower.t - 8, crown: 11, cornice: { h: 1.6, out: 1.1 }, parapet: .3, lit: .32,
-      roof: { type: 'slope', h: 8, inset: 5, color: C.redTile, pattern: 2, uplight: .26, ridgeK: .05 }, plant: .4 });
+    // the resort's own aerial: pale piers with dark window strips, two cornice lines low on the shaft, a tall crown storey under
+    // a deep lit cornice, a flat roof with a flared penthouse where the wings meet, a blank stone end wall on the north wing
+    var pt = tower.t;
+    stripTower(R, tower, { fb: podY, arcade: 0, frieze: 7, pitch: 7.6, w: 3.7, bands: [62, 82, pt - 26] });
     R.floods(tower.o, podY + .05, { off: 1.4 });
-    // crown: a second lit cornice a few floors down, as the real crown reads in two tiers
-    R.walls(K.offset(tower.o, -.5), tower.t - 22, tower.t - 21, R.L.trim(.55, col), tower.t - 22);
-    R.wallSign(tower.o, tower.t - 8 - 1.4, [-.6, -.8], { h: 5.2, name: 'The Palazzo' });
+    R.roofClear = [[424, 1003, 17]];                                       // keep the roof name off the penthouse
+    var hub = K.circle(424, 1003, 12, 8), hubOut = K.circle(424, 1003, 15.5, 8);
+    R.walls(hub, pt, pt + 6, R.facade('stone', { H: 6, crown: 3, lit: 'blank', color: col }), pt);
+    R.band(hub, hubOut, pt + 6, pt + 7.4, R.L.trim(.42, '#ffd9a0')); R.walls(hubOut, pt + 7.4, pt + 8.2, R.L.trim(.4, '#ffd9a0'), pt + 7.4); R.cap(hubOut, [], pt + 8.2, R.L.trim(.01, '#ffe2b8', '#8f8069'));
+    var Ln = R.facade('stone', { H: pt * .86, crown: 0, lit: 'blank', fb: podY, wash: 1.6 });
+    R.box(436, 1081.6, podY, 23, 5.4, pt * .86 - podY, 0, Ln, R.L.roof(.4));
+    ledge(R, K.rect(436, 1081.6, 23, 5.4, 0), pt * .86 - 1.2, 1.2, .8, R.L.trim(.3, '#ffe2b8', R.mat.stone));
+    ledge(R, K.rect(436, 1081.6, 23, 5.4, 0), 62, 1.2, .7, R.L.trim(.26, '#ffe2b8', R.mat.stone));
+    signDown(R, 436, 1081.6 + 2.7, pt * .8, 9, PI, 'PALAZZO');
+    R.wallSign(K.offset(tower.o, -1.2), pt + .2, [-.6, -.8], { h: 5.2, name: 'The Palazzo' });
   }
   var roofPools = water.filter(function (w) { return casino && K.inRing(w.c, casino.o); });
   var rot = [283, 1032];
@@ -207,9 +219,15 @@ SR.builders['treasure-island'] = function (ctx) {
   var casino = pick(R, 100, 1120, isKind('casino')), podY = casino ? casino.t : 10;
   var tower = pick(R, 59, 1076, isKind('hotel'));
   if (tower && tower.kind === 'hotel') {
-    R.mass(tower, { facade: 'stone', crown: 7, cornice: { h: 1.2, out: .8 }, parapet: .9, lit: .34, color: '#ff7a3c', plant: .6 });
+    // the tower as it stands (the authority's 2025 picture): columns of windows in pale surrounds between narrow red-brown strips,
+    // solid red-brown wing ends, a pale ledge four floors down, arched windows above it, a red-brown band and a pale cornice
+    var tt = tower.t, ends = 12, Lred = R.facade('stone', { H: tt, crown: 0, lit: 'blank', fb: podY, albedo: '#a0492c', light: '#ffc79a', wash: .9 }), Lpale = R.L.trim(.2, '#ffdcc0', '#e2d3bf');
+    R.mass(tower, { facade: 'stone', crown: 0, cornice: { h: 1.2, out: .9, k: .3 }, parapet: .9, lit: .34, albedo: '#dccdb8', light: '#ffd9b4', plant: .6 });
+    piers(R, tower.o, podY - .5, tt - 14.5, { pitch: 7.2, w: 2.7, out: .4, L: Lred, solid: ends, solidTop: tt - 3.5 });
+    piers(R, tower.o, tt - 13.4, tt - 3.5, { pitch: 7.2, w: 2.7, out: .4, L: Lred, solid: .01, arch: true });
+    ledge(R, tower.o, tt - 14.5, 1.1, .8, Lpale); R.walls(K.offset(tower.o, -.45), tt - 3.5, tt, Lred, 0);
+    signAt(R, 92 + .75 * .5, 1046.5, tt - 9.6, 6.2, 44, Math.atan2(43, -38), 'Treasure', '#ffd98a', 1.6, 1); signAt(R, 93, 1105, tt - 9.6, 6.2, 34, Math.atan2(38, 42), 'Island', '#ffd98a', 1.6, 1);
     R.floods(tower.o, podY + .05, { off: 1.3, color: '#ffd2b0' });
-    R.wallSign(tower.o, tower.t - .4, [0, -1], { h: 5, name: 'Treasure Island' });
   }
   if (casino) R.mass(casino, { facade: 'podium', color: '#ff8a50', plant: .9, skylights: 3, clear: [[59, 1076, 70], [190, 1070, 40]] });
 
@@ -275,19 +293,16 @@ SR.builders['trump'] = function (ctx) {
   var pod = pick(R, -28, 1585, function (f) { return f.kind !== 'hotel' && f.kind !== 'parking' && f.area > 3000; });
   var podTop = 9;
   if (tower && tower.kind === 'hotel') {
-    var bb = K.obb(tower.o), t0 = tower.t - 14;
-    R.mass(tower, { facade: 'glass', top: t0, crown: 6, parapet: 0, lit: .14, color: col, roof: 'none' });
-    floorBands(R, tower.o, 6.8, t0 - 3, 6.8, .45, R.L.trim(.3, '#ffd27a'));
-    // stepped crown: two glass tiers and a lit cap
-    var st = [[t0, 3, 6], [t0 + 6, 7, 5], [t0 + 11, 12, 3]];
-    st.forEach(function (q, k) {
-      var r = K.rect(bb.cx, bb.cy, bb.w - q[1] + 3, bb.d - q[1] * .6 + 1.5, bb.rot);
-      if (k === 0) r = K.offset(tower.o, .01);
-      R.walls(r, q[0], q[0] + q[2], R.facade('glass', { H: q[2], crown: 0, lit: .15, color: col }), q[0]);
-      R.band(r, K.offset(r, .35), q[0] + q[2], q[0] + q[2], R.L.light('#ffe2a0', 1.3));
-      R.cap(K.offset(r, .35), [], q[0] + q[2], R.L.roof(.5));
-    });
-    R.wallSign(tower.o, t0 - .8, [0, -1], { h: 4.2, name: 'Trump' });
+    // gold glass from podium to crown, its corners notched, under one pale metal crown band that carries the name in gold letters
+    // (the curtain wall maker's picture and the convention authority's 2017 picture)
+    var t0 = tower.t - 13;
+    R.mass(tower, { facade: 'glass', top: t0, crown: 0, parapet: 0, lit: .04, coat: 1, albedo: '#e2a23a', light: '#ffc860', roof: 'none' });
+    R.walls(K.offset(tower.o, -.12), 9, t0, R.L.trim(.13, '#f6c876', '#cfa558'), 9);                       // the mirror-gold skin shows no rooms by day
+    floorBands(R, tower.o, 12.4, t0 - 2, 3.4, .5, R.L.trim(.05, '#f6c876', '#957644'));
+    var cr = K.offset(tower.o, -.45), Lm = R.L.trim(.1, '#e6ecf8', '#cfd0cf');
+    R.walls(cr, t0, tower.t, Lm, t0); R.walls(K.offset(tower.o, .4).slice().reverse(), t0 + 8, tower.t, R.L.trim(.02, '#e6ecf8', '#8d8e90'), t0 + 8); R.band(cr, K.offset(tower.o, .4), tower.t, tower.t, Lm);
+    R.cap(K.offset(tower.o, .4), [], t0 + 8, R.L.roof(.4)); R.plant(K.offset(tower.o, .4), [], t0 + 8, { density: .6, skylights: 0, blocks: 0 });
+    [1, -1].forEach(function (sg) { signAt(R, -13.5, sg > 0 ? 1600.6 : 1637.4, t0 + 3.2, 6.6, 34, sg > 0 ? 0 : PI, 'Trump', '#ffc94a', 1.5, .7); });
   }
   if (pod) {
     R.mass(pod, { facade: 'podium', top: podTop, color: col, plant: .5, clear: [[-13, 1619, 50]].concat(poolClear(water)) });
@@ -312,7 +327,7 @@ SR.builders['wynn'] = function (ctx) {
   var R = K.begin(ctx, { color: col });
   var water = waterOf(ctx.data, 'wynn');
   var tower = pick(R, 640, 1250, isKind('hotel'));
-  if (tower && tower.kind === 'hotel') curvedBronze(R, tower, 'Wynn', [-1, 0]);
+  if (tower && tower.kind === 'hotel') curvedBronze(R, tower, 'Wynn');
   var pod = pick(R, 560, 1250, isKind('retail'));
   if (pod) R.mass(pod, { facade: 'podium', plant: .9, skylights: 3, clear: [[630, 1290, 60]] });
   var fount = pick(R, 474, 1214, function (f) { return f.area < 800; }); if (fount) R.use(fount);       // the fountain court: water drawn below
@@ -346,7 +361,7 @@ SR.builders['encore'] = function (ctx) {
   var R = K.begin(ctx, { color: col });
   var water = waterOf(ctx.data, 'encore');
   var tower = pick(R, 700, 1602, isKind('hotel'));
-  if (tower && tower.kind === 'hotel') curvedBronze(R, tower, 'Encore', [-.6, -.8]);
+  if (tower && tower.kind === 'hotel') curvedBronze(R, tower, 'Encore');
   var casino = pick(R, 690, 1430, isKind('casino'));
   var courts = [];
   if (casino) {
@@ -384,22 +399,41 @@ SR.builders['resorts-world'] = function (ctx) {
   var col = ctx.place.color || '#ff3040';
   var R = K.begin(ctx, { color: col });
   var tower = pick(R, 566, 2194, isKind('hotel'));
-  if (tower && tower.kind === 'hotel') {
-    var t = tower.t;
-    R.mass(tower, { facade: 'glass', color: '#ff4456', crown: 10, lit: .15, parapet: 1.5, plant: .5 });
-    floorBands(R, tower.o, 6.8, t - 8, 6.8, .4, R.L.trim(.26, '#ff3a48'));
-    // red crown band
-    var out = K.offset(tower.o, -.3);
-    R.walls(out, t - 6, t - 3.5, R.L.light('#ff2a3a', 1.5), t - 6);
-    // the LED walls: west tower's south face, east tower's south-east face
-    ledFace(R, tower.o, function (e) { return e.ny < -.7 && e.mx < 556 && e.mx > 452; }, 34, t - 22, R.L.led(2, '#fff', .95), .5);
-    ledFace(R, tower.o, function (e) { return e.ny < -.3 && e.mx > 585 && e.mx < 650; }, 70, t - 30, R.L.led(2, '#fff', .95), .5);
-    R.wallSign(tower.o, t - 7, [.8, -.6], { h: 5, name: 'Resorts World' });
-  }
   var casino = pick(R, 560, 2000, isKind('casino'));
+  if (casino) casino.t = 18;                                              // the podium wall is about a tenth of the tower in the 2025 photographs
+  if (tower && tower.kind === 'hotel') {
+    var t = tower.t, red = '#c4242c';
+    // dark bronze glass with a thin red line every second floor, solid red end walls and a red spine where the wings meet, a black
+    // band under the roof that carries the names, a red neon edge (photographs of 2025)
+    R.mass(tower, { facade: 'glass', albedo: '#2b2829', light: '#ffd8b8', coat: .1, crown: 0, lit: .16, parapet: 1.5, plant: .5, helipad: false });
+    floorBands(R, tower.o, 24.6, t - 10, 6.8, .45, R.L.trim(.05, '#ff5a50', '#a03432'));
+    var out = K.offset(tower.o, -.3);
+    R.walls(out, t - 8.5, t + .6, R.L.trim(.004, '#c8c8d0', '#17171a'), t - 8.5);
+    R.walls(K.offset(tower.o, -.55), t + .6, t + 1.7, R.L.light('#ff2a30', 1.5), t + .6);
+    var Lr = R.L.trim(.1, '#ff6058', red), n = tower.o.length, ends = [];
+    tower.o.forEach(function (a, i) { var c = tower.o[(i + 1) % n], dx = c[0] - a[0], dy = c[1] - a[1], l = Math.hypot(dx, dy), m = [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2], nx = dy / l, ny = -dx / l;
+      if (m[0] > 655 || m[0] < 452) ends.push({ m: m, l: l, r: Math.atan2(dy, dx), nx: nx, ny: ny, east: m[0] > 655 }); });
+    ends.forEach(function (e) {
+      R.box(e.m[0] + e.nx * .4, e.m[1] + e.ny * .4, casino ? casino.t - .5 : 10, e.l + 2.6, 3, t + 1.4 - (casino ? casino.t - .5 : 10), e.r, Lr, Lr);
+      if (e.east) { var px = e.m[0] + e.nx * 2.2, py = e.m[1] + e.ny * 2.2; R.walls(edgeStrip(px, py, e.r, 14), t * .46, t * .92, R.L.led(0, '#fff', .9), t * .46, 0, true); }
+    });
+    R.box(566, 2214, casino ? casino.t : 10, 9, 11, t + 3 - (casino ? casino.t : 10), .9, Lr, Lr);             // the spine at the inside corner
+    // the LED on the west wing's curved south face, from a sixth to four fifths of the height, rooms showing through as dark rows
+    var onLed = function (e) { return e.ny < -.7 && e.mx < 556 && e.mx > 452; };
+    ledFace(R, tower.o, onLed, 36, t * .82, R.L.led(2, '#fff', .8), .5);
+    for (var yy = 39; yy < t * .82 - 2; yy += 3.4) ledFace(R, tower.o, onLed, yy, yy + .5, R.L.light('#07070c', .3), .62);
+    tower.o.forEach(function (a, i) { var c = tower.o[(i + 1) % n], dx = c[0] - a[0], dy = c[1] - a[1], l = Math.hypot(dx, dy), m = [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2], ny = -dx / l; if (l < 20 || ny > -.3) return;
+      var nm = m[0] < 480 ? 'Resorts World' : m[0] > 640 && m[0] < 655 ? 'Conrad' : m[0] > 520 && m[0] < 545 ? 'Hilton' : null;
+      if (nm) signAt(R, m[0], m[1], t - 6.6, 5, l * .92, Math.atan2(dy, dx), nm, '#ffffff', 1.5, .45); });
+  }
   var deck = [[472, 2142], [566, 2142], [566, 2190], [472, 2190]];
   if (casino) {
-    R.mass(casino, { facade: 'podium', plant: .9, skylights: 4, color: col, clear: [[519, 2166, 60], [560, 2200, 80]] });
+    R.mass(casino, { facade: 'podium', plant: .9, skylights: 4, color: col, albedo: '#d2c8bc', clear: [[519, 2166, 60], [560, 2200, 80], [571, 1902, 62]] });
+    // the theatre and nightclub block at the Boulevard corner, its walls one LED screen with a window band between (2025 photograph)
+    var zb = K.rect(571, 1902, 103, 63, -.03), Lz = R.L.led(0, '#fff', .8), zf = function (e) { return e.ny < -.5 || e.nx > .5; };
+    R.walls(zb, 0, 21, R.L.trim(.03, '#dfe4f0', '#cfc6ba'), 0); R.cap(zb, [], 21, R.L.roof(.3)); ledge(R, zb, 20.4, .8, .3, R.L.trim(.1, '#e8ecf4', '#d8d2c8'));
+    ledFace(R, zb, zf, 4, 11, Lz, .4); ledFace(R, zb, zf, 14.6, 20.2, Lz, .4); ledFace(R, zb, zf, 11.2, 14.4, R.facade('glass', { H: 40, crown: 0, lit: .4, fb: 0, albedo: '#3a3a40' }), .2);
+    R.box(541, 1905, 21, 34, 30, 7, -.03, R.L.trim(.12, '#fff0dc', '#d8cfc2'), R.L.roof(.3));
     if (deck.every(function (p) { return K.inRing(p, casino.o); })) {
       var dy = casino.t + .08;
       R.deck(deck, [], dy, .012);
@@ -425,9 +459,11 @@ SR.builders['circus-circus'] = function (ctx) {
   if (top) {
     R.use(top); var ring = radial(top.o, top.c, 36);
     R.walls(ring, 0, 7, R.facade('podium', { H: 7, color: col }), 0);
-    tent(R, ring, top.c, 7, 21, R.L.canvas('#ff4f86', .3), R.L.canvas('#fff3f6', .26));
+    // the striped roof stops at a crown ring of lit panels, as the entrance photograph shows, instead of running to a point
+    tent(R, ring, top.c, 7, 15, R.L.canvas('#ff4f86', .3), R.L.canvas('#fff3f6', .26), 3);
+    var cr = scaleRing(ring, top.c, .25); R.walls(cr, 15.6, 20.4, R.L.trim(.16, '#ffd6e2', '#e9e0e2'), 15.6); R.walls(K.offset(cr, -.3), 19.2, 20.1, R.L.light('#ff4038', 1.3), 19.2); R.cap(cr, [], 20.4, R.L.roof(.3));
     R.walls(K.offset(ring, -.3), 6.1, 7.1, R.L.light('#ffd0e2', 1.15), 6.1);          // lit valance
-    R.cyl(top.c[0], top.c[1], .3, 27.5, 33, 6, R.L.trim(.2, '#fff')); R.box(top.c[0] + 1.2, top.c[1], 31.5, 2.2, .1, 1.3, 0, R.L.light(col, 1.4), R.L.light(col, 1.4));
+    R.cyl(top.c[0], top.c[1], .3, 20.4, 28, 6, R.L.trim(.2, '#fff')); R.box(top.c[0] + 1.2, top.c[1], 26.4, 2.2, .1, 1.3, 0, R.L.light(col, 1.4), R.L.light(col, 1.4));
     R.glow(top.c[0], top.c[1], .4, 60, 56, 0, col, .1);
   }
   var ad = pick(R, 530, 2560, function (f) { return f.area > 8000 && f.kind === 'other'; });
@@ -435,14 +471,17 @@ SR.builders['circus-circus'] = function (ctx) {
     R.use(ad); var inner = pick(R, 581, 2551, function (f) { return f.roof === 'dome'; }); if (inner) R.use(inner);
     var hull = K.orient(convexHull(ad.o), true), hc = K.centroid(hull), dring = radial(hull, hc, 22);
     R.walls(dring, 0, 6, R.facade('podium', { H: 6, color: col }), 0);
-    shell(R, dring, hc, 6, 42, R.L.glassRoof('#a8889a', .07));
+    shell(R, dring, hc, 6, 42, R.L.tile('#b0607a', 1, .08));
     R.glow(552, 2555, .4, 100, 100, 0, '#ff6aa8', .07);
   }
   [[640, 2524], [694, 2610], [685, 2491], [730, 2477]].forEach(function (p) {
     var f = R.at(p[0], p[1]); if (!f || f.kind !== 'hotel' || R.used[f.i]) return;
-    R.mass(f, { facade: 'stone', color: '#ffd6e2', crown: f.t > 60 ? 6 : 4, cornice: { h: 1, out: .6 }, lit: .3, plant: .5 });
-    R.walls(K.offset(f.o, -.3), f.t - 3, f.t - 2.2, R.L.light(col, 1.4), f.t - 3);
-    R.floods(f.o, 10.05, { off: 1.2, color: '#ffe0ea', glowK: .04 });
+    // white towers with plain grids of windows (background of the 2025 Boulevard photograph); a darker lift core with the red name
+    R.mass(f, { facade: 'stone', light: '#fff0e2', albedo: '#e6e2da', wash: .5, crown: 0, cornice: { h: 1, out: .5 }, lit: .3, plant: .5 });
+    if (f.t > 60) { var fb = K.obb(f.o), nr = [Math.sin(fb.rot), -Math.cos(fb.rot)];
+      R.box(fb.cx, fb.cy, 10, Math.min(20, fb.w * .22), fb.d + 2.4, f.t + 6 - 10, fb.rot, R.L.trim(.012, '#ffe6d8', '#b4a79e'), R.L.roof(.4));
+      [1, -1].forEach(function (sg) { signAt(R, fb.cx + nr[0] * sg * (fb.d / 2 + 1.2), fb.cy + nr[1] * sg * (fb.d / 2 + 1.2), f.t - 7, 5, 18, fb.rot + (sg > 0 ? 0 : PI), 'Circus', '#ff4a38', 1.5, .2);
+        signAt(R, fb.cx + nr[0] * sg * (fb.d / 2 + 1.2), fb.cy + nr[1] * sg * (fb.d / 2 + 1.2), f.t - 1, 5, 18, fb.rot + (sg > 0 ? 0 : PI), 'Circus', '#ff4a38', 1.5, .2); }); }
   });
   // the Manor: low motel blocks
   R.fps.forEach(function (f) { if (R.used[f.i] || f.t > 7 || f.area < 2000 || f.c[1] < 2650) return; R.mass(f, { facade: 'stone', color: '#ffd2a8', top: 6.6, crown: 0, parapet: .4, lit: .5, plant: .4 }); });
@@ -462,26 +501,31 @@ SR.builders['circus-circus'] = function (ctx) {
 SR.builders['fontainebleau'] = function (ctx) {
   var col = ctx.place.color || '#8fdcff';
   var R = K.begin(ctx, { color: col });
-  var tower = pick(R, 1170, 2530, isKind('hotel'));
+  var tower = pick(R, 1170, 2530, isKind('hotel')), casino = pick(R, 1060, 2450, isKind('casino'));
+  if (casino) casino.t = 26;                                              // a tall white podium: about an eighth of the tower in the 2025 aerial
   if (tower && tower.kind === 'hotel') {
     var t = tower.t;
-    R.mass(tower, { facade: 'glass', color: '#3f74c0', crown: 12, lit: .18, parapet: 1.6, plant: .4, coat: .18, albedo: '#142440', light: '#6a92d4' });   // blue-black glass, pale edge lines
-    var out = K.offset(tower.o, -.25);
-    R.walls(out, t - 1.2, t + .6, R.L.light('#d8f0ff', 1.6), t - 1.2);
-    R.walls(out, t - 12.6, t - 11.8, R.L.light('#bfe6ff', 1.25), t - 12.6);
-    R.wallSign(tower.o, t - 14, [0, -1], { h: 5, name: 'Fontainebleau' });
+    // near-black blue glass with fine floor lines, one pale band a little over half way up, a pale edge and a lit drum on the roof
+    R.mass(tower, { facade: 'glass', crown: 0, lit: .1, parapet: 1.6, plant: .3, coat: .12, albedo: '#101c30', light: '#6a92d4', helipad: false });
+    R.walls(K.offset(tower.o, -.35), 119.5, 123.5, R.L.trim(.12, '#dfe8ff', '#c9ccd2'), 119.5);
+    floorBands(R, tower.o, 33, 118, 6.7, .25, R.L.trim(.02, '#8fb0e0', '#4c5a70')); floorBands(R, tower.o, 127, t - 4, 6.7, .25, R.L.trim(.02, '#8fb0e0', '#4c5a70'));
+    ledge(R, tower.o, t - .6, 2.2, .6, R.L.trim(.16, '#d8e0ff', '#d4d6da'));
+    var dr = K.offset(tower.o, 7); if (K.area(dr) > 900) { R.walls(dr, t, t + 5.5, glassDrum(R), t); ledge(R, dr, t + 5.5, .8, .8, R.L.light('#a9a2ff', 1.1)); R.cap(dr, [], t + 6.3, R.L.roof(.4)); }
   }
-  var casino = pick(R, 1060, 2450, isKind('casino'));
-  var deck = [[1152, 2572], [1180, 2554], [1200, 2558], [1238, 2586], [1236, 2626], [1160, 2626]];
+  var deck = [[1068, 2448], [1120, 2432], [1226, 2436], [1234, 2500], [1200, 2508], [1150, 2508], [1118, 2530], [1092, 2512]];
   if (casino && casino !== tower) {
-    R.mass(casino, { facade: 'podium', plant: .9, skylights: 4, color: col, clear: [[1195, 2592, 55], [1170, 2550, 75]] });
+    R.mass(casino, { facade: 'podium', albedo: '#dcdde0', plant: .9, skylights: 4, color: col, clear: [[1195, 2592, 45], [1170, 2550, 75], [1155, 2474, 86]] });
+    // the pool deck lies south of the tower, between it and the long south wing (2025 aerial), with the white vaulted pool bar
     if (deck.every(function (p) { return K.inRing(p, casino.o); })) {
       var dy = casino.t + .08;
-      R.deck(deck, [], dy, .012);
-      var pools = [K.rect(1186, 2600, 34, 12, .62), K.circle(1218, 2606, 6.5, 20), K.rect(1170, 2614, 16, 7, 0), K.circle(1222, 2585, 4, 16)];
-      pools.forEach(function (p, k) { R.pool(p, dy); if (k < 3) R.loungers(p, dy); });
-      R.cabanas(1164, 2622, 0, 7, dy); R.cabanas(1232, 2616, PI / 2, 4, dy);
+      R.deck(deck, [], dy, .02, '#d9d4ca');
+      var pools = [K.rect(1130, 2466, 44, 15, -.05), K.circle(1186, 2478, 11, 24), K.rect(1212, 2458, 20, 9, 1.5), K.circle(1100, 2482, 7, 18), K.rect(1160, 2492, 24, 8, .05)];
+      pools.forEach(function (p, k) { R.pool(p, dy); if (k !== 3) R.loungers(p, dy); });
+      R.cabanas(1130, 2446, -.05, 9, dy); R.cabanas(1218, 2488, PI / 2, 3, dy);
+      [[1078, 2456], [1098, 2446], [1172, 2456], [1196, 2496], [1142, 2500]].forEach(function (q) { R.lawn(K.circle(q[0], q[1], 4.5, 12), [], dy + .1); });
+      var vb = R.L.trim(.1, '#eef2ff', '#efeeea'); R.dome(1164, 2470, 7, dy + 3.2, 2.6, vb, 16, 3); for (var q = 0; q < 6; q++) R.cyl(1164 + 6 * Math.cos(q * PI / 3), 2470 + 6 * Math.sin(q * PI / 3), .35, dy, dy + 4, 5, vb);
     }
+    signAt(R, 1139, 2370.8, 15.5, 5.6, 74, 0, 'Fontainebleau', '#ffffff', 1.5, .3);
   }
   var pk = R.at(1294, 2495); if (pk && pk.kind === 'parking') R.parking(pk);
   var py = blvdSpot(ctx.data, [1010, 2440], 7);
@@ -496,7 +540,7 @@ SR.builders['fontainebleau'] = function (ctx) {
 SR.builders['sahara'] = function (ctx) {
   var col = ctx.place.color || '#7ed6e6';
   var R = K.begin(ctx, { color: col });
-  var stone = '#f1e7d2';
+  var stone = '#fff0d8', sand = '#d6cab8';
   var casino = pick(R, 1420, 3120, isKind('casino'));
   var main = pick(R, 1474, 3043, isKind('hotel'));
   // the main tower is in the data; the other two are on the podium footprint (positions approximate)
@@ -504,16 +548,24 @@ SR.builders['sahara'] = function (ctx) {
   var clear = [[1474, 3043, 40]].concat(extra.map(function (e) { return [e[0], e[1], e[2] * .55]; }));
   if (casino) R.mass(casino, { facade: 'podium', plant: .9, skylights: 3, color: col, clear: clear });
   function dress(ring, t, base) {
-    R.walls(K.offset(ring, -.25), t - 3, t - 2.2, R.L.light(col, 1.5), t - 3);
-    R.floods(ring, base + .05, { off: 1.2, color: '#e8f8ff', glowK: .04 });
+    R.floods(ring, base + .05, { off: 1.2, color: '#ffe8c8', glowK: .04 });
   }
-  if (main && main.kind === 'hotel') { R.mass(main, { facade: 'stone', color: stone, crown: 6, cornice: { h: 1, out: .6 }, lit: .3, plant: .5 }); dress(main.o, main.t, casino ? casino.t : 10); }
+  if (main && main.kind === 'hotel') { 
+    // the convention authority's 2025 picture: warm sand-coloured slabs with plain windows; the front tower has dark glass at both
+    // ends of its Boulevard face, a moving LED band round the top and a block with the name on the roof
+    R.mass(main, { facade: 'stone', light: stone, albedo: sand, crown: 0, cornice: { h: 1, out: .4, k: .08 }, lit: .3, plant: .5 }); dress(main.o, main.t, casino ? casino.t : 10);
+    var mt = main.t, my = casino ? casino.t : 10, Lgl = R.facade('glass', { H: mt, crown: 0, lit: .3, fb: my, coat: .15, albedo: '#33424e' });
+    main.o.forEach(function (a, i) { var c = main.o[(i + 1) % main.o.length], dx = c[0] - a[0], dy = c[1] - a[1], l = Math.hypot(dx, dy); if (l < 40 || dy > 0) return;
+      var at = function (f) { return [a[0] + dx * f, a[1] + dy * f]; }; [[.02, .31], [.69, .98]].forEach(function (q) { wallQuad(R, at(q[0]), at(q[1]), my, my, mt - 5, mt - 5, l * q[0], l * q[1], Lgl, .25); }); });
+    ledFace(R, main.o, function (e) { return e.nx < .5; }, mt - 4.6, mt + .6, R.L.led(0, '#fff', .9), .45);
+    var mb = K.obb(main.o); R.box(mb.cx - 3, mb.cy, mt, 15, 7, 8, mb.rot, R.L.trim(.03, '#fff0d8', '#8a7458'), R.L.roof(.4));
+    [1, -1].forEach(function (sg) { var nx = Math.sin(mb.rot) * sg, ny = -Math.cos(mb.rot) * sg; signAt(R, mb.cx - 3 + nx * 3.5, mb.cy + ny * 3.5, mt + 2.4, 3.6, 13, mb.rot + (sg > 0 ? 0 : PI), 'Sahara', '#fff0d0', 1.6, .2); }); }
   if (casino) extra.forEach(function (e) {
     var r = K.rect(e[0], e[1], e[2], e[3], e[4]); if (!r.every(function (p) { return K.inRing(p, casino.o); })) return;
     var b = casino.t, t = e[5];
-    R.walls(r, b, t, R.facade('stone', { H: t - b, crown: 5, lit: .3, color: stone }), b);
-    R.band(r, K.offset(r, .45), t + .9, t + .9, R.L.trim(.16, stone)); R.walls(K.offset(r, .45).reverse(), t, t + .9, R.facade('plain', { H: .9 }), t);
-    R.walls(r, t, t + .9, R.facade('stone', { H: .9, lit: 'blank', color: stone }), t);
+    R.walls(r, b, t, R.facade('stone', { H: t - b, crown: 0, lit: .3, light: stone, albedo: sand }), b);
+    R.band(r, K.offset(r, .45), t + .9, t + .9, R.L.trim(.08, stone, sand)); R.walls(K.offset(r, .45).reverse(), t, t + .9, R.facade('plain', { H: .9 }), t);
+    R.walls(r, t, t + .9, R.facade('stone', { H: .9, lit: 'blank', light: stone, albedo: sand }), t);
     R.cap(K.offset(r, .45), [], t, R.L.roof()); R.plant(K.offset(r, .45), [], t, { density: .5, skylights: 0, blocks: 0 });
     dress(r, t + .9, b);
   });
@@ -539,13 +591,22 @@ SR.builders['strat'] = function (ctx) {
   var heroClear = [hero.x, hero.y, 34];
   var hotel = pick(R, 1382, 3590, isKind('hotel'));
   if (hotel && hotel.kind === 'hotel') {
-    R.mass(hotel, { facade: 'stone', color: '#ece2f4', crown: 6, cornice: { h: 1, out: .6 }, lit: .3, plant: .5, clear: [heroClear] });
-    R.walls(K.offset(hotel.o, -.25), hotel.t - 3, hotel.t - 2.2, R.L.light(col, 1.5), hotel.t - 3);
-    R.floods(hotel.o, 10.05, { off: 1.2, color: '#f0e6ff', glowK: .04 });
-    R.wallSign(hotel.o, hotel.t - 3.4, [0, -1], { h: 4.2, name: 'The STRAT' });
+    // dark window ribbons between pale floor bands, a dark blank wall at the south end (the authority's picture of the front)
+    var ht = hotel.t, Lb = R.L.trim(.2, '#ffeccc', '#e2dccf'), hb = 16;
+    R.mass(hotel, { facade: 'glass', albedo: '#2c2a2a', light: '#ffe6c0', coat: .1, crown: 0, cornice: { h: 1.6, out: .5, k: .22 }, lit: .3, plant: .5, clear: [heroClear], helipad: false });
+    for (var y = hb + 2.4; y < ht - 3; y += 4.3) R.walls(K.offset(hotel.o, -.35), y, y + 2, Lb, y);
+    ledFace(R, hotel.o, function (e) { return e.l < 24 && e.my < 3550; }, 10, ht + 1, R.L.trim(.02, '#ffe6c0', '#5c5450'), .6);
+    R.floods(hotel.o, hb + .05, { off: 1.2, color: '#ffeccc', glowK: .04 });
   }
   var casino = pick(R, 1560, 3700, isKind('casino'));
-  if (casino) R.mass(casino, { facade: 'podium', color: col, plant: .9, skylights: 3, clear: [heroClear, [1450, 3640, 70]] });
+  if (casino) { casino.t = 16;
+    R.mass(casino, { facade: 'podium', albedo: '#8d8a88', color: col, plant: .9, skylights: 3, clear: [heroClear, [1450, 3640, 70]] });
+    // the front: a curved wall of soft blue-violet light either side of the entrance, dark fins, a blue screen with the name over the doors
+    var Lv = R.L.light('#8f9be0', .5), front = function (e) { return e.ny < -.2 && e.nx > .1 && e.mx > 1420 && e.mx < 1506 && e.my > 3505 && e.my < 3585; };
+    ledFace(R, casino.o, front, 7.5, 15.4, Lv, .3); ledFace(R, casino.o, front, 6.4, 7, R.L.light('#e6c45a', .7), .5);
+    var pr = Math.atan2(43, 52), pc = Math.cos(pr), ps = Math.sin(pr), px = 1480 + ps * 6, py0 = 3533 - pc * 6, Lf = R.L.trim(.03, '#dfe4f2', '#54555c');
+    R.box(px, py0, 7, 26, 7, 14, pr, Lf, R.L.roof(.4)); [-1, 1].forEach(function (g) { R.box(px + pc * 16 * g, py0 + ps * 16 * g, 0, 5, 9, 20, pr, Lf, R.L.roof(.4)); });
+    R.walls(edgeStrip(px + ps * 3.7, py0 - pc * 3.7, pr, 25), 8, 20, R.L.light('#1f49d8', .8), 8, 0, true); signAt(R, px + ps * 3.7, py0 - pc * 3.7, 11, 6, 23, pr, 'The STRAT', '#ffffff', 1.6, .3); }
   var pb = pick(R, 1368, 3520, function (f) { return f.kind === 'other' && f.area > 2000; });
   if (pb && !R.used[pb.i]) R.mass(pb, { facade: 'podium', color: col, plant: 0 });
   drawWater(R, waterOf(ctx.data, 'strat'), function (w) {
@@ -888,6 +949,12 @@ SR.builders['lvcc'] = function (ctx) {
     var n = [[1671, 1909], [1928.2, 1909], [1928.2, 2064.8], [1622.3, 2065], [1620.7, 1947.2], [1635, 1947.2], [1635, 1930.4], [1671, 1930.9]];
     box3(n, 0, T0, wall, { base: 4.4, rib: 7.6 });
     hvac(n, T0, 0); 
+    // the ribbed metal walls carry staggered panels in two greys (the monorail company's picture of this hall): north and east sides
+    var pA = look(KD.TRIM, '#ccd4e2', .02, 0, 0, '#8f949b'), pB = look(KD.TRIM, '#d4dae6', .03, 0, 0, '#d6d8da');
+    [[[1928.2, 1909], [1928.2, 2064.8]], [[1928.2, 2064.8], [1622.3, 2065]]].forEach(function (e) {
+      var a = e[0], c = e[1], l = Math.hypot(c[0] - a[0], c[1] - a[1]), at = function (q) { return [a[0] + (c[0] - a[0]) * q / l, a[1] + (c[1] - a[1]) * q / l]; };
+      for (var row = 0; row < 4; row++) for (var q = 2 + (row % 2) * 4; q < l - 12;) { var w = 5 + R.rand() * 7, r = R.rand(); if (r < .42) wallQuad(R, at(q), at(q + w), 5 + row * 2.4, 5 + row * 2.4, 7.3 + row * 2.4, 7.3 + row * 2.4, 0, w, r < .26 ? pA : pB, .14); q += w; }
+    });
     // small docks and food counters on the north side, freight doors 19 to 24
     [[1853.8, 14.4, 9.6], [1781, 11.6, 8.6], [1701.4, 8.8, 9.2]].forEach(function (q) { box3(K.rect(q[0], 2065 + q[1] / 2, q[2], q[1], 0), 0, 6, wall, { par: .4 }); });
     [.18, .22, .36, .58, .65, .73].forEach(function (t) { door([1928.2, 2064.8], [1622.3, 2065], t, 6, 5, 0); }); [.1, .22, .34].forEach(function (t) { door([1928.2, 1960], [1928.2, 2064.8], t + .4, 5, 5, 0); });
@@ -987,18 +1054,25 @@ SR.builders['westgate'] = function (ctx) {
   var R = K.begin(ctx, { color: col });
   var casino = pick(R, 1850, 2150, isKind('casino'));
   var tower = pick(R, 1895, 2349, isKind('hotel'));
-  var deck = [[1932, 2236], [1992, 2236], [1992, 2276], [1932, 2276]];
+  var deck = [[1930, 2234], [2006, 2234], [2006, 2283], [1930, 2283]];
   if (tower && tower.kind === 'hotel') {
-    R.mass(tower, { facade: 'stone', color: '#f3e4bb', crown: 7, cornice: { h: 1.1, out: .7 }, lit: .32, plant: .5 });
-    R.walls(K.offset(tower.o, -.3), tower.t - 5.5, tower.t - 2, R.L.light('#fff3d6', 1.25), tower.t - 5.5);
+    // the resort's own picture: narrow white fins from the podium to a white cornice, dark glass between, one more window storey
+    // above the cornice, a white roof edge; the name in gold letters on the roof where the wings meet, facing west
+    var wt = tower.t, Lw = R.facade('stone', { H: wt, crown: 0, lit: 'blank', fb: casino ? casino.t : 10, albedo: '#e9e6de', light: '#fff6e6', wash: .8 });
+    R.mass(tower, { facade: 'glass', albedo: '#2a323c', coat: .1, light: '#fff0d8', crown: 0, lit: .28, parapet: 1.1, cornice: { h: 1.6, out: .9, k: .12 }, plant: .5, helipad: false });
+    piers(R, tower.o, (casino ? casino.t : 10) - .5, wt - 9, { pitch: 5.2, w: 1.7, out: .9, L: Lw });
+    ledge(R, tower.o, wt - 9, 3, 1.2, R.L.trim(.1, '#fff6e6', '#e9e6de')); ledge(R, tower.o, wt - 1.6, 3, 1, R.L.trim(.1, '#fff6e6', '#e9e6de'));
+    R.roofClear = [[1866, 2315, 19]];
+    R.roofSign(1866, 2315, wt + 2.2, Math.atan2(-26, -15), 34, 7.5, { name: 'Westgate', color: '#ffd84a', k: 1.5 });
     R.floods(tower.o, (casino ? casino.t : 10) + .05, { off: 1.3 });
-    R.wallSign(tower.o, tower.t - 6.2, [0, -1], { h: 4.6, name: 'Westgate' });
   }
   if (casino) {
     R.mass(casino, { facade: 'podium', plant: .9, skylights: 3, clear: [[1895, 2349, 70], [1962, 2256, 40]] });
     if (deck.every(function (p) { return K.inRing(p, casino.o); })) {
-      var dy = casino.t + .08, pl = K.rect(1960, 2258, 30, 13, 0);
-      R.deck(deck, [], dy, .012); R.pool(pl, dy); R.loungers(pl, dy); R.cabanas(1938, 2240, 0, 5, dy);
+      // a free-form lagoon among palms with blue umbrellas and a row of white cabanas (the resort's own picture)
+      var dy = casino.t + .08, pl = []; for (var i = 0; i < 26; i++) { var a = i / 26 * TAU, rr = 1 + .22 * Math.sin(2 * a + .6) + .12 * Math.sin(3 * a); pl.push([1967 + 24 * rr * Math.cos(a), 2260 + 11 * rr * Math.sin(a)]); }
+      R.deck(deck, [], dy, .012); R.pool(pl, dy); R.loungers(pl, dy); R.cabanas(1938, 2238, 0, 10, dy);
+      [[1937, 2274], [1950, 2279], [1976, 2279], [1996, 2276], [2001, 2262], [1998, 2246]].forEach(function (q) { R.cyl(q[0], q[1], .12, dy, dy + 2.6, 5, R.L.trim(.03, '#fff')); R.cone(q[0], q[1], 3, dy + 2.6, 1.1, R.L.canvas('#3f86d8', .06), 8); });
     }
   }
   R.autoAll();
@@ -1013,6 +1087,78 @@ SR.builders['westgate'] = function (ctx) {
 function pylon(R, x, y, rot, o) { return R.pylon(x, y, rot, o); }
 /* ---- thin lit floor bands a hair proud of a facade, every step metres ---- */
 function floorBands(R, ring, y0, y1, step, h, L) { var out = K.offset(ring, -.16); for (var y = y0; y < y1; y += step) R.walls(out, y, y + h, L, y); }
+
+/* ---- one wall quad between two ground points with its own height at each end; v runs in true height ---- */
+function wallQuad(R, a, c, ya, yc, yc2, ya2, u0, u1, L, out) {
+  var dx = c[0] - a[0], dy = c[1] - a[1], l = Math.hypot(dx, dy) || 1, nx = dy / l, ny = -dx / l, o = out || 0, M = R.M;
+  M.quad(M.v(a[0] + nx * o, ya, a[1] + ny * o, nx, 0, -ny, u0, ya, L), M.v(c[0] + nx * o, yc, c[1] + ny * o, nx, 0, -ny, u1, yc, L), M.v(c[0] + nx * o, yc2, c[1] + ny * o, nx, 0, -ny, u1, yc2, L), M.v(a[0] + nx * o, ya2, a[1] + ny * o, nx, 0, -ny, u0, ya2, L), nx, 0, -ny);
+}
+/* ---- projecting ledge round a ring: face and top ---- */
+function ledge(R, ring, y, h, out, L) { var o = K.offset(ring, -out); R.walls(o, y, y + h, L, y); R.band(o, ring, y + h, y + h, L); }
+/* ---- piers standing proud of a wall, evenly spaced on every side of a ring, half piers at the corners ---- */
+function piers(R, ring, y0, y1, o) {
+  var n = ring.length, U = 0;
+  for (var i = 0; i < n; i++) {
+    var a = ring[i], c = ring[(i + 1) % n], dx = c[0] - a[0], dy = c[1] - a[1], l = Math.hypot(dx, dy); if (l < .8) { U += l; continue; }
+    var ex = dx / l, ey = dy / l, nx = ey, ny = -ex, m = Math.max(1, Math.round(l / o.pitch)), P = function (u, v) { return [a[0] + ex * u + nx * v, a[1] + ey * u + ny * v]; };
+    if (o.solid && l < o.solid) { R.walls([P(0, o.out), P(l, o.out)], y0, o.solidTop || y1, o.L, 0, U, true); U += l; continue; }
+    for (var k = 0; k <= m; k++) {
+      var q = k * l / m, u0 = Math.max(0, q - o.w / 2), u1 = Math.min(l, q + o.w / 2); if (u1 - u0 < .3) continue;
+      R.walls([P(u0, 0), P(u0, o.out), P(u1, o.out), P(u1, 0)], y0, y1, o.L, 0, U + u0, true);
+      if (o.arch && k < m) { var v0 = q + o.w / 2, v1 = (k + 1) * l / m - o.w / 2, r = (v1 - v0) / 2, z = o.out * .6; if (r > .5) {
+        R.facePoly([[P(v0, z), y1], [P(v0, z), y1 - r], [P(v0 + r * .3, z), y1 - r * .3], [P(v0 + r, z), y1]], o.L); R.facePoly([[P(v1, z), y1], [P(v1 - r, z), y1], [P(v1 - r * .3, z), y1 - r * .3], [P(v1, z), y1 - r]], o.L); } }
+    }
+    U += l;
+  }
+}
+/* ---- the Venetian and the Palazzo: bronze glass strips behind pale stone piers, cornice lines, frieze, flat roof ---- */
+function stripTower(R, fp, o) {
+  var t = fp.t, f0 = t - o.frieze, a0 = f0 - (o.arcade || 0), Ls = R.facade('stone', { H: t, crown: o.arcade ? 0 : 8, lit: 'blank', fb: o.fb, wash: 1.15 }), Lt = R.L.trim(.26, '#ffdca8', R.mat.stone);
+  R.mass(fp, { facade: 'glass', top: f0, albedo: '#37302a', light: '#ffd9a8', coat: .1, crown: 0, lit: .3, parapet: 0, roof: 'none' });
+  piers(R, fp.o, o.fb - .5, o.arcade ? a0 : f0, { pitch: o.pitch, w: o.w, out: .8, L: Ls });
+  if (o.arcade) { ledge(R, fp.o, a0 - .6, 1.6, 1.3, Lt); piers(R, fp.o, a0 + 1, f0, { pitch: o.pitch, w: o.w, out: .8, L: Ls, arch: true }); }
+  (o.bands || []).forEach(function (y) { ledge(R, fp.o, y, 1.3, 1.3, Lt); });
+  R.mass(fp, { ring: K.offset(fp.o, -.8), facade: 'stone', base: f0, top: t, crown: 0, lit: 'blank', parapet: 1.1, cornice: { h: 1.6, out: 1.3, k: .34 }, plant: .5, helipad: false });
+}
+/* ---- the halted condominium tower on the Boulevard between the Venetian and the Palazzo ---- */
+function wrappedTower(R, col) {
+  var pod = [[168, 888], [158, 873], [178, 862.5], [262, 862.5], [262, 916], [188, 919]], up = [[184, 868], [256, 868], [256, 911], [196, 913]];
+  var Lb = R.facade('glass', { H: 38, crown: 0, lit: .12, coat: .1, albedo: '#34363a' }), Ls = R.facade('stone', { H: 38, crown: 0, lit: 'blank', wash: 1 }), Lt = R.L.trim(.2, '#ffdca8', R.mat.stone);
+  R.walls(pod, 0, 38, Lb, 0); piers(R, pod, 0, 33, { pitch: 8.5, w: 4.6, out: .8, L: Ls }); R.walls(K.offset(pod, -.8), 33, 38, Ls, 0); ledge(R, pod, 33, 1, 1.4, Lt); ledge(R, pod, 37, 1.2, 1.8, Lt); R.cap(K.offset(pod, -.8), [], 38, R.L.roof(.4));
+  // the printed wrap: flat beige cloth, tall arched windows drawn on it
+  var Lw = R.L.trim(.05, '#ffe6c4', '#c2ab8c'), Lg = R.L.trim(.006, '#c8d0e0', '#4c5058');
+  R.walls(up, 38, 75, Lw, 38); R.cap(up, [], 75, R.L.roof(.7)); piers(R, up, 45, 69, { pitch: 9, w: 5.2, out: .12, L: Lw });
+  for (var i = 0; i < 4; i++) { var a = up[i], c = up[(i + 1) % 4], l = Math.hypot(c[0] - a[0], c[1] - a[1]), ex = (c[0] - a[0]) / l, ey = (c[1] - a[1]) / l, m = Math.round(l / 9), W = 1.9, P = function (u) { return [a[0] + ex * u + ey * .1, a[1] + ey * u - ex * .1]; };
+    for (var k = 0; k < m; k++) { var q = (k + .5) * l / m; R.facePoly([[P(q - W), 48], [P(q + W), 48], [P(q + W), 64], [P(q + W * .6), 66.6], [P(q), 67.6], [P(q - W * .6), 66.6], [P(q - W), 64]], Lg); R.facePoly([[P(q - W), 40.5], [P(q + W), 40.5], [P(q + W), 44], [P(q), 45.4], [P(q - W), 44]], Lg); } }
+  ledge(R, up, 46, .5, .3, R.L.trim(.05, '#ffe6c4', '#e2d6c2')); ledge(R, up, 74, .8, .3, R.L.trim(.05, '#ffe6c4', '#e2d6c2'));
+  [[205, 890, 2.3], [242, 886, .7]].forEach(function (q) { luffer(R, q[0], q[1], 75, 104, 34, q[2]); });
+}
+/* ---- a red crane with a raised jib ---- */
+function luffer(R, x, y, y0, y1, jib, rot) {
+  var c = Math.cos(rot), s = Math.sin(rot), L = R.L.trim(.02, '#ffb0a0', '#a8282a'), D = R.L.trim(.01, '#c8c8d0', '#6a6a6e');
+  R.box(x, y, y0, 1.9, 1.9, y1 - y0, rot, L, L); R.box(x - c * 3, y - s * 3, y1, 8, 2.6, 2.2, rot, L, L); R.box(x - c * 7, y - s * 7, y1 - 1.5, 2.4, 3, 3, rot, D, D);
+  var X = x + c * jib * .55, Y = y + s * jib * .55, Z = y1 + jib * .84, w = .7;
+  [1, -1].forEach(function (g) { var ox = -s * w * g, oy = c * w * g; R.facePoly(g > 0 ? [[[x + ox, y + oy], y1 + 1.4], [[X + ox, Y + oy], Z - .5], [[X + ox, Y + oy], Z + .5], [[x + ox, y + oy], y1 + 2.8]] : [[[X + ox, Y + oy], Z - .5], [[x + ox, y + oy], y1 + 1.4], [[x + ox, y + oy], y1 + 2.8], [[X + ox, Y + oy], Z + .5]], L); });
+  R.facePoly([[[x - s * w, y + c * w], y1 + 2.8], [[X - s * w, Y + c * w], Z + .5], [[X + s * w, Y - c * w], Z + .5], [[x + s * w, y - c * w], y1 + 2.8]], L);
+}
+/* ---- a name from the shared atlas on a wall, centred at a point, facing the right of rot ---- */
+function signAt(R, x, y, y0, h, maxW, rot, text, color, k, out) {
+  if (K.noSignText && K.noSignText[R.place.id]) return;
+  if (window.VX && VX.LITE && /^(Conrad|Hilton|Circus|Treasure|Island)$/.test(text)) return;       // phones: the smaller name atlas keeps its room
+  var uv = K.nameUV(text); if (uv.blank) return; var w = Math.min(maxW, h * uv.aspect); h = w / uv.aspect; quadUV(R, x, y, y0, w, h, rot, uv, R.L.sign(color || '#fff4e2', k || 1.5), out || .35);
+}
+function quadUV(R, x, y, y0, w, h, rot, uv, L, out) {
+  var c = Math.cos(rot), s = Math.sin(rot), nx = s, ny = -c, px = x + nx * out, py = y + ny * out, hw = w / 2, M = R.M;
+  M.quad(M.v(px - c * hw, y0, py - s * hw, nx, 0, -ny, uv.u0, uv.v0, L), M.v(px + c * hw, y0, py + s * hw, nx, 0, -ny, uv.u1, uv.v0, L), M.v(px + c * hw, y0 + h, py + s * hw, nx, 0, -ny, uv.u1, uv.v1, L), M.v(px - c * hw, y0 + h, py - s * hw, nx, 0, -ny, uv.u0, uv.v1, L), nx, 0, -ny);
+}
+/* ---- a name running down a wall, letters upright, cut out of the one name in the atlas so it costs no extra room there ---- */
+function signDown(R, x, y, yTop, h, rot, text) {
+  if (window.VX && VX.LITE) return; var uv = K.nameUV(text); if (uv.blank) return; var n = text.length, L = R.L.sign('#fff4e2', 1.5), g = document.createElement('canvas').getContext('2d'); g.font = '500 64px "Helvetica Neue", Helvetica, Arial, sans-serif';
+  var ws = text.split('').map(function (q) { return g.measureText(q).width; }), sp = 64 * .16, tot = ws.reduce(function (a, b) { return a + b; }, 0) + sp * (n - 1), pad = 12, full = tot + 2 * pad, at = pad;
+  ws.forEach(function (w, i) { var a = (at - sp * .35) / full, b = (at + w + sp * .35) / full, du = uv.u1 - uv.u0, cell = { u0: uv.u0 + du * a, u1: uv.u0 + du * b, v0: uv.v0, v1: uv.v1 }; quadUV(R, x, y, yTop - (i + 1) * h, h * (w + sp * .7) / 80, h, rot, cell, L, .35); at += w + sp; });
+}
+function edgeStrip(x, y, rot, w) { var c = Math.cos(rot), s = Math.sin(rot); return [[x - c * w / 2, y - s * w / 2], [x + c * w / 2, y + s * w / 2]]; }
+function glassDrum(R) { return R.L.trim(.34, '#cfd4ff', '#c8ccd8'); }
 
 /* ---- footprint under a point that passes a filter (tallest), else the nearest such centroid within 40 m ---- */
 function pick(R, x, y, ok) {
@@ -1151,12 +1297,13 @@ function radial(ring, c, n) {
 function scaleRing(ring, c, s) { return ring.map(function (p) { return [c[0] + (p[0] - c[0]) * s, c[1] + (p[1] - c[1]) * s]; }); }
 
 /* ---- big-top tent: radial stripes alternating two looks, concave profile up to a peak ---- */
-function tent(R, ring, c, y0, h, La, Lb) {
+function tent(R, ring, c, y0, h, La, Lb, stop) {
   var lv = [[1, 0], [.72, .17], [.46, .38], [.24, .64], [.08, .88]], rings = lv.map(function (l) { return scaleRing(ring, c, l[0]); }), n = ring.length;
-  for (var k = 0; k < lv.length - 1; k++) for (var i = 0; i < n; i++) {
+  for (var k = 0; k < (stop || lv.length - 1); k++) for (var i = 0; i < n; i++) {
     var j = (i + 1) % n, ya = y0 + h * lv[k][1], yb = y0 + h * lv[k + 1][1];
     R.facePoly([[rings[k][i], ya], [rings[k][j], ya], [rings[k + 1][j], yb], [rings[k + 1][i], yb]], i % 2 ? Lb : La);
   }
+  if (stop) return;
   var lk = rings[lv.length - 1], yl = y0 + h * lv[lv.length - 1][1];
   for (i = 0; i < n; i++) R.facePoly([[lk[i], yl], [lk[(i + 1) % n], yl], [c, y0 + h]], i % 2 ? Lb : La);
 }
@@ -1180,13 +1327,37 @@ function mound(R, cx, cy, rx, ry, rot, h, L) {
   R.cap(rings[lv.length - 1], [], .05 + h, L);
 }
 
-/* ---- curved bronze tower (Wynn, Encore): bronze glass, thin cream floor bands, lit top band ---- */
-function curvedBronze(R, fp, name, dir) {
-  var t = fp.t;
-  R.mass(fp, { facade: 'glass', color: '#d8a060', crown: 9, lit: .12, parapet: 1.8, plant: .4, coat: .45, albedo: '#5c3c1e', light: '#e0a464' });   // deep bronze, apart from the stone neighbours
-  floorBands(R, fp.o, 13.6, t - 8, 13.6, .8, R.L.light('#f4dcb8', .2)); // pale bands every four floors // bronze fins at every second floor: a fine line, not a stripe
-  R.walls(K.offset(fp.o, -.22), t - 5.2, t - 1.4, R.L.light('#ffd9a3', 1.1), t - 5.2);
-  R.wallSign(fp.o, t - 5.6, dir, { h: 4.4, name: name });
+/* ---- curved bronze tower (Wynn, Encore): dark bronze glass with fine gold floor lines; the roof line sweeps up to the north end,
+   where the name stands on both faces (Westgate's own dusk picture from the east and Wynn's own picture of the crown) ---- */
+function curvedBronze(R, fp, name) {
+  var t = fp.t, drop = 21, t0 = t - drop, bb = K.obb(fp.o), ax = [Math.cos(bb.rot), Math.sin(bb.rot)]; if (ax[1] < 0) ax = [-ax[0], -ax[1]];
+  var pr = fp.o.map(function (p) { return p[0] * ax[0] + p[1] * ax[1]; }), s0 = Math.min.apply(null, pr), s1 = Math.max.apply(null, pr);
+  var up = function (p) { var s = Math.max(0, Math.min(1, (p[0] * ax[0] + p[1] * ax[1] - s0) / (s1 - s0))); return t0 + 1.6 + (drop - 1.6) * Math.pow(s, 1.7); };
+  R.mass(fp, { facade: 'glass', top: t0, crown: 0, lit: .22, parapet: 0, plant: .4, coat: .15, albedo: '#3e2c1e', light: '#e0a464', helipad: false });
+  floorBands(R, fp.o, 13.6, t0 - 1, 6.7, .4, R.L.light('#f0b468', .2));
+  // the swept screen above the roof, same glass, unlit, seen from inside as well
+  var Lg = R.facade('glass', { H: t + 40, crown: 0, lit: 0, coat: .15, albedo: '#3e2c1e', light: '#e0a464', fb: 12 }), Li = R.L.trim(.01, '#c8b090', '#4c443c'), inn = K.offset(fp.o, .5), n = fp.o.length, u = 0;
+  for (var i = 0; i < n; i++) {
+    var a = fp.o[i], c = fp.o[(i + 1) % n], l = Math.hypot(c[0] - a[0], c[1] - a[1]), k, m = Math.max(1, Math.round(l / 12)), a2 = inn[i], c2 = inn[(i + 1) % n];
+    if (l < .05) continue;
+    for (k = 0; k < m; k++) {
+      var f0 = k / m, f1 = (k + 1) / m, p = [a[0] + (c[0] - a[0]) * f0, a[1] + (c[1] - a[1]) * f0], q = [a[0] + (c[0] - a[0]) * f1, a[1] + (c[1] - a[1]) * f1];
+      var pi = [a2[0] + (c2[0] - a2[0]) * f0, a2[1] + (c2[1] - a2[1]) * f0], qi = [a2[0] + (c2[0] - a2[0]) * f1, a2[1] + (c2[1] - a2[1]) * f1], hp = up(p), hq = up(q);
+      wallQuad(R, p, q, t0, t0, hq, hp, u + l * f0, u + l * f1, Lg);
+      wallQuad(R, qi, pi, t0, t0, hp, hq, 0, l / m, Li);
+      wallQuad(R, p, q, hp - .5, hq - .5, hq, hp, 0, l / m, R.L.trim(.16, '#f0b468', '#8a6a44'), .12);
+      R.facePoly([[p, hp], [q, hq], [qi, hq], [pi, hp]], R.L.trim(.03, '#f0b468', '#6a5844'));
+    }
+    u += l;
+  }
+  // the name near the high end, on the two long faces
+  [1, -1].forEach(function (sg) {
+    var best = null;
+    fp.o.forEach(function (a, i) { var c = fp.o[(i + 1) % n], dx = c[0] - a[0], dy = c[1] - a[1], l = Math.hypot(dx, dy); if (l < 10) return;
+      var nx = dy / l, ny = -dx / l, side = (nx * ax[1] - ny * ax[0]) * sg; if (side < .7) return;
+      var m = [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2], s = (m[0] * ax[0] + m[1] * ax[1] - s0) / (s1 - s0), d = Math.abs(s - .84); if (!best || d < best.d) best = { d: d, m: m, r: Math.atan2(dy, dx), l: l }; });
+    if (best) signAt(R, best.m[0], best.m[1], up(best.m) - 9.5, 6.4, Math.min(34, best.l * 1.1), best.r, name, '#fff0da', 1.5, 1);
+  });
 }
 
 /* ---- the Cloud: lens canopy raised on two LED cores, glowing soffit, white top ---- */

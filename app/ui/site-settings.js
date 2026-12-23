@@ -153,7 +153,7 @@
   var CTL = null;
   function panelFile() {   // the panel's own file, asked for once, only in dev mode, only on the map page
     if (!MAP || CTL) return;
-    CTL = document.createElement('script'); CTL.src = new URL('controls.js?v=1222234706', HERE).href; document.head.appendChild(CTL);
+    CTL = document.createElement('script'); CTL.src = new URL('controls.js?v=1223002322', HERE).href; document.head.appendChild(CTL);
   }
 
   window.VDMSite = {
