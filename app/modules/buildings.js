@@ -8,6 +8,11 @@
  *   buildings-far / -far13   the far form: every building of a tile baked into roof colour and sunset shadow textures,
  *                            laid on the ground, from where the blocks settle (7 to 10 km) out to 45 km (see below)
  *
+ * What is drawn (app/PERFORMANCE.md): a tile's mesh is laid out in 8 x 8 cells of about 240 m, and only the cells a camera can see are
+ * sent to the card, one call a mesh (VDM.drawCells below; nature.js uses it too). Cells whose every pixel the shader would throw away
+ * (near ones past the hand-over, middle ones short of it) are not sent either. The picture
+ * is the same. &cells=0 draws whole tiles in the old layout, to compare; &multi=0 tries the way without the browser's multi-draw.
+ *
  * Light (app/base/LOOK.md): the material draws ONLY the sky-lit look, on the Guide's own lighting lines (ctxBuildingMat in
  * app/base/js/strip.js: VX.sky.glsl skyLight, VX.ground.glsl lamp light and contact shading), and shares that material's
  * uniform objects (zoom fade uWide, dimming, wayfinding, ground light map), so a house outside the Guide's box is lit,
@@ -19,6 +24,50 @@
 (function () {
   'use strict';
   var SRC = (document.currentScript && document.currentScript.src) || location.href;
+  /* VDM.drawCells(mesh, cells, keep): draw only the parts of a mesh a camera can see. cells: nine numbers a cell (first index, indices,
+     a spare 0, box x0 y0 z0 x1 y1 z1 in the mesh's own frame, which may be moved and scaled but not turned). keep(i, near, far) -> 0
+     leave the cell out, 1 draw it; near and far are the distances from the eye to its box. Works for every camera (the sun's maps too: they draw with the same materials, which read the eye's place):
+     the runs are worked out in the mesh's onBeforeRender and sent in its onAfterRender, where three.js (r128) has the material and the
+     buffers set: with the browser's multi-draw in one call, without it in at most four. Nothing here reads the index itself, only the
+     table, so it goes on working when a phone lets the page's copy go (VX.freeGeo). Between renders the draw range is the whole mesh
+     again, and mesh.userData.cellSeen says how many indices the main view drew. For checks in one page: VDM.drawCells.off = true draws
+     everything, VDM.drawCells.multi = false goes the way without multi-draw. */
+  var QS = new URLSearchParams(location.search), OFF = QS.get('cells') === '0';
+  if (window.VDM && window.THREE && !OFF) (function () {
+    var T = window.THREE, fr = new T.Frustum(), pm = new T.Matrix4(), MD, st = new Int32Array(256), ct = new Int32Array(256);
+    function multi(rend, gl) { if (!VDM.drawCells.multi) return null; if (MD === undefined) { MD = gl.getExtension('WEBGL_multi_draw');
+      rend.domElement.addEventListener('webglcontextrestored', function () { MD = undefined; }, { once: true }); } return MD; }   // an extension got before the graphics were lost is dead
+    VDM.drawCells = function (mesh, cells, keep) {
+      if (!cells || !cells.length) return;
+      var n = cells.length / 9, box = null, g = mesh.geometry, before = mesh.onBeforeRender, k = 0, total = 0;
+      function world() { var e = mesh.matrixWorld.elements; box = new Float64Array(n * 6);
+        for (var i = 0; i < n; i++) for (var a = 0; a < 3; a++) { box[6 * i + a] = cells[9 * i + 3 + a] * e[5 * a] + e[12 + a]; box[6 * i + 3 + a] = cells[9 * i + 6 + a] * e[5 * a] + e[12 + a]; } }
+      mesh.onBeforeRender = function (rend, scene, cam, geom, mat, group) {
+        before.call(this, rend, scene, cam, geom, mat, group);
+        if (VDM.drawCells.off) { k = 0; total = g.index.count; return; }
+        if (!box) world(); if (st.length < n) { st = new Int32Array(n); ct = new Int32Array(n); }
+        fr.setFromProjectionMatrix(pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+        var P = fr.planes, E = VDM.ctx.uniforms.uCam.value; k = 0; total = 0;
+        for (var i = 0; i < n; i++) { var o = 6 * i, x0 = box[o], y0 = box[o + 1], z0 = box[o + 2], x1 = box[o + 3], y1 = box[o + 4], z1 = box[o + 5], out = false;
+          for (var q = 0; q < 6; q++) { var p = P[q], N = p.normal; if (N.x * (N.x > 0 ? x1 : x0) + N.y * (N.y > 0 ? y1 : y0) + N.z * (N.z > 0 ? z1 : z0) + p.constant < -1) { out = true; break; } }
+          if (out) continue; var c = cells[9 * i + 1];
+          if (keep) { var dx = Math.max(x0 - E.x, 0, E.x - x1), dy = Math.max(y0 - E.y, 0, E.y - y1), dz = Math.max(z0 - E.z, 0, E.z - z1), fx = Math.max(E.x - x0, x1 - E.x), fy = Math.max(E.y - y0, y1 - E.y), fz = Math.max(E.z - z0, z1 - E.z);
+            if (!keep(i, Math.sqrt(dx * dx + dy * dy + dz * dz), Math.sqrt(fx * fx + fy * fy + fz * fz))) continue; }
+          if (!c) continue; var s = cells[9 * i]; total += c;
+          if (k && st[k - 1] + ct[k - 1] === s) ct[k - 1] += c; else { st[k] = s; ct[k++] = c; } }
+        g.drawRange.start = k === 1 ? st[0] : 0; g.drawRange.count = k === 1 ? ct[0] : 0;   // one run: three.js draws it itself; more: it only sets everything up
+      };
+      mesh.onAfterRender = function (rend, scene, cam) {
+        if (k > 1) { var gl = rend.getContext(), md = multi(rend, gl), j;
+          if (md) { for (j = 0; j < k; j++) st[j] *= 4; md.multiDrawElementsWEBGL(gl.TRIANGLES, ct, 0, gl.UNSIGNED_INT, st, 0, k); rend.info.update(total, gl.TRIANGLES, 1); }
+          else {   // the smallest gaps are drawn along until four runs are left
+            while (k > 4) { var b = 1, bg = 1e9; for (j = 1; j < k; j++) { var gap = st[j] - st[j - 1] - ct[j - 1]; if (gap < bg) { bg = gap; b = j; } } ct[b - 1] = st[b] + ct[b] - st[b - 1]; for (j = b + 1; j < k; j++) { st[j - 1] = st[j]; ct[j - 1] = ct[j]; } k--; }
+            for (total = 0, j = 0; j < k; j++) { total += ct[j]; gl.drawElements(gl.TRIANGLES, ct[j], gl.UNSIGNED_INT, st[j] * 4); rend.info.update(ct[j], gl.TRIANGLES, 1); } } }
+        if (cam === VDM.ctx.camera) mesh.userData.cellSeen = total; g.drawRange.start = 0; g.drawRange.count = Infinity;
+      };
+    };
+    VDM.drawCells.multi = QS.get('multi') !== '0';
+  })();
   var GLSL_N = [
     'float hh(vec2 p){vec3 p3=fract(vec3(p.xyx)*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}',
     'float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hh(i),hh(i+vec2(1.,0.)),f.x),mix(hh(i+vec2(0.,1.)),hh(i+vec2(1.,1.)),f.x),f.y);}',
@@ -321,7 +370,7 @@
         ctx.requestFrame(); setTimeout(rel, 60);
       }
       if (ctx.query.get('fixes') === '0') { finish([]); return; }
-      fetch(new URL('../data/building-fixes.json?v=1223045903', SRC).href).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (d) {
+      fetch(new URL('../data/building-fixes.json?v=1223051510', SRC).href).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (d) {
         var out = [];
         function put(lng, lat, h, fl) { if (isFinite(lng) && isFinite(lat) && Math.abs(lng) <= 180 && Math.abs(lat) <= 90 && h > 0 && h < 900) out.push(lng, lat, h, fl); }
         (d && Array.isArray(d.buildings) ? d.buildings : []).forEach(function (b) { var p = b && b.point; if (p) put(+p[0], +p[1], +b.height_m, 0); });
@@ -375,6 +424,13 @@
       if (t.lod === 1) { var nt = nearTiles[t.key]; own.uNearA.value = nt ? (ctx.shot ? 1 : Math.max(0, Math.min(1, (now() - nt.userData.born) / 0.7))) : 0; }
       m.uniformsNeedUpdate = true;
     }
+    /* which cells of a tile need drawing at all, by the very rules of the shaders above, so not one pixel changes. near: none wholly past
+       uNear.y. middle: none wholly inside uNear.x once the near tile stands. (Leaving out the middle cells whose buildings have sunk
+       under their own ground was tried and undone: in the hills some still show past a ridge, up to 768 pixels at Summerlin.) */
+    function keepOf(lod, tile) {
+      return lod ? function (i, near, far) { return far < own.uNear.value.x && nearUp(tile.key) ? 0 : 1; } : function (i, near) { return near > own.uNear.value.y ? 0 : 1; };
+    }
+    function nearUp(key) { var nt = nearTiles[key]; return !!nt && (ctx.shot || now() - nt.userData.born > 0.75); }   // the near tile stands in full (onBefore: 0.7 s)
     function part(lod, tile, d, tall, born) {
       var g = new T.BufferGeometry();
       g.setAttribute('position', new T.BufferAttribute(d.position, 3));
@@ -387,7 +443,7 @@
       if (lod) g.boundingSphere.radius += 40;   // the middle level sinks far off, so its bounds reach down that far
       var m = new T.Mesh(g, material()); m.name = 'context-buildings-' + (lod ? 'mid' : 'near') + (tall ? '-tall:' : ':') + tile.key; m.matrixAutoUpdate = false;
       m.userData = { lod: lod, key: tile.key, born: born, castsFar: !!tall };
-      m.onBeforeRender = onBefore;
+      m.onBeforeRender = onBefore; if (VDM.drawCells) VDM.drawCells(m, d.cells, keepOf(lod, tile));
       return m;
     }
     function mesh(lod) { return function (tile, d) {
@@ -415,7 +471,7 @@
     addLayer({ id: 'buildings-near', source: 'omt', zoom: 14, usesMask: true, maxTiles: low ? 3 : 7,
       center: function (v) { var G = geom(v), k = Math.max(0, G.eh - Math.min(G.eh, 1100)) / Math.max(G.eh, 1); return tmp.set(v.target.x + (v.eye.x - v.target.x) * k, 0, v.target.z + (v.eye.z - v.target.z) * k); },
       range: function (v) { var G = geom(v), dn = G.h * Math.tan(Math.max(0, v.pitch - HF) * Math.PI / 180); return Math.sqrt(dn * dn + G.h * G.h) < own.uNear.value.y ? R0 : -1; },
-      worker: { script: W, fn: 'buildings' }, params: { lod: 0, split: !low }, onTile: mesh(0), onRemove: drop,
+      worker: { script: W, fn: 'buildings' }, params: { lod: 0, split: !low, cells: !OFF }, onTile: mesh(0), onRemove: drop,
       onHide: function (tile, obj) { if (nearTiles[tile.key] === obj) delete nearTiles[tile.key]; },   // kept tiles: a hidden near tile no longer fades the middle one out
       onShow: function (tile, obj) { nearTiles[tile.key] = obj; } });
     var cm = new T.Vector3();
@@ -423,7 +479,7 @@
       center: function (v) { var R = midReach(v); if (!R) return v.target; var ex = v.eye.x - v.target.x, ez = v.eye.z - v.target.z, l = Math.sqrt(ex * ex + ez * ez) || 1, m = (R.a + R.b) / 2;
         return cm.set(v.eye.x - ex / l * m, 0, v.eye.z - ez / l * m); },
       range: function (v) { var R = midReach(v); return R ? Math.min(low ? 5200 : 6000, (R.b - R.a) / 2 + 1200) : -1; },
-      worker: { script: W, fn: 'buildings' }, params: { lod: 1, split: !low }, onTile: mesh(1), onRemove: drop });
+      worker: { script: W, fn: 'buildings' }, params: { lod: 1, split: !low, cells: !OFF }, onTile: mesh(1), onRemove: drop });
     api.layers = ['buildings-near', 'buildings-mid'];
 
     /* ---------- far form: from where the blocks settle into the ground (uFar) out to 45 km ----------
@@ -493,7 +549,12 @@
       m.userData = { roof: farTex(d.roof, d.res, T.RGBAFormat), shd: farTex(d.shd, d.res, T.LuminanceAlphaFormat), n: d.count, born: now() };
       if (ctx.query.get('bfdbg') === '1' && tile.z === 13) console.error('BFDBG ' + tile.key + ' buildings ' + d.count + ' carpet texels ' + d.carpN + ' minor roads ' + d.minor);
       if (d.stat && d.stat[0] > 500) console.error('FVSTAT ' + tile.key + ' res texels ' + d.stat[0] + ' roof ' + (d.stat[1] / d.stat[0]).toFixed(3) + ' shade ' + (d.stat[2] / d.stat[0]).toFixed(3) + ' col ' + [d.stat[3], d.stat[4], d.stat[5]].map(function (x) { return (x / d.stat[1]).toFixed(3); }).join(','));
-      m.onBeforeRender = farBefore; farStat.tiles++; farStat.buildings += d.count;
+      m.onBeforeRender = farBefore;
+      /* the whole tile is one cell: not sent where its shader would leave every pixel out (outside its band; or all its blocks still
+         stand and no drawn shadow is asked for) */
+      if (VDM.drawCells) { g.computeBoundingBox(); var bb = g.boundingBox; VDM.drawCells(m, [0, d.index.length, 0, bb.min.x, bb.min.y, bb.min.z, bb.max.x, bb.max.y, bb.max.z], function (i, near, far) {
+        var B = m.userData.band; return B && (near > B.w || far < B.x || (farOwn.uShK.value <= 0 && far < own.uFar.value.x)) ? 0 : 1; }); }
+      farStat.tiles++; farStat.buildings += d.count;
       ctx.requestFrame();
       return m;
     }
@@ -536,7 +597,7 @@
       VDM.use({ id: 'buildings-hud', frame: function () {
         var fr = new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(ctx.camera.projectionMatrix, ctx.camera.matrixWorldInverse)), sp = new T.Sphere(), out = [];
         ['buildings-near', 'buildings-mid', 'buildings-far', 'buildings-far13'].forEach(function (id) { var L = ctx.tiles.layer(id), c = 0, t = 0, n = 0; if (L) L.root.traverse(function (o) { if (o.isMesh && o.geometry.index) { n++;
-          sp.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld); if (fr.intersectsSphere(sp)) { c++; t += o.geometry.index.count / 3; } } });
+          sp.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld); var dn = o.userData.cellSeen != null ? o.userData.cellSeen : o.geometry.index.count; if (dn && fr.intersectsSphere(sp)) { c++; t += dn / 3; } } });
           out.push(id.replace('buildings-', '') + ' ' + c + ' calls ' + Math.round(t / 1000) + 'k tris (' + n + ' loaded)'); });
         hd.textContent = 'buildings\n' + out.join('\n') + '\nfar buildings ' + farStat.buildings;
       } });

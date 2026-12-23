@@ -10,7 +10,10 @@
  *                      flat roofs: (frame angle, 0, ground height, height above ground)
  *   aQ        u8 x4    (kind, part, seed low byte, flag: 1 = the front wall, 2 = another open side)
  *   aC        u8 x4    (wall colour sRGB, seed high byte)
- * params: { lod: 0 near (pitched roofs, parapets, full footprints) | 1 middle distance (simple volumes) }
+ * params: { lod: 0 near (pitched roofs, parapets, full footprints) | 1 middle distance (simple volumes), cells: false for the old whole-tile layout }
+ * The buildings are written cell by cell (CELLS x CELLS a tile, neighbouring cells one after the other), and each mesh carries `cells`:
+ * nine numbers a cell (first index, how many indices, a spare 0, then its box x0 y0 z0 x1 y1 z1),
+ * so buildings.js draws only the cells a camera can see (VDM.drawCells, app/PERFORMANCE.md). The table stays when the index is let go.
  */
 /* global VDMW */
 (function () {
@@ -18,14 +21,17 @@
   var K = { HOUSE: 0, APT: 1, APT_TOWER: 2, OFFICE: 3, GLASS: 4, HOTEL: 5, SHOP: 6, BIGBOX: 7, SHED: 8, SCHOOL: 9, HOSPITAL: 10, CIVIC: 11, PAD: 12, GARAGE: 13, PLANT: 14 };
   var P = { WALL: 0, FLAT: 1, PARAPET: 2, HIP: 3, GABLE: 4, FASCIA: 5 };
 
+  var CELLS = 8;   // cells across a tile (about 240 m each)
+
   /* ---------- growable typed buffers ---------- */
   function Buf(T, n) { this.T = T; this.a = new T(n); this.n = 0; }
   Buf.prototype.grow = function (k) { if (this.n + k <= this.a.length) return; var b = new this.T(Math.max(this.a.length * 2, this.n + k)); b.set(this.a.subarray(0, this.n)); this.a = b; };
   Buf.prototype.out = function () { return this.a.slice(0, this.n); };
 
-  function Mesh() {
+  function Mesh(whole) {
     this.pos = new Buf(Float32Array, 1 << 16); this.nor = new Buf(Int8Array, 1 << 16); this.p = new Buf(Float32Array, 1 << 16);
     this.q = new Buf(Uint8Array, 1 << 16); this.c = new Buf(Uint8Array, 1 << 16); this.idx = new Buf(Uint32Array, 1 << 16); this.nv = 0;
+    this.whole = whole; this.cells = []; this.v0 = this.i0 = 0;   // the open cell's first vertex and first index
   }
   /* the current building's constants */
   var B = { kind: 0, seed: 0, r: 0, g: 0, b: 0 };
@@ -44,10 +50,18 @@
     var fx = by * cz - bz * cy, fy = bz * cx - bx * cz, fz = bx * cy - by * cx, I = this.idx; I.grow(3);
     if (fx * nx + fy * ny + fz * nz >= 0) { I.a[I.n++] = i; I.a[I.n++] = j; I.a[I.n++] = k; } else { I.a[I.n++] = i; I.a[I.n++] = k; I.a[I.n++] = j; }
   };
+  /* close the open cell: its box is taken from its vertices */
+  Mesh.prototype.endCell = function () {
+    if (this.whole) return;
+    var I = this.idx, n = I.n - this.i0; if (!n) { this.v0 = this.nv; return; }
+    var b = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9], A = this.pos.a;
+    for (var i = this.v0; i < this.nv; i++) for (var k = 0; k < 3; k++) { var t = A[3 * i + k]; if (t < b[k]) b[k] = t; if (t > b[k + 3]) b[k + 3] = t; }
+    this.cells.push(this.i0, n, 0, b[0], b[1], b[2], b[3], b[4], b[5]); this.i0 = I.n; this.v0 = this.nv;
+  };
   Mesh.prototype.pack = function () {
-    if (!this.idx.n) return null;
-    var d = { position: this.pos.out(), normal: this.nor.out(), aP: this.p.out(), aQ: this.q.out(), aC: this.c.out(), index: this.idx.out() };
-    return { data: d, transfer: [d.position.buffer, d.normal.buffer, d.aP.buffer, d.aQ.buffer, d.aC.buffer, d.index.buffer] };
+    this.endCell(); if (!this.idx.n) return null;
+    var d = { position: this.pos.out(), normal: this.nor.out(), aP: this.p.out(), aQ: this.q.out(), aC: this.c.out(), index: this.idx.out(), cells: new Float64Array(this.cells) };
+    return { data: d, transfer: [d.cells.buffer, d.position.buffer, d.normal.buffer, d.aP.buffer, d.aQ.buffer, d.aC.buffer, d.index.buffer] };
   };
 
   /* ---------- small geometry helpers ---------- */
@@ -310,7 +324,7 @@
   /* ---------- the builder ---------- */
   VDMW.define('buildings', function (tile, env, params) {
     var lod = params.lod || 0, e = tile.size / 2, E = e - 0.01, buf = tile.size / 64, feats = tile.layers.building || [];
-    var M = new Mesh(), Mt = params.split === false ? M : new Mesh(), lu = landuse(tile, env), list = [];
+    var whole = params.cells === false, M = new Mesh(whole), Mt = params.split === false ? M : new Mesh(whole), lu = landuse(tile, env), list = [];
     // freeways (offices, hotels and apartment blocks line them): a coarse grid of motorway and trunk segments
     var FW = {}, FC = 100, roads = tile.layers.transportation || [];
     for (var rf = 0; rf < roads.length; rf++) { var rd = roads[rf], rc = rd.props['class']; if (rd.type !== 2 || (rc !== 'motorway' && rc !== 'trunk')) continue;
@@ -348,6 +362,12 @@
     }
     if (!list.length) return null;
     applyFixes(list, feats, tile, env, params);
+    // cell by cell, neighbouring cells one after the other (their columns' and rows' bits interleaved), the data's own order inside a cell
+    if (!whole) {
+      var bits = function (v) { return (v & 1) | (v & 2) << 1 | (v & 4) << 2; }, cellOf = function (v) { return Math.max(0, Math.min(CELLS - 1, Math.floor((v + e) / tile.size * CELLS))); };
+      list.forEach(function (b, i) { b.cell = bits(cellOf(b.cx)) | bits(cellOf(b.cz)) << 1; b.at = i; });
+      list.sort(function (a, b) { return a.cell - b.cell || a.at - b.at; });
+    }
 
     // 2. a coarse grid of footprints so a wall can tell how open the ground in front of it is
     var CS = 16, GN = Math.ceil((tile.size + 2 * buf) / CS) + 1, grid = {};
@@ -376,6 +396,7 @@
     var tseed = hash2(tile.x, tile.y);
     for (var bi = 0; bi < list.length; bi++) {
       var bd = list[bi], o = bd.o, A = bd.A, F = frame(o);
+      if (bi && bd.cell !== list[bi - 1].cell) { M.endCell(); if (Mt !== M) Mt.endCell(); }
       var sd = hash2(Math.round(bd.cx * 2) + tile.x * 9973, Math.round(bd.cz * 2) + tile.y * 7919), rnd = env.rand(sd), r1 = rnd(), r2 = rnd(), r3 = rnd();
       // oriented box (in the building's own frame)
       var lr = toLocal(o, bd.cx, bd.cz, F), lb = bbox(lr), W = lb[2] - lb[0], D = lb[3] - lb[1], aspect = Math.max(W, D) / Math.max(1, Math.min(W, D));

@@ -15,6 +15,21 @@
 (function () {
   'use strict';
 
+  /* ---------- the triangles of a tile put in order block by block (nb x nb a tile, their own order kept inside a block), so that nature.js
+     can leave out the blocks a camera does not see (VDM.drawCells in buildings.js): { index, cells }, nine numbers a block: first
+     index, indices, 0, box ---------- */
+  function byBlock(I, P, size, nb) {
+    var m = I.length / 3, of = new Uint16Array(m), start = new Uint32Array(nb * nb + 1), out = new I.constructor(I.length), cells = [], b, i, k;
+    function at(v) { return Math.max(0, Math.min(nb - 1, Math.floor((v / size + 0.5) * nb))); }
+    for (i = 0; i < m; i++) { var a = 3 * I[3 * i], c = 3 * I[3 * i + 1], d = 3 * I[3 * i + 2]; b = of[i] = at((P[a + 2] + P[c + 2] + P[d + 2]) / 3) * nb + at((P[a] + P[c] + P[d]) / 3); start[b + 1] += 3; }
+    for (b = 0; b < nb * nb; b++) start[b + 1] += start[b];
+    var put = start.slice(); for (i = 0; i < m; i++) { b = of[i]; for (k = 0; k < 3; k++) out[put[b]++] = I[3 * i + k]; }
+    for (b = 0; b < nb * nb; b++) { if (start[b] === start[b + 1]) continue; var q = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9];
+      for (i = start[b]; i < start[b + 1]; i++) for (k = 0; k < 3; k++) { var t = P[3 * out[i] + k]; if (t < q[k]) q[k] = t; if (t > q[k + 3]) q[k + 3] = t; }
+      cells.push(start[b], start[b + 1] - start[b], 0, q[0], q[1] - 3, q[2], q[3], q[4] + 3, q[5]); }
+    return { index: out, cells: cells };
+  }
+
   /* ---------- kinds, shared with nature.js ---------- */
   var K = { GOLF: 0, FAIRWAY: 1, GREEN: 2, BUNKER: 3, LAWN: 4, PITCH: 5, TRACK: 6, POND: 7, POOL: 8, COPING: 9, WASH: 10, POLE: 11, HEAD: 12, SHORE: 13, CART: 14, ROUGH: 15, WORN: 16 };
   var SPORT = { GENERIC: 0, SOCCER: 1, FOOTBALL: 2, BASEBALL: 3, TENNIS: 4, BASKETBALL: 5 };
@@ -400,6 +415,7 @@
     }
 
     var mesh = M.out(), d = { stats: stats };
+    if (mesh && params.cells !== false) { var mb = byBlock(mesh.index, mesh.position, tile.size, 1); mesh.index = mb.index; mesh.cells = mb.cells; }   // one block a tile: fairways, greens and bunkers lie on one another and the later one must win, so their order is kept
     if (mesh) d.mesh = mesh;
     if (poolsOut.length) d.pools = new Float32Array(poolsOut);
     if (glows.length) d.glows = new Float32Array(glows);
@@ -744,6 +760,7 @@
       var A = vtx(ci, cj), B2 = vtx(ci + 1, cj), C2 = vtx(ci + 1, cj + 1), D2 = vtx(ci, cj + 1);
       I.push(A, C2, B2, A, D2, C2);   // counter-clockwise from above (x east, z south)
     }
-    return { data: { grid: out, n: n, position: new Float32Array(P), index: new Uint32Array(I), dev: new Float32Array(DV), hgt: hg, hn: HN } };
+    var ix = new Uint32Array(I), pc = params.cells !== false ? byBlock(ix, P, tile.size, 4) : { index: ix };
+    return { data: { grid: out, n: n, position: new Float32Array(P), index: pc.index, cells: pc.cells, dev: new Float32Array(DV), hgt: hg, hn: HN } };
   }, { layers: ['building', 'transportation', 'water', 'waterway', 'landcover', 'landuse', 'aeroway'] });
 })();

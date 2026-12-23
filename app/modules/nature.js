@@ -246,24 +246,29 @@
          hidden tab: 28% of the ground pieces and 73% of the desert plants left), so a record is only dropped by its own token. */
       function stale(list, tile, o) { return !!o && !!o.userData.rec && list[tile.key] !== o.userData.rec; }
       function offGround(tile, o) { if (!groundTiles[tile.key] || stale(groundTiles, tile, o)) return; delete groundTiles[tile.key]; chunkDirty[chunkKey(tile)] = 1; instDirty = true; }
+      /* a tile's blocks (nature.worker.js byBlock) as they lie in its 8 km chunk: moved by the tile's place, their indices by what lies before
+         them. A chunk is drawn block by block, only those in view (VDM.drawCells, app/modules/buildings.js; &cells=0 whole) */
+      var CELLS = !!VDM.drawCells && ctx.query.get('cells') !== '0';
+      function moveCells(all, cells, first, t, s, ox, oz) { if (cells) for (var i = 0; i < cells.length; i += 9) all.push(cells[i] + first, cells[i + 1], 0,
+        t.wx + cells[i + 3] * s[0] - ox, cells[i + 4], t.wz + cells[i + 5] * s[1] - oz, t.wx + cells[i + 6] * s[0] - ox, cells[i + 7], t.wz + cells[i + 8] * s[1] - oz); }
       function rebuildChunk(ck) {
         var c = chunks[ck], list = [];
         for (var key in groundTiles) { var r = groundTiles[key]; if (r.mesh && chunkKey(r.tile) === ck) list.push(r); }
         if (c) { root.remove(c); c.geometry.dispose(); delete chunks[ck]; }
         if (!list.length) return;
         var nv = 0, ni = 0; list.forEach(function (r) { nv += r.mesh.position.length / 3; ni += r.mesh.index.length; });
-        var P = new Float32Array(nv * 3), A = new Float32Array(nv * 4), UV = new Float32Array(nv * 4), I = new Uint32Array(ni), o = 0, oi = 0;
+        var P = new Float32Array(nv * 3), A = new Float32Array(nv * 4), UV = new Float32Array(nv * 4), I = new Uint32Array(ni), o = 0, oi = 0, CL = [];
         var q = ck.split('/'), ct = ctx.geo.tile(12, +q[0], +q[1]), ox = ct.wx, oz = ct.wz;
         list.forEach(function (r) {
           var m = r.mesh, t = r.tile, s = kxz(t), n = m.position.length / 3, sp = m.position;
           for (var i = 0; i < n; i++) { P[(o + i) * 3] = t.wx + sp[i * 3] * s[0] - ox; P[(o + i) * 3 + 1] = sp[i * 3 + 1]; P[(o + i) * 3 + 2] = t.wz + sp[i * 3 + 2] * s[1] - oz; }
           A.set(m.aK, o * 4); UV.set(m.aU, o * 4);
           for (var j = 0; j < m.index.length; j++) I[oi + j] = m.index[j] + o;
-          o += n; oi += m.index.length;
+          moveCells(CL, m.cells, oi, t, s, ox, oz); o += n; oi += m.index.length;
         });
         var g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('aK', new T.BufferAttribute(A, 4)); g.setAttribute('aU', new T.BufferAttribute(UV, 4));
         g.setIndex(new T.BufferAttribute(I, 1)); g.computeBoundingSphere(); if (VX.freeGeo) VX.freeGeo(g);
-        var mesh = new T.Mesh(g, gMat); mesh.position.set(ox, 0, oz); mesh.name = 'nature-chunk:' + ck; mesh.updateMatrixWorld(true); root.add(mesh); chunks[ck] = mesh;
+        var mesh = new T.Mesh(g, gMat); mesh.position.set(ox, 0, oz); mesh.name = 'nature-chunk:' + ck; mesh.updateMatrixWorld(true); if (CELLS) VDM.drawCells(mesh, CL); root.add(mesh); chunks[ck] = mesh;
       }
       function setInst(geo, name, arr) { var a = geo.attributes[name]; if (a.array.length < arr.length) { var na = new T.InstancedBufferAttribute(new Float32Array(Math.ceil(arr.length * 1.3)), a.itemSize); na.setUsage(T.DynamicDrawUsage); geo.setAttribute(name, na); a = na; } a.array.set(arr); a.updateRange.offset = 0; a.updateRange.count = arr.length; a.needsUpdate = true; }
       function rebuildInstances() {
@@ -285,7 +290,7 @@
       }
       function groundRange(v) { return Math.max(LOW ? 3000 : 3500, Math.min(LOW ? 4000 : 7000, v.dist * 0.55 + 2500)); }
       ctx.tiles.addLayer({ id: 'nature-ground', source: 'omt', zoom: 14, range: groundRange, maxTiles: LOW ? 24 : 64, usesMask: true,
-        worker: { script: W, fn: 'nature-ground' }, params: { phone: LOW }, onTile: onGround, onRemove: offGround, onHide: offGround, onShow: showGround });
+        worker: { script: W, fn: 'nature-ground' }, params: { phone: LOW, cells: CELLS }, onTile: onGround, onRemove: offGround, onHide: offGround, onShow: showGround });
       ctx.tiles.addLayer({ id: 'nature-far', source: 'omt', zoom: 11, range: LOW ? 22000 : 32000, maxTiles: 16, ground: true, groundZoom: 11, usesMask: true,
         worker: { script: W, fn: 'nature-far' }, onRemove: function (t, o) { o.geometry.dispose(); },
         onTile: function (tile, d) { if (!d.mesh) return null; var g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(d.mesh.position, 3)); g.setAttribute('aK', new T.BufferAttribute(d.mesh.aK, 4)); g.setAttribute('aU', new T.BufferAttribute(d.mesh.aU, 4)); g.setIndex(new T.BufferAttribute(d.mesh.index, 1)); g.computeBoundingSphere(); var m = new T.Mesh(g, fMat); m.name = 'nature-far'; return m; } });
@@ -547,14 +552,14 @@
         list.forEach(function (r) { if (!r.hgt) return; var tx = r.tile.x & 3, ty = r.tile.y & 3, m = r.hn;
           for (var j = 0; j < m; j++) for (var i = 0; i < m; i++) hd[(ty * 128 + j) * HN + tx * 128 + i] = r.hgt[j * m + i]; });
         var htex = new T.DataTexture(hd, HN, HN, T.RedFormat, T.FloatType); htex.magFilter = htex.minFilter = T.NearestFilter; htex.generateMipmaps = false; htex.needsUpdate = true; if (VX.freeTex) VX.freeTex(htex);
-        var P = new Float32Array(nv * 3), DVA = new Float32Array(nv), I = new Uint32Array(ni), o = 0, oi = 0;
-        list.forEach(function (r) { var t = r.tile, s = kxz(t), n = r.pos.length / 3, sp = r.pos; if (r.dev) DVA.set(r.dev, o);
+        var P = new Float32Array(nv * 3), DVA = new Float32Array(nv), I = new Uint32Array(ni), o = 0, oi = 0, CL = [];
+        list.forEach(function (r) { var t = r.tile, s = kxz(t), n = r.pos.length / 3, sp = r.pos; moveCells(CL, r.cells, oi, t, s, ox, oz); if (r.dev) DVA.set(r.dev, o);
           for (var i = 0; i < n; i++) { P[(o + i) * 3] = t.wx + sp[i * 3] * s[0] - ox; P[(o + i) * 3 + 1] = sp[i * 3 + 1]; P[(o + i) * 3 + 2] = t.wz + sp[i * 3 + 2] * s[1] - oz; }
           for (var j = 0; j < r.idx.length; j++) I[oi + j] = r.idx[j] + o; o += n; oi += r.idx.length; });
         var tex = new T.DataTexture(data, N, N, T.RGBAFormat, T.UnsignedByteType); tex.magFilter = tex.minFilter = T.NearestFilter; tex.generateMipmaps = false; tex.needsUpdate = true; if (VX.freeTex) VX.freeTex(tex);
         var g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('aDev', new T.BufferAttribute(DVA, 1)); g.setIndex(new T.BufferAttribute(I, 1)); g.computeBoundingSphere(); if (VX.freeGeo) VX.freeGeo(g);
         var m = coverBase.clone(); for (var k in SH) m.uniforms[k] = SH[k]; m.uniforms.uPT = { value: tex }; m.uniforms.uHT = { value: htex }; m.uniforms.uPB = { value: new T.Vector4(cb.x0, cb.z0, 1 / (cb.x1 - cb.x0), 1 / (cb.z1 - cb.z0)) }; m.extensions = { derivatives: true };
-        var mesh = new T.Mesh(g, m); mesh.position.set(ox, 0, oz); mesh.renderOrder = 1; mesh.name = 'nature-plants:' + ck; if (ctx.query.get('cover') === '0') mesh.visible = false; if (ctx.query.get('pdbg') === '8') m.depthTest = false; mesh.updateMatrixWorld(true); root.add(mesh);
+        var mesh = new T.Mesh(g, m); mesh.position.set(ox, 0, oz); mesh.renderOrder = 1; mesh.name = 'nature-plants:' + ck; if (ctx.query.get('cover') === '0') mesh.visible = false; if (ctx.query.get('pdbg') === '8') m.depthTest = false; mesh.updateMatrixWorld(true); if (CELLS) VDM.drawCells(mesh, CL); root.add(mesh);
         plantChunks[ck] = { mesh: mesh, tex: tex, htex: htex };
         if (ctx.query.get('pdbg') === '1') { var V = ctx.view, E = ctx.camera.position, same = 0, diff = 0, none = 0, ex2 = [];
           for (var gx = -600; gx <= 600; gx += 37) for (var gz = -600; gz <= 600; gz += 41) { var x = (E.x + V.target.x) / 2 + gx, z = (E.z + V.target.z) / 2 + gz, u = (x - cb.x0) / (cb.x1 - cb.x0), v = (z - cb.z0) / (cb.z1 - cb.z0);
@@ -565,9 +570,9 @@
       var SAVE = !!Q.save;   // phones: no desert plants from the whole-valley view (a plant is a hundredth of a pixel there), a shorter reach nearer
       function plantRange(v) { if (SAVE) return v.dist > 40000 ? -1 : Math.max(4500, Math.min(6000, v.dist * 1.6 + 3000)); return Math.max(5000, Math.min(LOW ? 8000 : 14000, v.dist * 1.6 + 3000)); }
       ctx.tiles.addLayer({ id: 'nature-plants', source: 'omt', zoom: 14, range: plantRange, maxTiles: LOW ? 60 : 170, usesMask: true, maskTags: ['plants'],
-        worker: { script: W, fn: 'nature-plants' }, params: { phone: LOW },
+        worker: { script: W, fn: 'nature-plants' }, params: { phone: LOW, cells: CELLS },
         onTile: function (tile, d) { var g = ctx.geo.tile(tile.z, tile.x, tile.y);
-          var rec = plantTiles[tile.key] = { tile: tile, box: g.box, grid: d.grid, n: d.n, pos: d.position, idx: d.index, dev: d.dev, hgt: d.hgt, hn: d.hn }; plantChunkDirty[chunkKey(tile)] = 1; plantsDirty = true;
+          var rec = plantTiles[tile.key] = { tile: tile, box: g.box, grid: d.grid, n: d.n, pos: d.position, idx: d.index, cells: d.cells, dev: d.dev, hgt: d.hgt, hn: d.hn }; plantChunkDirty[chunkKey(tile)] = 1; plantsDirty = true;
           var token = new T.Group(); token.name = 'nature-plants-token'; token.userData.rec = rec; return token; },
         onHide: function (tile) { if (!plantTiles[tile.key]) return; delete plantTiles[tile.key]; plantChunkDirty[chunkKey(tile)] = 1; plantsDirty = true; },
         onShow: function (tile, o) { if (!o.userData.rec) return; plantTiles[tile.key] = o.userData.rec; plantChunkDirty[chunkKey(tile)] = 1; plantsDirty = true; },
@@ -670,7 +675,7 @@
         var calls = 0, tris = 0; pm.multiplyMatrices(ctx.camera.projectionMatrix, ctx.camera.matrixWorldInverse); fr.setFromProjectionMatrix(pm);
         root.traverse(function (o) { if (!o.isMesh || !o.visible || o === csMesh) return; var g = o.geometry;
           if (g.isInstancedBufferGeometry) { if (g.instanceCount > 0) { calls++; tris += (g.index ? g.index.count : g.attributes.position.count) / 3 * g.instanceCount; } }
-          else { if (g.boundingSphere) { var s = g.boundingSphere.clone().applyMatrix4(o.matrixWorld); if (!fr.intersectsSphere(s)) return; } calls++; tris += g.index.count / 3; } });
+          else { if (g.boundingSphere) { var s = g.boundingSphere.clone().applyMatrix4(o.matrixWorld); if (!fr.intersectsSphere(s)) return; } calls++; tris += (o.userData.cellSeen != null ? o.userData.cellSeen : g.index.count) / 3; } });
         var fl = ctx.tiles.layer('nature-far'); if (fl) fl.root.traverse(function (o) { if (!o.isMesh) return; var s = o.geometry.boundingSphere.clone().applyMatrix4(o.matrixWorld); if (fr.intersectsSphere(s)) { calls++; tris += o.geometry.index.count / 3; } });
         self.stats.calls = calls; self.stats.tris = tris; self.stats.casterTris = csGeo.instanceCount * 2;
       };
