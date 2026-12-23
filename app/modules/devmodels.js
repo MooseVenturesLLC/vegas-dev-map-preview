@@ -12,7 +12,7 @@
   var LON0 = -115.1725, LAT0 = 36.115, KX = 89900, KY = 111000;
   var REPLACES = { '1483': 'hard-rock-site', '1979': 'ballpark-site' };   // the Guide's plain site models that a development model stands in for
   var MAN = [];
-  try { var x = new XMLHttpRequest(); x.open('GET', HERE + 'models/manifest.json?v=1223111735', false); x.send(); MAN = JSON.parse(x.responseText); }
+  try { var x = new XMLHttpRequest(); x.open('GET', HERE + 'models/manifest.json?v=1223113511', false); x.send(); MAN = JSON.parse(x.responseText); }
   catch (e) { console.error('devmodels: no manifest: ' + e.message); }
   var BY = {}; MAN.forEach(function (m) { BY[m.id] = m; var o = m.offset || [0, 0]; m.clng = m.lng + o[0] / 89900; m.clat = m.lat + o[1] / 111000;   /* where the model really stands: the clearing follows it */
     m.gx = (m.clng - LON0) * KX; m.gy = (m.clat - LAT0) * KY; });
@@ -56,7 +56,7 @@
       var self = this, VM = window.VDMModels, id = it.m.id; it.state = 2; this.loading++;
       function done() { self.loading--; self.build(it); }
       if (VM.has(id)) { done(); return; }
-      var s = document.createElement('script'); s.src = HERE + 'models/' + VM.file(id) + '?v=1223111735'; s.onload = done; s.onerror = function () { self.loading--; it.state = 9; console.warn('devmodels: no file for ' + id); }; document.head.appendChild(s);
+      var s = document.createElement('script'); s.src = HERE + 'models/' + VM.file(id) + '?v=1223113511'; s.onload = done; s.onerror = function () { self.loading--; it.state = 9; console.warn('devmodels: no file for ' + id); }; document.head.appendChild(s);
     },
     build: function (it) {
       var ctx = this.ctx, m = it.m, again = !!it.masked, r = window.VDMModels.build(m.id, { id: m.id, name: m.name, category: m.category, status: m.status, description: m.description });
