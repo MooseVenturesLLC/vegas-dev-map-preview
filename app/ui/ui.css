@@ -276,7 +276,7 @@ html .vdm-total.is-min .vdm-total-x { inset: 0; width: 100%; height: 100%; borde
 .vdm-todash .is-n { display: none; }
 .vdm-todash:active { transform: scale(0.97); }
 @media (hover: hover) { .vdm-todash:hover { filter: brightness(1.15); } }
-@media (max-width: 767px) {   /* a phone: short words, under the title bar; the credit moves over beside it */
+@media (max-width: 767px) {   /* a phone: short words, under the title bar */
   .vdm-todash { top: calc(68px + var(--safe-t)); left: 12px; height: 44px; }
   .vdm-todash .is-w { display: none; } .vdm-todash .is-n { display: inline; }
 }
@@ -509,16 +509,22 @@ html.vdm-glass .vdm-facts dd.is-quiet { color: rgba(255, 255, 255, 0.9); }
 html.vdm-glass .vdm-desc { color: rgba(255, 255, 255, 0.92); }
 html.vdm-glass .vdm-card { border-radius: 14px; }
 
-/* phone: the sheet is glass too, inset from the sides; its blur layer is screen tall, and off while the sheet moves */
+/* phone: the sheet is glass too, inset from the sides; its blur layer is screen tall, and off while the sheet moves.
+   --foot is the strip kept free under the sheet, where the map credit has its line (below; ui.js reads it as FOOT_UP) */
 @media (max-width: 767px) {
-  html.vdm-glass .vdm-side { left: 8px; right: 8px; bottom: calc(8px + var(--safe-b)); border-radius: var(--g-r); }
+  html.vdm-glass { --foot: calc(22px + var(--safe-b)); }
+  html.vdm-glass .vdm-side { left: 8px; right: 8px; bottom: var(--foot); border-radius: var(--g-r); }
   html.vdm-glass .vdm-side::before { bottom: auto; height: 100dvh; border-radius: var(--g-r) var(--g-r) 0 0; transition: background-color 200ms ease; }
   /* in motion: plain dark glass, no blur, and the sheet's foot cut to its resting shape */
-  html.vdm-glass .vdm-sheetbox.is-moving { clip-path: inset(0 8px calc(8px + var(--safe-b)) 8px round 0 0 var(--g-r) var(--g-r)); }
+  html.vdm-glass .vdm-sheetbox.is-moving { clip-path: inset(0 8px var(--foot) 8px round 0 0 var(--g-r) var(--g-r)); }
   html.vdm-glass .vdm-sheetbox.is-moving .vdm-side::before { -webkit-backdrop-filter: none; backdrop-filter: none; background-color: rgba(150, 128, 122, 0.96); transition: none; }   /* under the dark tint this comes out as the colour the blurred desert gives it, so starting and stopping hardly show */
   html.vdm-glass .vdm-side[data-view="detail"] .vdm-grip { background: color-mix(in srgb, var(--c) 62%, transparent); }
   html.vdm-glass .vdm-mbrand { border-radius: 16px; background: rgba(11, 15, 20, 0.86); box-shadow: var(--g-rim), 0 8px 24px rgba(0, 0, 0, 0.35); }
   html.vdm-glass .vdm-zoom { border-radius: 16px; }
+  /* the project's head: "(Under Construction)" is 13 px wider than the room it had and ran onto the button beside it */
+  html.vdm-glass .vdm-dh { column-gap: 4px; }
+  html.vdm-glass .vdm-hb.is-back { padding: 0 10px 0 8px; }
+  .vdm-dh-t i { font-size: 11.5px; }
   html.vdm-glass .vdm-zb { width: 44px; height: 44px; }
   html.vdm-glass .vdm-jumps-m .vdm-btn { color: #fff; }
 }
@@ -527,19 +533,22 @@ html.vdm-glass .vdm-card { border-radius: 14px; }
 html.vdm-probe .vdm-side * { color: transparent !important; text-decoration-color: transparent !important; }
 html.vdm-probe .vdm-side img, html.vdm-probe .vdm-side svg, html.vdm-probe .vdm-side input::placeholder, html.vdm-probe .vdm-side .vdm-g { visibility: hidden; }
 html.vdm-probe .vdm-side input::placeholder { color: transparent; }
-/* the map credit (the engine's element) on a phone: clear of the floating glass sheet, its two lines balanced */
+/* the map credit (the engine's element) on a phone (2026-12-23): one quiet line at the very foot of the screen, in the strip
+   the sheet leaves free under itself. It is there, in the same place, at every stop of the sheet, so it never moves, and it
+   lies over no dot, label, button or bar. The words are a legal credit: never hidden or shortened. The size follows the
+   screen's width so the line always fits; a soft dark foot behind it keeps it readable on a light map; only the two links
+   take a touch, the rest of the strip is still the map's. */
 @media (max-width: 767px) {
-  html.vdm-glass .maplibregl-ctrl-bottom-right { bottom: min(calc(var(--sheet-h, 0px) + 14px + var(--safe-b)), calc(100dvh - 150px)) !important; left: 8px; text-align: right; text-wrap: balance; }
-  /* under the tallest sheet there is no map left to credit and the line would climb behind the brand bar: it never rises
-     past the bar (the min above) and fades out while the sheet is at its tallest stop; it is back at every other stop */
-  .maplibregl-ctrl-bottom-right { transition: bottom 400ms var(--ease-sheet), opacity 200ms ease, visibility 200ms; }
-  html[data-sheet="full"] .maplibregl-ctrl-bottom-right { opacity: 0; visibility: hidden; }
-  /* with a project open the map above the sheet belongs to that project (its tag, its dot and its ring sit just above
-     the sheet), and the credit ran across the ring: at that stop it is tucked under the title bar, at the left edge,
-     clear of the map buttons on the right, and given a soft shadow so it reads on a light map */
-  html[data-sheet="project"] .maplibregl-ctrl-bottom-right { top: calc(68px + var(--safe-t)); bottom: auto !important; left: 12px; right: 72px !important; text-align: left; color: rgba(255, 255, 255, 0.82) !important; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8); transition: opacity 200ms ease, visibility 200ms; }
-  html.vdm-fromdash[data-sheet="project"] .maplibregl-ctrl-bottom-right { left: 144px; }
+  html.vdm-glass:not(.sc-open) .maplibregl-ctrl-bottom-right { left: 0; right: 0 !important; bottom: 0 !important; padding: 18px 0 var(--safe-b); font-size: clamp(8.5px, 2.75vw, 11px) !important; line-height: 22px !important; text-align: center; white-space: nowrap;
+    color: rgba(255, 255, 255, 0.88) !important; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8); background: linear-gradient(to top, rgba(11, 15, 20, 0.78), rgba(11, 15, 20, 0.6) calc(22px + var(--safe-b)), rgba(11, 15, 20, 0)); pointer-events: none; transition: none; }
+  html.vdm-glass:not(.sc-open) .maplibregl-ctrl-bottom-right a { pointer-events: auto; padding: 5px 0; }
+  /* site controls open: their own panel reaches the foot of the screen, so the credit stands just above it */
+  html.vdm-glass.sc-open .maplibregl-ctrl-bottom-right { bottom: min(calc(var(--sheet-h, 0px) + 14px + var(--safe-b)), calc(100dvh - 150px)) !important; left: 8px; text-align: right; text-wrap: balance; }
 }
+/* an open project's label with no room above its dot (under the title bar or the compass) hangs below it (ui.js, layout) */
+.vdm-m.is-below .vdm-lab { bottom: auto; top: 22px; }
+.vdm-m.is-below .vdm-lab::after { top: auto; bottom: 100%; }
+@media (max-width: 374px) { .vdm-dh-t i { white-space: normal; text-wrap: balance; } }   /* the narrowest phones: two lines */
 /* the + and - buttons are hidden only where fingers do the zooming: a narrow window on a computer with a mouse keeps them */
 @media (max-width: 767px) and (pointer: coarse) {
   .vdm-zoom { display: none; }

@@ -360,8 +360,29 @@
   }
   function padding(forDetail) {
     if (phone() && SC.bottom) return { top: 72, bottom: SC.bottom, left: 16, right: 16 };   /* site controls */
-    if (phone()) { var H = window.innerHeight; return { top: forDetail ? 150 : 72, bottom: forDetail ? sheetPx('project') : sheetPx(S.sheet), left: 16, right: 16 }; }
+    if (phone()) { var bot = (forDetail ? sheetPx('project') : sheetPx(S.sheet)) + footUp(); return { top: forDetail ? detailTop(bot) : 72, bottom: bot, left: 16, right: 16 }; }
     return { top: 96, bottom: 24, left: SC.noSide ? 40 : sideRight() + 24, right: SC.right || 160 /* site controls */ };
+  }
+  /* on a phone the open project is aimed at the middle of the strip of map above the sheet, but its dot floats at the top
+     of its model: over a tall tower that put the label under the title bar. So the aim goes lower, just as far as the
+     label needs to clear whatever is over it (the title bar, the compass, the buttons), never nearer than 24 px to the
+     sheet. The place of the dot is worked out for the view the map flies to (zoom 15.7, tilt 60), before it flies. */
+  var DETAIL_ZOOM_PHONE = 15.7;
+  function barBoxes() {
+    var o = [];
+    [$('.vdm-mbrand', root), $('.vdm-zoom', root), northEl, todashEl].forEach(function (el) { var r = el && el.getBoundingClientRect(); if (r && r.width && r.height) o.push({ x0: r.left - 6, y0: r.top - 6, x1: r.right + 6, y1: r.bottom + 6 }); });
+    return o;
+  }
+  function detailTop(bottom) {
+    var top = 150, H = window.innerHeight, W = window.innerWidth, p = S.sel, mk = p && S.marks[p.id], cam = S.ctx && S.ctx.camera;
+    if (!mk || !cam || !VDM.zoomToDist) return top;
+    var need = 0; barBoxes().forEach(function (b) { if (b.x0 < W / 2 + mk.w / 2 + 4 && b.x1 > W / 2 - mk.w / 2 - 4) need = Math.max(need, b.y1); });
+    need += mk.h + 28;   // the label, its leader and a little air
+    var f = cam.projectionMatrix.elements[5] * H / 2, up = Math.PI / 6, E = VDM.zoomToDist(DETAIL_ZOOM_PHONE, p.lat) * Math.sin(up);
+    var h = S.anchors[p.id] != null ? S.anchors[p.id] : ANCHOR_DEFAULT, y = (H + top - bottom) / 2, last = H - bottom - 24;
+    var dotY = function (y) { var r = E / Math.tan(Math.max(0.02, up + Math.atan((y - H / 2) / f))); return H / 2 + f * Math.tan(Math.atan((E - h) / r) - up); };
+    while (y < last && dotY(y) < need) y += 2;
+    return Math.round(2 * y - H + bottom);
   }
   /* the page's opening view as Reset View flies to it (the engine prefetches it at boot, before the menu may be built:
      then the plain HOME without padding) */
@@ -398,8 +419,8 @@
     var m = S.ctx && S.ctx.map; if (!m) return;
     var close = m.getZoom() > 14.5 && m.getPitch() > 35;
     var at = placeOf(p);   // the model's own place when a 3D module knows one
-    var z = phone() ? 15.7 : 16.1; S.flyAt = { at: at, zoom: z };
-    move({ center: at, zoom: z, pitch: 60, bearing: close ? m.getBearing() : PROJECT_BEARING, padding: padding(true) });
+    var z = phone() ? DETAIL_ZOOM_PHONE : 16.1, P = padding(true); S.flyAt = { at: at, zoom: z, pad: phone() ? P : null };
+    move({ center: at, zoom: z, pitch: 60, bearing: close ? m.getBearing() : PROJECT_BEARING, padding: P });
   }
   /* the + and - buttons and the compass hold one spot still on the screen: the open project where it stands, else the
      middle of the part of the map nothing covers. (They used the middle of the whole window, part of it behind the menu:
@@ -430,11 +451,13 @@
      visitor has taken the map in hand since (a gesture marks S.flyAt.hand), and not for a difference under 8 m. */
   function reaim(id, at) {
     var m = S.ctx && S.ctx.map, f = S.flyAt, p = S.sel;
-    if (!m || !f || f.hand || !p || String(p.id) !== String(id) || metres(f.at, at) < 8) return;
+    if (!m || !f || f.hand || !p || String(p.id) !== String(id)) return;
+    var P = padding(true), lower = phone() && f.pad && Math.abs(P.top - f.pad.top) > 6;   // a phone: the model turned out taller, its label needs more room
+    if (metres(f.at, at) < 8 && !lower) return;
     if (!m.isMoving() && movedByHand()) return;
     if (m.isMoving()) { flyTo(p); return; }   // still on its way: one flight, to the right place
-    f.at = at;
-    var cam = { center: at, zoom: f.zoom, pitch: 60, bearing: m.getBearing(), padding: padding(true) };
+    f.at = at; if (f.pad) f.pad = P;
+    var cam = { center: at, zoom: f.zoom, pitch: 60, bearing: m.getBearing(), padding: P };
     if (SHOT || RM.matches) m.jumpTo(cam); else m.easeTo(Object.assign({ duration: 700, essential: true }, cam));
   }
   /* closing a project takes the map back to where the visitor was before opening one (owner, 2026-12-21: "Back to where
@@ -461,7 +484,7 @@
   function movedByHand() {
     var m = S.ctx && S.ctx.map, f = S.flyAt; if (!m || !f || m.isMoving()) return false;
     if (Math.abs(m.getZoom() - f.zoom) > 0.4) return true;
-    var g = m.unproject(padMid(padding(true)));
+    var g = m.unproject(padMid((phone() && f.pad) || padding(true)));
     return !g || metres([g.lng, g.lat], f.at) > 150;
   }
   /* the flight back waits for the end of the current step, after the list and the phone sheet are back, so padding(false)
@@ -858,8 +881,12 @@
     S.pick.forEach(function (k) { var m = S.marks[k]; if (m && m.on) { xs += m.sx; ys += m.sy; n++; } });
     if (!n) return closePick();
     var cx = xs / n, cy = ys / n, w = S.pickW || 240, h = S.pickH || 120, x, y, L = phone() ? cr.l + 8 : sideRight() + 8, R = cr.l + cr.w - 8;
-    var B = phone() ? window.innerHeight - side.getBoundingClientRect().height - 8 : cr.t + cr.h - 8, T = cr.t + 8;
-    if (phone()) { x = cx - w / 2; y = cy - h - 18; if (y < T + 56) y = cy + 18; }
+    var B = phone() ? window.innerHeight - (S.foot || 0) - side.getBoundingClientRect().height - 8 : cr.t + cr.h - 8, T = cr.t + 8;
+    if (phone()) {   // clear of the title bar, the buttons and the compass: only those it would stand under count
+      x = Math.max(L, Math.min(R - w, cx - w / 2));
+      S.obst.slice(1).forEach(function (b) { if (b.y1 < window.innerHeight / 2 && b.x0 < x + w && b.x1 > x) T = Math.max(T, b.y1 + 2); });
+      y = cy - h - 18; if (y < T) y = cy + 18;
+    }
     else { x = cx + 18; if (x + w > R) x = cx - 18 - w; y = cy - 24; }
     x = Math.round(Math.max(L, Math.min(R - w, x))); y = Math.round(Math.max(T, Math.min(B - h, y)));
     if (!S.pickXY || S.pickXY[0] !== x || S.pickXY[1] !== y) { S.pickXY = [x, y]; pickEl.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0)'; }
@@ -868,14 +895,19 @@
   function placeKey() { if (todashEl) todashEl.style.left = phone() ? '' : (sideRight() + 16) + 'px'; if (keyEl && !phone()) keyEl.style.left = (sideRight() + 16) + 'px'; else if (keyEl) keyEl.style.left = ''; }
 
   /* ---------- phone sheet: peek (total and search), open (the list), project (the panel), full (the panel, taller) ---------- */
+  /* the glass sheet stands 14 px higher than its side margins ask, for the map credit's line under it (ui.css, --foot):
+     the tall stops are that much shorter, so their tops stay where they were */
+  var FOOT_UP = 14;
+  function footUp() { return document.documentElement.classList.contains('vdm-glass') ? FOOT_UP : 0; }
+  function footPx() { return (S.foot = parseFloat(getComputedStyle(side).bottom) || 0); }   // the sheet's foot above the screen's, a phone's own safe strip included
   function sheetPx(state) {
-    var H = window.innerHeight, safeT = 0;
-    if (state === 'open') return Math.round(H * 0.76);
-    if (state === 'project') return Math.round(H * 0.6);
+    var H = window.innerHeight;
+    if (state === 'open') return Math.round(H * 0.76) - footUp();
+    if (state === 'project') return Math.round(H * 0.6) - footUp();
     /* full: as tall as it can be while its top stays 8 px clear of the title bar (and the compass beside it); at H - 64 it
        ran over the bar's lower edge and the buttons on a 390 by 844 phone */
     if (state === 'full') { var mb = root && $('.vdm-mbrand', root), bb = mb ? mb.getBoundingClientRect().bottom : 0;
-      return Math.round(Math.min(H - 64, bb > 0 ? H - 16 - bb : H - 64)); }
+      return Math.round(Math.min(H - 64, bb > 0 ? H - 8 - footPx() - bb : H - 64)); }
     /* peek: down to the search field and its margin, with no sliver of the buttons below. While a project is open the list
        is hidden and cannot be measured: the last figure stands (it was a large negative number, so a slow drag down never
        came near enough to "closed" to close the panel) */
@@ -886,8 +918,9 @@
   function setSheet(state) {
     var h0 = phone() && S.camReady ? sheetH() : 0;   // how tall it looks now, before anything changes
     SM.drag = null;   // whoever sets a stop ends a drag that is still going on
-    S.sheet = state; side.dataset.sheet = state; document.documentElement.dataset.sheet = state; S.ver++;   // on <html> too: the map credit hides under the tallest sheet (ui.css)
+    S.sheet = state; side.dataset.sheet = state; document.documentElement.dataset.sheet = state; S.ver++;
     if (!phone()) { document.documentElement.style.removeProperty('--sheet-h'); sheetRest(); return; }
+    footPx();
     var px = sheetPx(state), v = state === 'peek' ? 'calc(' + px + 'px + var(--safe-b))' : px + 'px';
     document.documentElement.style.setProperty('--sheet-h', v);
     grip.setAttribute('aria-label', state === 'peek' ? 'Show the project list' : state === 'open' ? 'Show less of the list' : state === 'project' ? 'Show more of the project' : 'Show less of the project');
@@ -1104,6 +1137,7 @@
     return o;
   }
   function hits(r, list) { for (var i = 0; i < list.length; i++) { var b = list[i]; if (r.x0 < b.x1 && r.x1 > b.x0 && r.y0 < b.y1 && r.y1 > b.y0) return true; } return false; }
+  function setBelow(m, on) { if (!!m.below !== on) { m.below = on; m.el.classList.toggle('is-below', on); S.ver++; } }
   function relayout() { if (S.camReady) layout(S.ctx); }
   function layout(ctx) {
     if (!S.built) return;
@@ -1111,7 +1145,7 @@
     VP.multiplyMatrices(ctx.camera.projectionMatrix, ctx.camera.matrixWorldInverse);
     if (!S.cr) { var r = ctx.map.getContainer().getBoundingClientRect(); S.cr = { l: r.left, t: r.top, w: r.width, h: r.height }; }
     if (S.obstN < 0 || S.frameN - S.obstN > 30) { S.obst = obstacles(); S.obstN = S.frameN; S.sideR = sideRight(); }   // page reads here, before any write of this frame
-    var cr = S.cr, eye = ctx.view.eye, zoom = ctx.view.zoom, ph = phone(), refreshG = S.frameN % 20 === 0;
+    var cr = S.cr, eye = ctx.view.eye, zoom = ctx.view.zoom, ph = phone(), lowest = ph && footUp() && S.foot ? window.innerHeight - S.foot : 1e9, refreshG = S.frameN % 20 === 0;
     /* quiet dots: the resting strength and the ring come up to full as the view closes in, eased from zoom 11.5 to 12.5
        (the opening view, zoom 10 or less, is untouched); written in steps of 0.05 so a move does not restyle every frame */
     if (DOTS === 'quiet') { var dzt = Math.min(1, Math.max(0, zoom - 11.5)), dz = Math.round(dzt * dzt * (3 - 2 * dzt) * 20) / 20;
@@ -1125,7 +1159,7 @@
       V4.set(m.wx, hy, m.wz, 1).applyMatrix4(VP);
       if (V4.w <= 1e-6) continue;
       var sx = cr.l + (V4.x / V4.w * 0.5 + 0.5) * cr.w, sy = cr.t + (-V4.y / V4.w * 0.5 + 0.5) * cr.h;
-      if (sx < -80 || sx > cr.l + cr.w + 80 || sy < -80 || sy > cr.t + cr.h + 80) continue;
+      if (sx < -80 || sx > cr.l + cr.w + 80 || sy < -80 || sy > cr.t + cr.h + 80 || sy > lowest) continue;   // lowest: a phone keeps no dot on the credit's line under the sheet
       var dx = m.wx - eye.x, dy = hy - eye.y, dz = m.wz - eye.z;
       m.sx = Math.round(sx); m.sy = Math.round(sy); m.d = Math.sqrt(dx * dx + dy * dy + dz * dz); m.vis = true;
       m.pr = (m.p === S.sel ? 4 : k === S.hover ? 3 : m.dim ? 0 : 1) * 1e7 - m.d;
@@ -1137,6 +1171,14 @@
     var labRects = [];
     cand.forEach(function (m) {
       var r = { x0: m.sx - m.w / 2 - 4, x1: m.sx + m.w / 2 + 4, y0: m.sy - 22 - m.h - 4, y1: m.sy + 8 };
+      /* a phone, the open project: a label that would lie under the title bar, the compass or a button hangs below its dot;
+         it goes back above only with 12 px to spare, so it does not flicker between the two; with room in neither, the dot */
+      if (ph && m.p === S.sel) {
+        var bars = S.obst.slice(1), air = m.below ? 12 : 0, over = r.y0 - air < cr.t + 4 || hits({ x0: r.x0, x1: r.x1, y0: r.y0 - air, y1: r.y1 }, bars);
+        if (over) { r.y0 = m.sy - 8; r.y1 = m.sy + 22 + m.h + 4; }
+        if (over && hits(r, bars)) r.y0 = -1e9;   // no room: the test below leaves it a dot
+        else setBelow(m, over);
+      } else setBelow(m, false);
       if (r.y0 < cr.t + 4 || r.x0 < cr.l + 4 || r.x1 > cr.l + cr.w - 4 || hits(r, m.p === S.sel ? [S.obst[0]] : placed)) { m.mode = 'dot'; dots.push(m); return; }
       placed.push(r); labRects.push(r); m.mode = 'lab';
     });
@@ -1309,7 +1351,7 @@
     var el = document.createElement('div'); el.className = 'vdm-dashlayer is-loading'; el.hidden = true;
     el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Project Dashboard');
     el.innerHTML = '<p class="vdm-dashlayer-wait">Opening the dashboard</p>';
-    var fr = document.createElement('iframe'); fr.title = 'Project Dashboard'; fr.src = DASH + 'index.html?layer=1&v=1223051510';
+    var fr = document.createElement('iframe'); fr.title = 'Project Dashboard'; fr.src = DASH + 'index.html?layer=1&v=1223052440';
     el.appendChild(fr); document.body.appendChild(el); DSH.el = el; DSH.fr = fr;
   }
   function dashOpen(fromHistory, noPause) {
@@ -1480,7 +1522,7 @@
     var el = document.createElement('div'); el.className = 'vdm-approvelayer is-loading'; el.hidden = true;
     el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Dev mode');
     el.innerHTML = '<p class="vdm-approvelayer-wait">Opening dev mode</p>';
-    var fr = document.createElement('iframe'); fr.title = 'Dev mode'; fr.src = APPR + 'index.html?layer=1&v=1223051510';
+    var fr = document.createElement('iframe'); fr.title = 'Dev mode'; fr.src = APPR + 'index.html?layer=1&v=1223052440';
     el.appendChild(fr); document.body.appendChild(el); APR.el = el; APR.fr = fr;
   }
   function apprOpen(fromHistory, noPause) {
