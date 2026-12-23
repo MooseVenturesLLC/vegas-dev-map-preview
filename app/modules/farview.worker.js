@@ -160,10 +160,15 @@
       /* a built land-use polygon counts only within about 75 m of a building (applied below): its straight outline otherwise
          lies on the desert as a rectangle (a demolished plant's site, land zoned but empty); streets give their own lots. (Not buildings alone: at zoom 13 the
          map data carries only the bigger buildings, most houses are missing.) */
+      /* what this tile's own map data says at each texel, before anything reaches outward from it (one byte: 1 building, 2 airfield,
+         4 built whatever is near, 8 built land use, 16 a model's site): farview.js joins it with the neighbours' and works the reaching
+         parts out again across the tile edges ("the ground across tile edges" there, which must follow the steps below) */
+      var raw = new Uint8Array(DM * DM), rvg = new Uint8Array(DM * DM);
+      for (q8 = 0; q8 < DM * DM; q8++) raw[q8] = (lu[q8] ? 1 : 0) | (aer[q8] ? 2 : 0);
       var bnear = morph(dv, DM, 5, true), luK = new Uint8Array(DM * DM);
       raster(LT.landuse || [], function (p) { var c = p['class']; return c === 'residential' || c === 'commercial' || c === 'industrial' || c === 'retail' || c === 'school' || c === 'hospital' || c === 'university' || c === 'college'; }, s + dsz, DM, luK, 255);
       lu.fill(0); raster(LT.aeroway || [], function (p) { var c = p['class']; return c === 'apron' || c === 'runway' || c === 'taxiway'; }, s + dsz, DM, lu, 255);   // (not the whole aerodrome: most of an airfield's land is open ground)
-      for (q3 = 0; q3 < DM * DM; q3++) if (lu[q3]) dv[q3] = 1;   // airfield ground is graded and paved, not open desert
+      for (q3 = 0; q3 < DM * DM; q3++) if (lu[q3]) { dv[q3] = 1; raw[q3] |= 4; }   // airfield ground is graded and paved, not open desert
       var RW = { motorway: 20, trunk: 16, primary: 14, secondary: 12, tertiary: 10, minor: 7, service: 4 };   // full width; g marks a narrow graded shoulder beside each paved road (the road itself is the ground layer's)
       (LT.transportation || []).forEach(function (ft) { var w = RW[ft.props['class']]; if (ft.type !== 2 || !w || ft.props.surface === 'unpaved') return; var reach = w + 22;
         var house = ft.props['class'] === 'minor'; reach = Math.max(w * 0.5 + 6, house ? 62 : 0); ft.rings.forEach(function (r) { for (var k = 0; k + 3 < r.length; k += 2) { var ax = r[k], az = r[k + 1], bx = r[k + 2], bz = r[k + 3], dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1;
@@ -172,13 +177,14 @@
           for (var jj2 = j0; jj2 <= j1; jj2++) for (var ii2 = i0; ii2 <= i1; ii2++) { var px = -s / 2 + ii2 * dsz, pz = -s / 2 + jj2 * dsz, t2 = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / l2));
             var ex = ax + dx * t2 - px, ez = az + dz * t2 - pz, d2 = Math.sqrt(ex * ex + ez * ez), o2 = jj2 * DM + ii2;
             if (d2 < reach) vg[o2] = Math.max(vg[o2], 1 - Math.max(0, d2 - w * 0.5) / 6);
-            if (house && d2 < 62) dv[o2] = Math.max(dv[o2], 1);   // a residential street: lots on both sides
+            if (house && d2 < 62) { dv[o2] = Math.max(dv[o2], 1); raw[o2] |= 4; }   // a residential street: lots on both sides
           } } }); });
+      for (q3 = 0; q3 < DM * DM; q3++) { if (luK[q3]) raw[q3] |= 8; rvg[q3] = Math.round(Math.min(1, vg[q3]) * 255); }
       for (q3 = 0; q3 < DM * DM; q3++) if (luK[q3] && bnear[q3] > 0) dv[q3] = Math.max(dv[q3], 0.7);
       dv = closeArea(dv, DM, 5, 1);   // about 75 m closing (parallel streets close into one block), 15 m erode
       if (tile.masks && tile.masks.length) for (var mj = 0; mj < DM; mj++) for (var mi = 0; mi < DM; mi++) { var mo = mj * DM + mi; if ((dv[mo] > 0 || vg[mo] > 0) && env.inMask(-s / 2 + mi * dsz, -s / 2 + mj * dsz)) { dv[mo] = 0; vg[mo] = 0; } }   // a model's site: plain ground for it to dress
       var mk = new Float32Array(DM * DM);   // inside a model's site (masks): the far view's ground sinks under the model's own surfaces (its water, its paving)
-      if (tile.masks && tile.masks.length) for (var mj2 = 0; mj2 < DM; mj2++) for (var mi2 = 0; mi2 < DM; mi2++) if (env.inMask(-s / 2 + mi2 * dsz, -s / 2 + mj2 * dsz)) mk[mj2 * DM + mi2] = 1;
+      if (tile.masks && tile.masks.length) for (var mj2 = 0; mj2 < DM; mj2++) for (var mi2 = 0; mi2 < DM; mi2++) if (env.inMask(-s / 2 + mi2 * dsz, -s / 2 + mj2 * dsz)) { mk[mj2 * DM + mi2] = 1; raw[mj2 * DM + mi2] |= 16; }
       /* the sink eases in over about 130 m outside the site and is full at its edge: a sink that stopped within one 15 m texel
          drew a 4 m wall in the depth, which the sun pass shaded as a jagged, stair-stepped dark band round every model
          (QA 2026-12-21, the Nellis project) */
@@ -188,7 +194,7 @@
       for (q3 = 0; q3 < DM * DM; q3++) { dev[q3 * 4] = Math.round(Math.min(1, dv[q3]) * 255); dev[q3 * 4 + 1] = Math.round(Math.max(0, Math.min(1, vg[q3])) * 255); dev[q3 * 4 + 2] = Math.round(Math.min(1, mk[q3]) * 255); dev[q3 * 4 + 3] = Math.round(Math.min(1, bev[q3]) * 255); }
     }
     var bArr = new Int32Array(border), out = { position: pos, index: idx, tex: tex, border: bArr, N: N, G: G, gapMax: gapMax, overMax: overMax, nG: nG, nG25: nG25, nG1: nG1, npx: npx }, tr = [pos.buffer, idx.buffer, tex.buffer, bArr.buffer];
-    if (dev) { out.dev = dev; tr.push(dev.buffer); }
+    if (dev) { out.dev = dev; out.raw = raw; out.rvg = rvg; tr.push(dev.buffer, raw.buffer, rvg.buffer); }
     if (P.devMask && W && W.length) {   // the near level: water at twice the texture's resolution, 2 x 2 supersampled
       var WN = 2 * (N - 1) + 1, w4 = 2 * (WN - 1), wr = new Uint8Array(w4 * w4), wt = new Uint8Array(WN * WN);
       raster(W, function (p, ft) { var c = p['class']; if (!((c === 'lake' || c === 'river' || c === 'ocean') && !(+p.intermittent))) return false;
@@ -365,9 +371,10 @@
           for (var d7j = -1; d7j <= 1; d7j++) for (var d7i = -1; d7i <= 1; d7i++) { var i7 = c7i + d7i, j7 = c7j + d7j; if (i7 >= 0 && j7 >= 0 && i7 < DN && j7 < DN) BT[j7 * DN + i7] = 1; } } } }
     var aero = new Uint8Array(DN * DN); raster(L.aeroway || [], function (p) { var c = p['class']; return c === 'apron' || c === 'runway' || c === 'taxiway'; }, s, DN, aero, 1);   // paved parts only: the rest of an airfield is open ground
     for (q5 = 0; q5 < DN * DN; q5++) if (aero[q5]) BT[q5] = 1;   // airfields: graded ground, the town tone
+    var braw = new Uint8Array(DN * DN); for (q5 = 0; q5 < DN * DN; q5++) braw[q5] = (BT[q5] ? 1 : 0) | (dark[q5] && !aero[q5] ? 2 : 0);   // before the closing reaches outward: farview.js works the next two lines out again across the tile edges
     BT = closeArea(BT, DN, 3, 1); BT = blur(BT, DN, 1, 2);   // soft town edges at distance
     var built = new Uint8Array(DN * DN); for (q5 = 0; q5 < DN * DN; q5++) built[q5] = dark[q5] && !aero[q5] ? 0 : Math.round(BT[q5] * 255);
-    var out = { den: den, built: built, n: PP.length / 3 }, tr = [den.buffer, built.buffer];
+    var out = { den: den, built: built, braw: braw, n: PP.length / 3 }, tr = [den.buffer, built.buffer, braw.buffer];
     if (PP.length) { out.pos = f32(PP); out.col = f32(PC); out.size = f32(PS); out.aT = f32(PT); out.aM = f32(PM); tr.push(out.pos.buffer, out.col.buffer, out.size.buffer, out.aT.buffer, out.aM.buffer); }
     if (RI.length) { out.rpos = f32(RP); out.rn = f32(RN); out.rs = f32(RS); out.rc = f32(RC); out.ri = new Uint32Array(RI); tr.push(out.rpos.buffer, out.rn.buffer, out.rs.buffer, out.rc.buffer, out.ri.buffer); }
     return { data: out, transfer: tr };

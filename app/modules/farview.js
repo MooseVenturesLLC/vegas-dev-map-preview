@@ -253,11 +253,11 @@
       'void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vL=position.xz;vUv=(position.xz/(2.*uHalf)+.5)*(uTexN-1.)/uTexN+.5/uTexN;',
       ' vec4 mvPosition=viewMatrix*w;gl_Position=projectionMatrix*mvPosition;vE=(modelViewMatrix*vec4(position,1.)).xyz;vC0=gl_Position;vCY=projectionMatrix*viewMatrix*vec4(0.,1.,0.,0.);', '#include <fog_vertex>', '}'].join('\n');
     var TERR_FS = ['#include <fog_pars_fragment>',
-      'uniform sampler2D uNrm;uniform sampler2D uDen;uniform vec4 uDenO;uniform sampler2D uCov;uniform vec4 uCovO;uniform float uCovOn;uniform float uCovZ[33];uniform sampler2D uDevT;uniform float uDevOn;uniform sampler2D uWtr;uniform float uWtrOn;uniform sampler2D uBlt;uniform vec4 uBltO;uniform sampler2D uBake;uniform vec4 uBakeO;uniform float uNow;uniform float uBorn;uniform float uHK;uniform sampler2D uDL;uniform vec4 uDenMean;',
+      'uniform sampler2D uNrm;uniform sampler2D uDen;uniform vec4 uDenO;uniform sampler2D uCov;uniform vec4 uCovO;uniform float uCovOn;uniform float uCovZ[33];uniform sampler2D uDevT;uniform float uDevOn;uniform sampler2D uDevW;uniform vec2 uDevWk;uniform sampler2D uDevT0;uniform sampler2D uDevW0;uniform vec2 uDevK;uniform sampler2D uWtr;uniform float uWtrOn;uniform sampler2D uBlt;uniform vec4 uBltO;uniform sampler2D uBake;uniform vec4 uBakeO;uniform float uNow;uniform float uBorn;uniform float uHK;uniform sampler2D uDL;uniform vec4 uDenMean;',
       'uniform vec4 uBox;uniform float uFarBox;uniform vec3 uBoxTint;uniform vec3 uTownTint;uniform float uBoxBand;uniform float uTerrCut;uniform float uGlow;uniform float uDots;uniform float uHazeD;uniform float uHazeH;uniform float uHazeMix;',
       'uniform vec3 uHaze;uniform vec3 uHazeW;uniform vec3 uAmb;uniform vec3 uSun;uniform vec3 uSunC;uniform float uPostSun;uniform vec3 uShade;uniform vec2 uFade;uniform vec2 uNearK;uniform float uTime;uniform vec3 uLampMean;uniform vec2 uTgt;uniform float uOpenK;uniform sampler2D uShd;uniform vec4 uShdO;uniform float uShdK;uniform vec4 uRZ[8];uniform vec3 uRA[8];uniform vec3 uRB[8];',
       'varying vec3 vE;varying vec3 vW;varying vec2 vUv;varying vec2 vL;varying vec4 vC0;varying vec4 vCY;',
-      '#ifdef EXACT', 'uniform sampler2D uHpx;uniform float uPxN;uniform float uPxOff;uniform float uPxSize;uniform float uHalf;uniform float uExactBias;uniform float uExactMax;uniform float uLvlBias;uniform float uOpenStride;uniform vec2 uTK;uniform mat4 uProj;uniform float uMidStride;uniform float uTownSink;',
+      '#ifdef EXACT', 'uniform sampler2D uHpx;uniform float uPxN;uniform float uPxOff;uniform float uPxSize;uniform float uHalf;uniform float uExactBias;uniform float uExactMax;uniform float uLvlBias;uniform float uOpenStride;uniform vec2 uTK;uniform mat4 uProj;uniform float uMidStride;uniform float uTownSink;uniform float uSkirtB;',
       'float hpx(vec2 q){return texture2D(uHpx,(q+.5)/uPxSize).r;}',
       'vec4 bsw(float t){float t2=t*t,t3=t2*t;return vec4((1.-t)*(1.-t)*(1.-t),3.*t3-6.*t2+4.,-3.*t3+3.*t2+3.*t+1.,t3)/6.;}',
       'vec4 crw(float t){float t2=t*t,t3=t2*t;return vec4(-t3+2.*t2-t,3.*t3-5.*t2+2.,-3.*t3+4.*t2+t,t3-t2)*.5;}',
@@ -304,7 +304,9 @@
       '  vec3 dd=PL-P0;float m=abs(dd.y);if(m>uExactMax)PL=P0+dd*(uExactMax/m);',   // clamp the correction, never fall back
       '  vec3 dP=vec3((PL.x-P0.x)*uTK.x,PL.y-P0.y,(PL.z-P0.z)*uTK.y),Pw=vW+dP;fvHx=PL.y;',
       '  if(uFarBox>0.&&max(max(uBox.x-Pw.x,Pw.x-uBox.z),max(uBox.y+Pw.z,-Pw.z-uBox.w))<0.&&fract(sin(dot(floor(gl_FragCoord.xy),vec2(12.9898,78.233)))*43758.5453)<uFarBox)dP.y=max(dP.y,35.-vW.y);',   // over the Guide's floor and its low buildings (its towers still stand through: the Strip's spine); the far lights are lifted over this inside the box   // far off: over the Guide's ground (a screen-door fade)
-      '  vec4 cp=uProj*vec4(vE+mat3(viewMatrix)*dP,1.);gl_FragDepthEXT=cp.z/cp.w*.5+.5+uLvlBias;}',
+      '  vec4 cp=uProj*vec4(vE+mat3(viewMatrix)*dP,1.);gl_FragDepthEXT=cp.z/cp.w*.5+.5+uLvlBias;',
+      // a tile's skirt lies on the same corrected depth as the ground and was drawn over it, a strip along the edge: just behind it
+      '  if(uSkirtB>0.&&max(abs(vL.x),abs(vL.y))>uHalf*.99999)gl_FragDepthEXT+=uSkirtB;}',
       '#endif',
       // the finer level's tiles: columns are even in x; rows come as their edges in z (uCovZ), as the meshes lie
       // a band of a few pixels round each finer tile is drawn by both (the finer one wins the depth test): no hairline crack where the
@@ -336,7 +338,7 @@
       // open land (little or nothing built): Mojave soil at sunset, pale buff and tan; darker varnished stony ground on the
       // rises, pale braided sand in the washes (the concave lines of the real relief), faint
       // tracks. Plants and their shadows are the nature layer's. Noise is rotated and layered so no pattern repeats or blotches.
-      ' vec4 dvf=uDevOn>.5?texture2D(uDevT,vUv):vec4(0.);',
+      ' vec4 dvf=uDevOn>.5?texture2D(uDevT,vUv):vec4(0.);if(uDevK.x<1.)dvf=mix(texture2D(uDevT0,vUv),dvf,uDevK.x);',
       // the baked mask is 500 m cells: read through a wandering offset (about 250 m) so its cells never show as squares
       ' vec2 wob=vec2(bn(p+vec2(311.,57.),420.,fwg)+bn(p+vec2(-91.,5.),160.,fwg)*.5,bn(p+vec2(23.,-211.),420.,fwg)+bn(p+vec2(77.,41.),160.,fwg)*.5)-.75;',
       ' vec2 ku=(vW.xz+wob*vec2(380.,-380.)-uBakeO.xy)*uBakeO.zw;vec2 kq=vW.xz+wob*vec2(380.,-380.);float bake=smoothstep(.15,.85,(bakeK(kq)*2.+bakeK(kq+vec2(300.,120.))+bakeK(kq-vec2(300.,120.))+bakeK(kq+vec2(-120.,300.))+bakeK(kq+vec2(120.,-300.)))/6.);',   /* soft: the 500 m cells never read as squares while the streamed shape is on its way */
@@ -359,6 +361,9 @@
       // 2 km texels and alone it paints whole square blocks of desert as town at the city's edge
       ' vec2 bu3=(vW.xz+wob*vec2(260.,-260.)-uBltO.xy)*uBltO.z;float bl3=(bu3.x>0.&&bu3.y>0.&&bu3.x<1.&&bu3.y<1.)?texture2D(uBlt,bu3,3.).r:0.;',
       ' float near3=uDevOn>.5?texture2D(uDevT,vUv,5.5).r*1.5:mix(bake,bl3,smoothstep(0.,1./255.,bl3));',
+      // the same average read across the tile's edge (the ground across tile edges, below); from very far off (over about 40 m a pixel) the
+      // squares it averages are wider than the margin, and the tile's own is kept
+      ' if(uDevWk.x>0.){vec2 wuv=vUv*uDevWk.x+uDevWk.y;float nw=texture2D(uDevW,wuv,5.5).r*1.5;if(uDevK.y<1.)nw=mix(texture2D(uDevW0,wuv,5.5).r*1.5,nw,uDevK.y);near3=mix(nw,near3,smoothstep(30.,44.,fwg));}',
       ' townK*=smoothstep(.06,.32,near3);open*=1.-.7*townK;',
       // streets mapped with no buildings at all near them (dev alpha: building evidence within about 500 m): the lots are drawn as
       // desert yards with the streets through them, not as the dark paved town ground with nothing standing on it, which read
@@ -442,13 +447,184 @@
       u.uBorn = { value: ctx.shot ? -100 : performance.now() / 1000 };
       if (d && d.dev) { var dt = new T.DataTexture(d.dev, d.N, d.N, T.RGBAFormat, T.UnsignedByteType); dt.magFilter = T.LinearFilter; dt.minFilter = T.LinearMipmapLinearFilter; dt.generateMipmaps = true; dt.needsUpdate = true; if (VX && VX.freeTex) VX.freeTex(dt); u.uDevT = { value: dt }; u.uDevOn = { value: 1 }; }
       else { u.uDevT = { value: null }; u.uDevOn = { value: 0 }; }
+      u.uDevW = { value: null }; u.uDevWk = { value: new T.Vector2(0, 0) }; u.uDevT0 = { value: null }; u.uDevW0 = { value: null }; u.uDevK = { value: new T.Vector2(1, 1) };   // the ground across tile edges, below
       var ex = !!(d && (d.hpx || d.hgrid)) && ctx.query.get('fvx') !== '0', cubic = !!(d && d.hgrid && !d.hpx);
       if (ex) { var arr = d.hpx || d.hgrid, sz = d.hpx ? d.npx + 2 : d.hgN + 2, ht = new T.DataTexture(arr, sz, sz, T.RedFormat, T.FloatType); ht.magFilter = ht.minFilter = T.NearestFilter; ht.generateMipmaps = false; ht.needsUpdate = true; if (VX && VX.freeTex) VX.freeTex(ht);
         u.uHpx = { value: ht }; u.uPxN = { value: d.hpx ? d.npx : d.hgN - 1 }; u.uPxOff = { value: d.hpx ? 0.5 : 1 }; u.uPxSize = { value: sz };
-        u.uExactBias = d.hpx ? U.uExactBias : { value: 0 }; u.uExactMax = { value: d.hpx ? 30 : L.i === 1 ? 200 : 500 }; u.uLvlBias = { value: L.i * 1e-6 }; u.uOpenStride = { value: +(ctx.query.get('fvstride') || 8) }; u.uTownSink = U.uTownSink; u.uMidStride = { value: d.hpx ? Math.max(1, d.npx / 256 * 8) : 1 }; u.uTK = { value: new T.Vector2(tq ? tq.kx : 1, tq ? tq.kz : 1) }; u.uProj = U.uProj; }
+        u.uExactBias = d.hpx ? U.uExactBias : { value: 0 }; u.uExactMax = { value: d.hpx ? 30 : L.i === 1 ? 200 : 500 }; u.uLvlBias = { value: L.i * 1e-6 }; u.uOpenStride = { value: +(ctx.query.get('fvstride') || 8) }; u.uTownSink = U.uTownSink; u.uSkirtB = { value: d.hpx && ED.on ? 5e-7 : 0 }; u.uMidStride = { value: d.hpx ? Math.max(1, d.npx / 256 * 8) : 1 }; u.uTK = { value: new T.Vector2(tq ? tq.kx : 1, tq ? tq.kz : 1) }; u.uProj = U.uProj; }
       var m = new T.ShaderMaterial({ uniforms: u, vertexShader: TERR_VS, fragmentShader: TERR_FS, fog: true, side: T.FrontSide, extensions: { derivatives: true, fragDepth: ex }, defines: Object.assign(ex ? (cubic ? { EXACT: 1, CUBIC: 1 } : { EXACT: 1 }) : {}, DBG ? { FVDBG: DBG } : {}, ctx.query.get('fvflat') ? { FVFLAT: ctx.query.get('fvflat') } : {}),
         polygonOffset: true, polygonOffsetFactor: 1 + L.i * 2, polygonOffsetUnits: 2 + L.i * 2 });
       return m;
+    }
+
+    /* ---------- the ground across tile edges (near level, 2026-12-23) ----------
+       Where the ground is built on reaches outward: a building counts up to about 550 m off (dev alpha), lots and streets close into
+       blocks over about 75 m (dev red). The worker sees one tile's map data, so two tiles disagreed where they meet and the town's
+       ground stopped on a dead straight line (Apex, Mesquite, the 215). Each tile therefore also sends what its own data says at each
+       texel (raw), and here the reaching parts are worked out again over the tile and a margin taken from the neighbours that have
+       arrived: the same steps as fv-terrain's in farview.worker.js (change both together), so nothing changes farther from an edge
+       than the reach, and along an edge both tiles get the same number. No tile is asked for that was not asked for before.
+       The shader also reads red as a wide average (its small copies, mip levels): those ended at the tile's edge too, a second cut
+       on the same line. So a copy of red with a margin of half a tile of the neighbours' (wide) is kept for that read; its small
+       copies fall on the same squares of ground in both tiles.
+       The town shape of the lights' tiles (zoom 12, blt: the ground beyond the near level, and part of the tone within it) had the
+       same fault from its own closing over about 230 m, and is joined the same way (bj...).
+       What a neighbour arriving later changes eases in over half a second. The blue channel (the sink inside a model's site) is not
+       touched. &edges=0: off, for before and after pictures. */
+    var ED = { on: ctx.query.get('edges') !== '0', reg: {}, dirty: {}, n: 0, job: null, ease: null, last: 0, first: 0, stats: { jobs: 0, ms: 0, worst: 0, changed: 0, batches: 0 } };
+    FV.edges = ED;
+    function edKey(x, y) { return x + '/' + y; }
+    function edNear(e, fn) { for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) if (dx || dy) fn(ED.reg[edKey(e.x + dx, e.y + dy)], edKey(e.x + dx, e.y + dy)); }
+    function edMark(e) { if (e && e.mesh) { var k = edKey(e.x, e.y); if (!ED.dirty[k]) { ED.dirty[k] = 1; if (!ED.n++) ED.first = performance.now(); } } }
+    function edAdd(tile, d, mesh) {
+      if (!ED.on || !d.raw) return;
+      /* a tile built again (a model's site was cleared in it) starts from what the old one showed, so its edges do not jump back */
+      var old = ED.reg[edKey(tile.x, tile.y)]; if (old && old.dev && old.N === d.N) for (var i = 0; i < d.dev.length; i += 4) { d.dev[i] = old.dev[i]; d.dev[i + 3] = old.dev[i + 3]; }
+      var e = ED.reg[edKey(tile.x, tile.y)] = { x: tile.x, y: tile.y, N: d.N, dsz: tile.size / (d.N - 1), raw: d.raw, rvg: d.rvg, dev: d.dev, mesh: mesh };
+      var P = (d.N - 1) / 2, W = d.N - 1 + 2 * P; mesh.material.uniforms.uDevW.value = edWide(e); mesh.material.uniforms.uDevWk.value.set(d.N / W, P / W);
+      edMark(e); edNear(e, edMark); ED.last = performance.now(); ctx.requestFrame();
+    }
+    /* a tile that is thrown away leaves its bytes behind while a tile next to it is still kept: the two sides of that tile's other
+       edges must go on being worked out from the same neighbours */
+    function edDrop(tile, mesh) {
+      var u = mesh.material.uniforms; ['uDevW', 'uDevT0', 'uDevW0'].forEach(function (n) { if (u[n].value) { u[n].value.dispose(); u[n].value = null; } });
+      var k = edKey(tile.x, tile.y), e = ED.reg[k]; if (!e || e.mesh !== mesh) return;
+      e.mesh = null; if (ED.dirty[k]) { delete ED.dirty[k]; ED.n--; }
+      edPrune(e); edNear(e, edPrune);
+    }
+    /* red with a margin of half a tile round it: the neighbours' own, or where there is none this side mirrored */
+    function edWide(e) {
+      var N = e.N, n = N - 1, P = n / 2, W = n + 2 * P, a = new Uint8Array(W * W);
+      function at(x, y) { return ED.reg[edKey(e.x + x, e.y + y)]; }
+      for (var ty = -1; ty <= 1; ty++) for (var tx = -1; tx <= 1; tx++) {
+        var t = tx || ty ? at(tx, ty) : e, mx = false, my = false;
+        if (!t || t.N !== N) { t = null; var q = [[0, 1], [0, -1], [1, 0], [-1, 0]];
+          for (var k = 0; k < 4 && !t; k++) { var ax = tx + q[k][0], ay = ty + q[k][1]; if (Math.abs(ax) > 1 || Math.abs(ay) > 1) continue; t = ax || ay ? at(ax, ay) : e; if (t && t.N !== N) t = null; if (t) { mx = k > 1; my = k < 2; } }
+          if (!t) { t = e; mx = my = true; } }
+        var x0 = Math.max(0, P + tx * n), x1 = Math.min(W, P + tx * n + n), y0 = Math.max(0, P + ty * n), y1 = Math.min(W, P + ty * n + n);
+        for (var y = y0; y < y1; y++) { var j = y - P - ty * n; if (my) j = n - 1 - j; for (var x = x0; x < x1; x++) { var i = x - P - tx * n; if (mx) i = n - 1 - i; a[y * W + x] = t.dev[(j * N + i) * 4]; } }
+      }
+      return edTex(a, W, T.RedFormat);
+    }
+    function edTex(a, w, f) { var t = new T.DataTexture(a, w, w, f, T.UnsignedByteType); t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; if (VX && VX.freeTex) VX.freeTex(t); return t; }
+    function edPrune(e) { if (!e || e.mesh) return; var live = false; edNear(e, function (o) { if (o && o.mesh) live = true; }); if (!live) delete ED.reg[edKey(e.x, e.y)]; }
+    /* one tile, in small steps (a generator, as the regional shadow below) */
+    function* edSteps(e) {
+      var N = e.N, BR = Math.max(2, Math.round(190 / e.dsz)), pad = Math.max(3 * BR, 20), M = N + 2 * pad, MM = M * M, R = new Uint8Array(MM), ok = new Uint8Array(MM), i, j, k, o, x, y;
+      for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) {
+        var t = dx || dy ? ED.reg[edKey(e.x + dx, e.y + dy)] : e; if (!t || t.N !== N) continue;
+        var ox = pad + dx * (N - 1), oy = pad + dy * (N - 1);   // neighbours share their edge texels
+        for (j = Math.max(0, -oy); j < N && oy + j < M; j++) for (i = Math.max(0, -ox); i < N && ox + i < M; i++) { o = (oy + j) * M + ox + i; R[o] |= t.raw[j * N + i]; ok[o] = 1; }
+      }
+      yield;
+      var A = new Float32Array(MM), B = new Float32Array(MM), D = new Uint8Array(MM), D2 = new Uint8Array(MM), NB = new Uint8Array(MM), S = new Float64Array((M + 1) * (M + 1)), C = new Int32Array((M + 1) * (M + 1));
+      var out = new Uint8Array(e.dev), v;
+      // buildings nearby (alpha): three box means over the ground that is known
+      for (k = 0; k < MM; k++) A[k] = (R[k] & 3) === 1 ? 1 : 0;
+      edSum(ok, C, M); yield;
+      for (k = 0; k < 3; k++) { edSum(A, S, M); yield; for (v = 0; v < M; v += 32) { edBox(A, S, C, ok, M, BR, v, Math.min(M, v + 32)); yield; } }
+      for (j = 0; j < N; j++) for (i = 0; i < N; i++) out[(j * N + i) * 4 + 3] = Math.round(Math.min(1, Math.min(1, A[(j + pad) * M + i + pad] / 0.0012)) * 255);
+      yield;
+      // built ground (red), in steps 0, 1, 2, 3 for 0, .7, .75, 1 (ED_LV) until it is softened
+      for (j = 0; j < M; j++) for (i = 0; i < M; i++) { o = j * M + i; if (!(R[o] & 1)) continue;
+        for (y = Math.max(0, j - 1); y <= Math.min(M - 1, j + 1); y++) for (x = Math.max(0, i - 1); x <= Math.min(M - 1, i + 1); x++) { k = y * M + x; if (ok[k]) D[k] = Math.max(D[k], k === o ? 3 : 2); } }
+      yield;
+      function* morph(src, dst, r, mx) { for (var u = 0; u < 2 * M; u += 32) { edMorph(u < M ? src : D2, u < M ? D2 : dst, ok, M, r, mx, u >= M, u % M, Math.min(M, u % M + 32)); if (u < M && u + 32 >= M) u = M - 32; yield; } }
+      yield* morph(D, NB, 5, true);
+      for (k = 0; k < MM; k++) { if (R[k] & 4) D[k] = 3; if ((R[k] & 8) && NB[k] > 0 && D[k] < 1) D[k] = 1; }
+      yield* morph(D, D, 5, true); yield* morph(D, D, 5, false); yield* morph(D, D, 1, false);
+      for (k = 0; k < MM; k++) A[k] = R[k] & 16 ? 0 : ED_LV[D[k]];
+      yield; edSoft(A, B, ok, M, 1); edSoft(B, A, ok, M, M); yield; edSoft(A, B, ok, M, 1); edSoft(B, A, ok, M, M); yield;
+      for (j = 0; j < N; j++) for (i = 0; i < N; i++) out[(j * N + i) * 4] = Math.round(Math.min(1, A[(j + pad) * M + i + pad]) * 255);
+      // the verge beside streets (green) reaches one texel: only the outermost ring of texels can differ
+      for (k = 0; k < N; k++) { out[k * 4 + 1] = edVerge(e, k, 0); out[((N - 1) * N + k) * 4 + 1] = edVerge(e, k, N - 1); out[k * N * 4 + 1] = edVerge(e, 0, k); out[(k * N + N - 1) * 4 + 1] = edVerge(e, N - 1, k); }
+      return out;
+    }
+    var ED_LV = new Float32Array([0, 0.7, 0.75, 1]);
+    function edSum(a, S, M) { var W = M + 1; for (var j = 0; j < M; j++) { var w = 0; for (var i = 0; i < M; i++) { w += a[j * M + i]; S[(j + 1) * W + i + 1] = S[j * W + i + 1] + w; } } }   // a summed-area table
+    function edBox(a, S, C, ok, M, r, j0, j1) { var W = M + 1;
+      for (var j = j0; j < j1; j++) { var y0 = Math.max(0, j - r) * W, y1 = (Math.min(M - 1, j + r) + 1) * W;
+        for (var i = 0; i < M; i++) { var o = j * M + i, x0 = Math.max(0, i - r), x1 = Math.min(M - 1, i + r) + 1; a[o] = ok[o] ? (S[y1 + x1] - S[y0 + x1] - S[y1 + x0] + S[y0 + x0]) / (C[y1 + x1] - C[y0 + x1] - C[y1 + x0] + C[y0 + x0]) : 0; } } }
+    /* the largest (or smallest) step within r along rows (or columns), by a sliding count of each step; ground no tile has told us
+       about has no say */
+    function edMorph(src, dst, ok, M, r, mx, col, v0, v1) { var st = col ? M : 1, q = new Int32Array(4);
+      for (var v = v0; v < v1; v++) { var b = col ? v : v * M, u, p; q.fill(0);
+        for (u = 0; u < r && u < M; u++) { p = b + u * st; if (ok[p]) q[src[p]]++; }
+        for (u = 0; u < M; u++) { if (u + r < M) { p = b + (u + r) * st; if (ok[p]) q[src[p]]++; } if (u - r > 0) { p = b + (u - r - 1) * st; if (ok[p]) q[src[p]]--; }
+          p = b + u * st; dst[p] = !ok[p] ? 0 : mx ? (q[3] ? 3 : q[2] ? 2 : q[1] ? 1 : 0) : (q[0] ? 0 : q[1] ? 1 : q[2] ? 2 : 3); } } }
+    function edSoft(a, b, ok, M, st) { for (var j = 0; j < M; j++) for (var i = 0; i < M; i++) { var p = j * M + i, u = st === 1 ? i : j; if (!ok[p]) { b[p] = 0; continue; }
+      var c = 0, w = 0; if (u > 0 && ok[p - st]) { c += a[p - st]; w++; } c += a[p]; w++; if (u < M - 1 && ok[p + st]) { c += a[p + st]; w++; } b[p] = c / w; } }
+    function edVerge(e, i, j) {
+      var N = e.N, c = 0, w = 0;
+      for (var y = j - 1; y <= j + 1; y++) for (var x = i - 1; x <= i + 1; x++) { var best = -1, site = false;
+        for (var ty = -1; ty <= 1; ty++) for (var tx = -1; tx <= 1; tx++) { var u = x - tx * (N - 1), v = y - ty * (N - 1); if (u < 0 || v < 0 || u >= N || v >= N) continue;
+          var t = tx || ty ? ED.reg[edKey(e.x + tx, e.y + ty)] : e; if (!t || t.N !== N) continue; best = Math.max(best, t.rvg[v * N + u]); if (t.raw[v * N + u] & 16) site = true; }
+        if (best >= 0) { c += site ? 0 : best; w++; } }
+      return Math.round(c / w);
+    }
+    /* the work goes in rounds: every tile that has a new neighbour is worked out (a few ms of each frame), then the new textures go
+       up, one tile a frame, and then all of them ease in together, so both sides of an edge change alike */
+    function* edRound(list) {
+      var done = [], put = {}, k;
+      for (k = 0; k < list.length; k++) { var e = list[k]; if (!e.mesh) continue; var o = yield* edSteps(e); ED.stats.jobs++; done.push([e, o]); }
+      for (k = 0; k < done.length; k++) { var a = done[k][0].dev, b = done[k][1], same = true; for (var i = 0; i < b.length && same; i++) if (a[i] !== b[i]) same = false;
+        if (!same) { done[k][0].dev = b; ED.stats.changed++; put[edKey(done[k][0].x, done[k][0].y)] = 2; } }
+      for (k = 0; k < done.length; k++) { var ke = edKey(done[k][0].x, done[k][0].y); if (!put[ke]) put[ke] = 1; }   // the margin of a tile with a new neighbour changes even where its own ground does not
+      yield; var go = [];
+      for (k in put) { var t = ED.reg[k]; if (!t || !t.mesh) continue; var nt = put[k] === 2 ? edTex(t.dev, t.N, T.RGBAFormat) : null, nw = edWide(t);
+        if (!ctx.shot && ctx.renderer && ctx.renderer.initTexture) { if (nt) ctx.renderer.initTexture(nt); ctx.renderer.initTexture(nw); }
+        go.push([t.mesh, nt, nw]); yield 'frame'; }
+      return go;
+    }
+    function edStart(go, now) {   // the new textures in place, the old ones under them until the ease is done
+      var on = []; for (var k = 0; k < go.length; k++) { var u = go[k][0].material.uniforms; if (!u.uDevW.value) { if (go[k][1]) go[k][1].dispose(); go[k][2].dispose(); continue; }   // thrown away meanwhile
+        u.uDevT0.value = go[k][1] ? u.uDevT.value : null; u.uDevW0.value = u.uDevW.value; if (go[k][1]) u.uDevT.value = go[k][1]; u.uDevW.value = go[k][2]; u.uDevK.value.set(go[k][1] ? 0 : 1, 0); on.push(u); }
+      ED.stats.batches++; ED.ease = { t0: now, on: on }; edEase(ctx.shot ? now + 1e4 : now);
+    }
+    function edEase(now) { var f = clamp((now - ED.ease.t0) / 500, 0, 1), g = f * f * (3 - 2 * f), on = ED.ease.on;
+      for (var k = 0; k < on.length; k++) { var u = on[k]; u.uDevK.value.y = g; if (u.uDevT0.value) u.uDevK.value.x = g;
+        if (f >= 1) { u.uDevK.value.set(1, 1); if (u.uDevT0.value) u.uDevT0.value.dispose(); if (u.uDevW0.value) u.uDevW0.value.dispose(); u.uDevT0.value = u.uDevW0.value = null; } }
+      if (f >= 1) ED.ease = null; }
+    function edTick(now) {
+      if (!ED.on || !(ED.n || ED.job || ED.ease)) return;
+      ctx.requestFrame();
+      if (ED.ease) { edEase(now); return; }
+      if (!ED.job) { if (ctx.shot ? ctx.tiles.busy() > 0 : now - ED.last < 120 && now - ED.first < 700) return;   // tiles are still landing: wait for a pause, not for long
+        var list = []; for (var k in ED.dirty) if (ED.reg[k]) list.push(ED.reg[k]); ED.dirty = {}; ED.n = 0; ED.job = edRound(list); }
+      var t0 = performance.now(), r = ED.job.next();
+      while (!r.done && (ctx.shot || (r.value !== 'frame' && performance.now() - t0 < 2.5))) r = ED.job.next();
+      var ms = performance.now() - t0; ED.stats.ms += ms; ED.stats.worst = Math.max(ED.stats.worst, ms);
+      if (r.done) { ED.job = null; edStart(r.value, now); }
+    }
+
+    /* the lights' town shape: fv-lights' closing (3 cells, then 1 back), two softenings and dark cut-outs, over the tile and its neighbours */
+    var BJ = { reg: {}, dirty: [], ease: [], last: 0, first: 0, t: 0 }; ED.town = BJ;
+    function bjNear(r, fn) { for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) if (dx || dy) { var o = BJ.reg[edKey(r.x + dx, r.y + dy)]; if (o) fn(o); } }
+    function bjMark(r) { if (!r.gone && BJ.dirty.indexOf(r) < 0) { if (!BJ.dirty.length) BJ.first = performance.now(); BJ.dirty.push(r); } }
+    function bjAdd(r) { if (!ED.on || !r.braw) return; BJ.reg[edKey(r.x, r.y)] = r; bjMark(r); bjNear(r, bjMark); BJ.last = performance.now(); ctx.requestFrame(); }
+    function bjPrune(r) { if (!r.gone) return; var live = false; bjNear(r, function (o) { if (!o.gone) live = true; }); if (!live && BJ.reg[edKey(r.x, r.y)] === r) delete BJ.reg[edKey(r.x, r.y)]; }
+    function bjDrop(r) { if (!r || BJ.reg[edKey(r.x, r.y)] !== r) return; r.gone = true; bjPrune(r); bjNear(r, bjPrune); }
+    function bjShape(r) {
+      var N = 128, pad = 10, M = N + 2 * pad, MM = M * M, R = new Uint8Array(MM), ok = new Uint8Array(MM), D = new Uint8Array(MM), t = new Uint8Array(MM), A = new Float32Array(MM), B = new Float32Array(MM), out = new Uint8Array(N * N), i, j, o;
+      for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) { var q = dx || dy ? BJ.reg[edKey(r.x + dx, r.y + dy)] : r; if (!q) continue;
+        var ox = pad + dx * N, oy = pad + dy * N; for (j = Math.max(0, -oy); j < N && oy + j < M; j++) for (i = Math.max(0, -ox); i < N && ox + i < M; i++) { o = (oy + j) * M + ox + i; R[o] = q.braw[j * N + i]; ok[o] = 1; D[o] = R[o] & 1 ? 3 : 0; } }
+      [[3, true], [3, false], [1, false]].forEach(function (m) { edMorph(D, t, ok, M, m[0], m[1], false, 0, M); edMorph(t, D, ok, M, m[0], m[1], true, 0, M); });
+      for (o = 0; o < MM; o++) A[o] = D[o] ? 1 : 0;
+      for (i = 0; i < 2; i++) { edSoft(A, B, ok, M, 1); edSoft(B, A, ok, M, M); }
+      for (j = 0; j < N; j++) for (i = 0; i < N; i++) { o = (j + pad) * M + i + pad; out[j * N + i] = R[o] & 2 ? 0 : Math.round(A[o] * 255); }
+      return out;
+    }
+    function bjTick(now) {
+      if (!BJ.dirty.length && !BJ.ease.length) return; ctx.requestFrame();
+      if (BJ.dirty.length && (ctx.shot ? ctx.tiles.busy() === 0 : now - BJ.last > 120 || now - BJ.first > 700)) { var t0 = performance.now();
+        while (BJ.dirty.length) { var r = BJ.dirty.shift(); if (r.gone) continue; var to = bjShape(r), same = true, from = r.built; for (var i = 0; i < to.length && same; i++) if (to[i] !== (r.bTo || from)[i]) same = false;
+          if (!same) { r.bTo = to; r.bFrom = from; r.bT = now; if (BJ.ease.indexOf(r) < 0) BJ.ease.push(r); }
+          if (!ctx.shot && performance.now() - t0 > 2) break; }
+        ED.stats.townMs = (ED.stats.townMs || 0) + performance.now() - t0; }
+      if (!ctx.shot && now - BJ.t < 70) return; BJ.t = now;
+      for (var k = BJ.ease.length - 1; k >= 0; k--) { var e = BJ.ease[k], f = ctx.shot || !e.live ? 1 : Math.min(1, (now - e.bT) / 700), g = f * f * (3 - 2 * f);
+        if (f >= 1) { e.built = e.bTo; e.bTo = e.bFrom = null; BJ.ease.splice(k, 1); } else { var c = new Uint8Array(e.bTo.length); for (var n = 0; n < c.length; n++) c[n] = e.bFrom[n] + (e.bTo[n] - e.bFrom[n]) * g + 0.5; e.built = c; }
+        if (e.live && denFades.indexOf(e) < 0) denWrite(e, false, 1); }
     }
 
     LV.forEach(function (L) {
@@ -467,6 +643,7 @@
           var mesh = new T.Mesh(g, terrMat(L, tex, tile.size / 2, d.N, d, tinfo(tile))); mesh.name = L.id; mesh.renderOrder = -30;   // with the Guide's own terrain: before its ground (-20), which writes no depth mesh.frustumCulled = true;
           var e = { key: tile.key, z: tile.z, x: tile.x, y: tile.y, info: tile, q: tinfo(tile), G: G, orig: orig, cur: new Float32Array(orig), pos: d.position, attr: pa, border: d.border, mesh: mesh, tex: tex };
           L.reg[tile.key] = e; markAround(L, e); L.changed = true; mesh.userData.fvE = e; e.fadeEnd = ctx.shot ? 0 : performance.now() + 470; FV._fading = true;
+          if (L.i === 0) edAdd(tile, d, mesh);
           if (L.i === 0) { var S_ = FV.stats; S_.gapMax = Math.max(S_.gapMax || 0, d.gapMax || 0); S_.overMax = Math.max(S_.overMax || 0, d.overMax || 0); S_.nG = (S_.nG || 0) + (d.nG || 0); S_.nG25 = (S_.nG25 || 0) + (d.nG25 || 0); S_.nG1 = (S_.nG1 || 0) + (d.nG1 || 0); }
           return mesh;
         },
@@ -474,6 +651,7 @@
         onShow: function (tile, obj) { var e = obj.userData.fvE; if (e) { L.reg[tile.key] = e; markAround(L, e); L.changed = true; e.fadeEnd = performance.now() + 470; FV._fading = true; obj.material.uniforms.uBorn.value = performance.now() / 1000; } },
         onRemove: function (tile, obj) {
           var e = L.reg[tile.key]; if (e && e.mesh === obj) { delete L.reg[tile.key]; markAround(L, e); L.changed = true; }
+          if (L.i === 0) edDrop(tile, obj);
           obj.geometry.dispose(); obj.material.uniforms.uNrm.value.dispose(); if (obj.material.uniforms.uDevT.value) obj.material.uniforms.uDevT.value.dispose(); if (obj.material.uniforms.uWtr.value) obj.material.uniforms.uWtr.value.dispose(); if (obj.material.uniforms.uHpx) obj.material.uniforms.uHpx.value.dispose(); obj.material.dispose();
         } });
     });
@@ -639,9 +817,9 @@
       onTile: function (tile, d) {
         var b = bucketOf(tile), q = tinfo(tile), ox = tile.wx - b.wx, oz = tile.wz - b.wz;
         function place(a) { if (!a) return null; for (var i = 0; i < a.length; i += 3) { a[i] = ox + a[i] * q.kx; a[i + 1] *= q.ky; a[i + 2] = oz + a[i + 2] * q.kz; } return a; }
-        var rec = { built: d.built, x: tile.x, y: tile.y, box: tileBox(tile.z, tile.x, tile.y), den: d.den, n: d.n, pos: place(d.pos), col: d.col, size: d.size, aT: d.aT, aM: d.aM, rpos: place(d.rpos), rn: d.rn, rs: d.rs, rc: d.rc, ri: d.ri };
+        var rec = { built: d.built, braw: d.braw, x: tile.x, y: tile.y, box: tileBox(tile.z, tile.x, tile.y), den: d.den, n: d.n, pos: place(d.pos), col: d.col, size: d.size, aT: d.aT, aM: d.aM, rpos: place(d.rpos), rn: d.rn, rs: d.rs, rc: d.rc, ri: d.ri };
         rec.live = true; rec.born = ctx.shot ? -100 : performance.now() / 1000; ptFadeUntil = performance.now() + 970; FV._fading = !ctx.shot;
-        b.tiles[tile.key] = rec; b.dirty = true; den.tiles[tile.key] = rec; denBlit(tile.key, true);
+        b.tiles[tile.key] = rec; b.dirty = true; den.tiles[tile.key] = rec; denBlit(tile.key, true); bjAdd(rec);
         var h = new T.Group(); h.userData.fv = { b: b, key: tile.key, rec: rec }; return h;   // a handle: the draws live in the bucket
       },
       /* a kept tile leaves its bucket and the density map while hidden, and comes back with the same record */
@@ -650,7 +828,7 @@
       onShow: function (tile, obj) { var f = obj.userData.fv; if (!f || !f.rec) return; f.b = bucketOf(tile);   // the bucket may have emptied and gone while the tile was hidden
         f.rec.live = true; f.rec.born = performance.now() / 1000; ptFadeUntil = performance.now() + 970; FV._fading = !ctx.shot;
         f.b.tiles[f.key] = f.rec; f.b.dirty = true; den.tiles[f.key] = f.rec; denBlit(f.key, true); },
-      onRemove: function (tile, obj) { var f = obj.userData.fv; if (!f) return; var b = f.b, r = b.tiles[f.key]; delete b.tiles[f.key]; b.dirty = true; if (f.rec) f.rec.live = false;
+      onRemove: function (tile, obj) { var f = obj.userData.fv; if (!f) return; var b = f.b, r = b.tiles[f.key]; delete b.tiles[f.key]; b.dirty = true; if (f.rec) { f.rec.live = false; bjDrop(f.rec); }
         if (r && den.tiles[f.key] === r) { delete den.tiles[f.key]; denClear(r); } } });
     function rebuild(b) {
       var np = 0, nr = 0, ni = 0, k, r;
@@ -701,6 +879,7 @@
       for (var lj = 1; lj < LV.length; lj++) { var Lc = LV[lj], F = LV[lj - 1], c = geo.tileAt(F.z, V.target.x, V.target.z);
         if (F.changed || Lc.covKey !== (c.x - COV / 2) + '/' + (c.y - COV / 2)) coverage(Lc); }
       LV.forEach(function (L2) { L2.changed = false; });
+      edTick(now); bjTick(now);
       if (PF) p0 = PF.lap('~fv.levels', p0);
       // the light buckets and the density texture (rebuilt at most every 250 ms while flying; at once for a picture)
       U.uTgt.value.set(V.target.x, V.target.z); denCentre(V); shadowCentre(V);
@@ -718,7 +897,7 @@
       var st = FV.stats; st.near = Object.keys(LV[0].reg).length; st.mid = Object.keys(LV[1].reg).length; st.far = Object.keys(LV[2].reg).length;
       st.buckets = 0; st.points = 0; for (var b in buckets) { st.buckets++; st.points += buckets[b].np || 0; }
       var vk = Math.round(V.target.x) + '/' + Math.round(V.target.z) + '/' + Math.round(V.dist);   // a picture's camera may be set late (the Guide's #shot views): wait for it to stand still
-      if (myHold) { calm = (ctx.tiles.busy() === 0 && st.mid > 0 && st.far > 0 && !den.dirty && !SH.dirty && vk === lastVK) ? calm + 1 : 0; lastVK = vk; if (calm > 3) { var r0 = myHold; myHold = null; setTimeout(r0, 60); if (ctx.query.get('fvlog')) { var ls = ctx.tiles.stats(); console.error('FVLOG ' + JSON.stringify({ hMid: levelHeight(LV[1], V.target.x, V.target.z), hFar: levelHeight(LV[2], V.target.x, V.target.z), hNear: LV[0].reg ? levelHeight(LV[0], V.target.x, V.target.z) : null, ground: ctx.ground.height(V.target.x, V.target.z), raw: ctx.ground.rawHeight ? ctx.ground.rawHeight(V.target.x, V.target.z) : null, lights: ls.layers['fv-lights'], near: ls.layers['fv-near'], buckets: st.buckets, points: st.points, busy: ctx.tiles.busy(), elev: ls.elevation, jobs: ls.jobs })); } } else ctx.requestFrame(); }
+      if (myHold) { calm = (ctx.tiles.busy() === 0 && st.mid > 0 && st.far > 0 && !den.dirty && !SH.dirty && !ED.n && !ED.job && !BJ.dirty.length && vk === lastVK) ? calm + 1 : 0; lastVK = vk; if (calm > 3) { var r0 = myHold; myHold = null; setTimeout(r0, 60); if (ctx.query.get('fvlog')) { var ls = ctx.tiles.stats(); console.error('FVLOG ' + JSON.stringify({ hMid: levelHeight(LV[1], V.target.x, V.target.z), hFar: levelHeight(LV[2], V.target.x, V.target.z), hNear: LV[0].reg ? levelHeight(LV[0], V.target.x, V.target.z) : null, ground: ctx.ground.height(V.target.x, V.target.z), raw: ctx.ground.rawHeight ? ctx.ground.rawHeight(V.target.x, V.target.z) : null, lights: ls.layers['fv-lights'], near: ls.layers['fv-near'], buckets: st.buckets, points: st.points, busy: ctx.tiles.busy(), elev: ls.elevation, jobs: ls.jobs })); } } else ctx.requestFrame(); }
     };
   }, frame: function () { if (this._frame) this._frame(); } });
 })();
