@@ -68,6 +68,22 @@ SR.builders['mandalay-bay'] = function (ctx) {
   // tiny cabanas along the beach (footprints with a raised base and tiny area)
   R.fps.forEach(function (f) { if (R.used[f.i] || f.area > 30 || f.b < 3) return; R.use(f); var bb = K.obb(f.o); R.cabanas(bb.cx, bb.cy, bb.rot, 1, .12, { color: '#fff2dc' }); });
 
+  // the stone gate at the corner of Mandalay Bay Road, an arch between two winged figures (photo 2023-05-22); its outline is the map's, its
+  // height, about 10 m, is judged from the photo
+  var gt = R.at(-95, -2429);
+  if (gt && gt.area < 500 && gt.t < 12) quiet(R, function () {
+    var Ls = R.L.trim(.2, '#fff2dc', '#c9bea6'), Lw = R.L.trim(.24, '#ffe8c4', '#b08c60'), Lk = R.L.light('#ffb870', .1), d = Math.SQRT1_2, mx = -88.5, my = -2422.5;
+    R.use(gt); R.walls(gt.o, 0, 9, R.facade('stone', { H: 9, crown: 0, lit: 'blank', albedo: '#c4b89e' }), 0); crownBand(R, gt.o, 8.4, 9.8, .7, Ls); R.cap(gt.o, [], 9.7, R.L.roof(.5));
+    R.box(mx - d * 1.2, my - d * 1.2, 9.7, 9, 4, 1.6, -PI / 4, Ls, Ls);
+    arch(R, mx, my, -d, d, d, d, 5.4, 0, 7.4, .25, Ls); arch(R, mx, my, -d, d, d, d, 4, 0, 6.6, .35, Lk);
+    [-8.4, -5, 5, 8.4].forEach(function (u) { panel(R, mx - d * u, my + d * u, -d, d, d, d, 1.1, 0, 8.4, .4, Ls); });
+    [-1, 1].forEach(function (g) { var x = mx - d * 6.8 * g + d * 4.2, y = my + d * 6.8 * g + d * 4.2;
+      R.box(x, y, 0, 2.6, 2.6, 2.2, PI / 4, Ls, Ls); R.lathe(x, y, [[.95, 2.2], [.75, 4.4], [1, 6], [.5, 7], [.55, 7.5], [.1, 8.1]], 8, Lw);
+      [-1, 1].forEach(function (q) { var P = function (u, o, h) { return [x - d * u * q - d * o, y + d * u * q - d * o, h]; }; leaf(R, [P(.4, .3, 4.6), P(1.8, 1.2, 4.2), P(2.5, 1.8, 7.6), P(2.1, 1.9, 10.6), P(1.1, 1.2, 9.4), P(.4, .5, 6.6)], Lw); }); });
+  });
+
+  // the lagoon round the gate lies on the ground: left to the scene's own rule it was lifted to the gate's roof and hid it
+  poolRings(ctx.data, [[-130, -2490], [-60, -2490], [-60, -2395], [-130, -2395]]).forEach(function (p) { R.pool(p, .1, { halo: .08, coping: .5 }); });
   // porte-cochere (east), small canopies by autoAll; pylon on the Boulevard
   var pc = R.at(-137, -2531); if (pc && pc.b > 3) { R.use(pc); R.canopy(pc.o, pc.b, pc.t, { color: gold }); }
   stoneSign(R, -75, -2500);
@@ -162,7 +178,7 @@ SR.builders['luxor'] = function (ctx) {
 /* ------------------------------------------------------------------------------------------ */
 SR.builders['excalibur'] = function (ctx) {
   var red = '#ec5a5f', R = K.begin(ctx, { color: red });
-  var white = '#fff1e2', cones = ['#e8323c', '#2f6bff', '#f0b43c'];
+  var white = '#fff1e2';
 
   // hotel towers (two L's = two pairs of slabs), white, red parapet trim
   var towers = R.fps.filter(function (f) { return f.kind === 'hotel' && f.t > 50 && f.area > 2000; });
@@ -183,37 +199,63 @@ SR.builders['excalibur'] = function (ctx) {
     });
   });
 
-  // casino podium; its holes are courtyards
-  var cas = R.at(-300, -1700);
+  // casino podium; its holes are courtyards. The entrance front, toward the moat, is a battlemented wall
+  var cas = R.at(-300, -1700), Lm = R.L.trim(.16, white, '#ddd6ca'), Lk = R.L.trim(.03, '#fff', '#2b2a2c');
   if (cas && cas.kind === 'casino') {
     R.mass(cas, { facade: 'podium', color: '#ffb08a', plant: .7, clear: [[-220, -1766, 50], [-313, -1804, 50]] });
     cas.h.forEach(function (h) { if (K.area(h) > 40) R.deck(h, [], .15, .01); });
+    quiet(R, function () { edges(cas.o, 6, function (a, b) { if (a[0] > -215 && b[0] > -215 && a[1] > -1765 && b[1] > -1765) merlons(R, [a, b], cas.t + .9, 1.6, 1.4, 1.3, Lm, true); }); });
   }
 
-  // turrets and keeps
-  var k = 0;
+  // the castle, tower by tower as the photos show it (2022-08-29 by day and by night, 2026-09-26): cones on flared heads, gold cones
+  // behind a parapet, one open lantern, square keeps with battlements and pointed windows. The farther group is in no picture:
+  // the same family of shapes, its colours an assumption
+  var red2 = R.L.trim(.14, '#ffd8cc', '#a83030'), blue2 = R.L.trim(.14, '#d8ecff', '#417ca4'), gold2 = R.L.trim(.24, '#ffe6b0', '#a8873a');
+  var known = [[-236, -1751, 'cone', red2, 1], [-251, -1722, 'lantern', red2], [-193, -1739, 'cone', blue2], [-220, -1712, 'cone', blue2],
+    [-211, -1752, 'gold', gold2], [-253, -1749, 'gold', gold2], [-203, -1771, 'crown'],
+    [-207, -1702, 'gate', red2], [-182, -1726, 'gate', red2], [-155, -1698, 'gate', red2], [-180, -1674, 'gate', red2]];
+  var k = 0, far = [[red2, 'cone'], [blue2, 'cone'], [gold2, 'gold']];
   R.fps.slice().sort(function (a, b) { return a.i - b.i; }).forEach(function (f) {
-    if (R.used[f.i] || f.t < 12 || f.kind === 'parking') return;
-    var bb = K.obb(f.o), g = R.ground(f);
-    if (f.area > 1500 && f.t < 35) {                     // keep: white block, crenellated, red trim
-      R.mass(f, { facade: 'stone', color: white, crown: 0, parapet: 0, lit: .18, plant: 0, roof: 'flat' });
-      merlons(R, f.o, f.t, 1.6, 1.4, 1.2, R.facade('stone', { H: 2, crown: 0, lit: 'blank', color: white }));
-      edgeLine(R, f.o, f.t + .02, .5, R.L.trim(.6, red));
+    if (R.used[f.i] || f.kind === 'parking' || (f.t < 12 && f.area > 20)) return;
+    var bb = K.obb(f.o), x = f.c[0], y = f.c[1], r = Math.sqrt(f.area / PI);
+    if (f.area > 1500 && f.t < 35) {                     // the keep: a white block with battlements, lower than the towers' eaves
+      R.mass(f, { facade: 'stone', color: white, top: 24, crown: 0, parapet: 0, lit: .1, plant: 0, roof: 'flat' });
+      merlons(R, f.o, 24, 1.6, 1.4, 1.3, Lm);
       return;
     }
     if (f.area > 400) return;                             // leave larger plain buildings to autoAll
+    if (f.area < 20) { R.use(f); quiet(R, function () { castleTower(R, x, y, Math.max(1.7, r * .95), f.t > 12 ? 13.2 : 12, 'gate', red2, Lm, Lk); }); return; }
     R.use(f);
-    var r = Math.sqrt(f.area / PI), col = cones[k++ % 3];
-    if (f.o.length <= 5 && f.area > 150) {                // square tower: hip roof
-      var rh = Math.min(bb.w * .7, 9), wt = f.t - rh;
-      R.walls(f.o, g, wt, R.facade('stone', { H: wt - g, crown: 0, lit: .2, color: white }), g);
-      merlons(R, f.o, wt, 1.2, 1.1, 1, R.facade('stone', { H: 2, crown: 0, lit: 'blank', color: white }));
-      R.cap(f.o, [], wt, R.L.roof(.5));
-      R.hip(bb.cx, bb.cy, bb.w * .9, bb.d * .9, bb.rot, wt + .02, rh, R.L.trim(.42, col));
-      return;
-    }
-    var ch = Math.max(2.5, Math.min(r * 2.4, (f.t - g) * .45)), yt = f.t - ch;
-    turret(R, f.c[0], f.c[1], r, g, yt, ch, white, col);
+    if (f.o.length <= 5 && f.area > 150) quiet(R, function () {   // square towers: one with a steep red roof over a dark window, the others battlemented
+      var hall = Math.hypot(x + 208, y + 1727) < 5, top = hall ? 24.6 : 31, Ls = R.facade('stone', { H: top, crown: 0, lit: 'blank', color: white });
+      R.walls(f.o, 0, top, Ls, 0);
+      edges(f.o, 6, function (a, b, l, ux, uy, nx, ny) { var mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+        if (hall) { if (nx > .5 && ny > .5) { panel(R, mx, my, ux, uy, nx, ny, 5, 17.2, 22.2, .12, Lk); R.box(mx + nx * .8, my + ny * .8, 15.6, 5.6, 1.6, 1.5, Math.atan2(uy, ux), Lm, Lm); } }
+        else [-.2, .2].forEach(function (q) { gothic(R, mx + ux * l * q, my + uy * l * q, ux, uy, nx, ny, 1.7, 23.4, 28.2, Lk); }); });
+      if (hall) R.hip(bb.cx, bb.cy, bb.w * 1.1, bb.d * 1.1, bb.rot, top, 15, red2);
+      else { R.cap(f.o, [], top, R.L.roof(.5)); merlons(R, f.o, top, 1.6, 1.3, 1.4, Lm); }
+    });
+    else quiet(R, function () {
+      var q = known.filter(function (n) { return Math.hypot(n[0] - x, n[1] - y) < 3; })[0]; if (!q) { var c = far[k++ % 3]; q = [0, 0, c[1], c[0]]; }
+      castleTower(R, x, y, r, f.t, q[2], q[3], Lm, Lk, q[4] ? gold2 : null);
+    });
+  });
+
+  // the eight-sided building at the corner: white, four storeys, screens over painted panels, battlements and small turrets; next to
+  // it the gate with a steep blue roof between four white posts (photos 2022-06-01, 2022-08-29, 2026-09-26). Its place is the map's
+  // outline; its height, 24 m, is judged from the photo of 2022-08-29 against the hotel behind, 4 m either way
+  var walk = R.at(-92, -1652);
+  if (walk && walk.t < 12) quiet(R, function () {
+    var cx = -91.5, cy = -1651.5, o8 = K.circle(cx, cy, 13.4, 8).map(function (p) { var c = Math.cos(PI / 8), s = Math.sin(PI / 8), u = p[0] - cx, v = p[1] - cy; return [cx + u * c - v * s, cy + u * s + v * c]; });
+    var Lw = R.facade('stone', { H: 24, crown: 0, lit: 'blank', color: white, albedo: '#dedad0' });
+    R.walls(o8, 0, 22.4, Lw, 0); crownBand(R, o8, 14.4, 15.6, .5, Lm); crownBand(R, o8, 21, 22.6, .7, Lm); R.cap(o8, [], 22.5, R.L.roof(.4)); merlons(R, K.offset(o8, -.6), 22.6, 2, 1.5, 1.6, Lm);
+    edges(o8, 6, function (a, b, l, ux, uy, nx, ny) { var mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2; if (nx < -.8 || (nx < -.5 && ny < 0)) return;
+      panel(R, mx, my, ux, uy, nx, ny, l * .84, 16, 20.8, .25, R.L.led(0, '#fff', .9)); panel(R, mx, my, ux, uy, nx, ny, l * .62, 5.4, 13, .2, R.L.trim(.12, '#fff', ny > 0 ? '#3a4a6a' : '#7a3a34')); });
+    o8.forEach(function (p, i) { if (i % 2) castleTower(R, p[0], p[1], 1.5, 26.2, 'gate', red2, Lm, Lk, null, 20); });
+    var gx = -98, gy = -1614, gr = PI / 4; R.box(gx, gy, 7.6, 12, 10.5, 2, gr, Lm, R.L.roof(.4)); merlons(R, K.rect(gx, gy, 12, 10.5, gr), 9.6, 1.3, 1.1, 1, Lm);
+    R.hip(gx, gy, 10.6, 8.4, gr, 9.7, 5.2, blue2);
+    K.rect(gx, gy, 11.6, 10.2, gr).forEach(function (p) { castleTower(R, p[0], p[1], 1.5, 13.4, 'gate', red2, Lm, Lk); });
+    edges(walk.o, 5, function (a, b) { merlons(R, [a, b], walk.t + .9, 1.9, 1.7, 1.2, Lm, true); });
   });
 
   // moat at the north-east entrance (real water), and the pools west of the towers
@@ -243,7 +285,7 @@ SR.builders['new-york-new-york'] = function (ctx) {
 
   // casino first (towers stand on the ground through it)
   var cas = R.at(-140, -1460);
-  if (cas && cas.kind === 'casino') R.mass(cas, { facade: 'podium', color: '#ffcf8a', plant: .6, skylights: 3, clear: [[-210, -1410, 70], [lib.x, lib.y, 20], [-182, -1340, 30], [-98, -1470, 50]] });
+  if (cas && cas.kind === 'casino') R.mass(cas, { facade: 'podium', color: '#ffcf8a', plant: .6, skylights: 3, clear: [[-210, -1410, 70], [-198, -1428, 12], [lib.x, lib.y, 20], [-182, -1340, 30], [-98, -1470, 50]] });
 
   // Empire State lookalike: pale stone with close upright piers, setbacks, lit crown tiers, mast
   var es = R.at(-243, -1460), sp = R.at(-243.5, -1452.5);
@@ -324,15 +366,22 @@ SR.builders['new-york-new-york'] = function (ctx) {
     R.temple(-95.5, -1424, 20, 4.6, PI / 2, 0, 11.5, { cols: 6, k: .24, color: '#d9d4c8', roof: '#5f9f90' });
   });
 
+  // the low green glass building in front of the pink tower (photos 2010-07-19 and 2022-08-29); 68 m, read against its neighbours, about 6 m
+  // either way. The map data has no outline for it: its place and its 14 m sides are read from the same two photos
+  var gr = K.rect(-197.6, -1427.6, 14, 14, PI / 4);
+  quiet(R, function () { skin(R, gr, [], 6, 68, { color: '#2f7a5c', crown: 0, parapet: .5, plant: 0, lit: .02, coat: .25, albedo: '#0e4a36', light: '#9cc8b8' });
+    bands(R, gr, 10, 68, 3.3, .35, .12, R.L.trim(.1, '#e0fff0', '#2c7a5c')); piers(R, gr, 6, 68, 3.5, .3, .12, R.L.trim(.1, '#e0fff0', '#2c7a5c')); });
+
   // Brooklyn Bridge along the Boulevard: deck, two gothic towers, lit cables
   brooklyn(R, -81, -1432, -81, -1342);
 
-  // the Big Apple coaster: red track looping round the skyline and over the casino roof, on supports
-  var pts = [[-122, -1526, 9], [-114, -1488, 28], [-111, -1444, 48], [-108, -1406, 62], [-114, -1380, 46], [-132, -1356, 22],
-    [-160, -1356, 16], [-168, -1376, 26], [-158, -1398, 36], [-136, -1404, 30]].concat(loopPts([-131, -1436], [-.52, -.85], 9, 18), [[-150, -1466, 24],
-    [-176, -1500, 34], [-206, -1518, 18], [-240, -1530, 26], [-268, -1520, 20], [-284, -1500, 14], [-262, -1536, 12],
-    [-214, -1536, 10], [-160, -1534, 9], [-124, -1534, 9]]);
-  coaster(R, pts, cas, [[lib.x, lib.y, 16], [-131, -1436, 11]]);
+  // the Big Apple coaster: deep red track on cream supports. The big arch, the drop at its south end and the loop are placed by lining the
+  // photos of 2022-08-29 and 2024-06-20 up with the towers (about 5 m either way; the arch comes out at 63 m, the ride's published height is
+  // 203 feet); the rest of the round, behind the street front and round the west side, is a likeness
+  var pts = [[-128, -1518, 11], [-134, -1490, 13], [-134, -1455, 15], [-128, -1415, 22], [-114, -1376, 38], [-116, -1358, 41], [-134, -1348, 30], [-158, -1354, 22], [-166, -1376, 28], [-146, -1396, 36], [-119, -1404, 40]]
+    .concat(loopPts([-110, -1428], [0, -1], 6.2, 40), [[-111, -1462, 43], [-128, -1471, 57], [-146, -1481, 62.5], [-156, -1502, 54], [-164, -1521, 21], [-184, -1526, 30], [-206, -1527, 42], [-236, -1525, 32],
+      [-268, -1520, 22], [-284, -1502, 14], [-268, -1535, 12], [-214, -1537, 10], [-160, -1536, 9], [-126, -1535, 9]]);
+  coaster(R, pts, cas, [[lib.x, lib.y, 16], [-101, -1503, 10], [-93, -1470, 16], [-110, -1430, 7]]);
 
   // pool by the towers on the west side
   var region = [[-310, -1500], [-232, -1500], [-232, -1425], [-310, -1425]];
@@ -359,12 +408,13 @@ SR.builders['mgm-grand'] = function (ctx) {
   R.fps.slice().sort(function (a, b) { return a.t - b.t; }).forEach(function (f) {
     if (R.used[f.i] || f.kind !== 'hotel' || f.t < 50) return;
     if (f.c[0] > 440) return;                                     // The Signature, below
-    // blue-green glass between emerald floor bands, a deep plain fascia on top (photos 2022-04-22, 2022-06-01, 2022-08-30)
+    // dark blue glass between teal floor bands, a deep plain teal fascia on top (photos 2022-04-22, 2022-06-01, 2022-08-30). The map's
+    // sunset warms every surface, so the teal is mixed bluer here than the paint is
     var g = R.ground(f), big = f.area > 1500, fas = big ? 10 : 5;
-    R.use(f); skin(R, f.o, f.h, g, f.t, { color: '#1f6e5c', crown: 0, parapet: .8, plant: f.area > 3000 ? .6 : 0, coat: .35, lit: .14, light: '#8ab8ac', albedo: '#1b2e33' });
+    R.use(f); skin(R, f.o, f.h, g, f.t, { color: '#1f5e7c', crown: 0, parapet: .8, plant: f.area > 3000 ? .6 : 0, coat: .35, lit: .08, light: '#8fb0d8', albedo: '#16294a' });
     quiet(R, function () {
-      bands(R, f.o, g + 9, f.t - fas, 3.3, 1.35, .22, R.L.trim(.16, '#d8fff0', '#127a62'));
-      crownBand(R, f.o, f.t - fas, f.t + .9, .35, R.L.trim(.14, '#d8fff0', '#0f6354'));
+      bands(R, f.o, g + 9, f.t - fas, 3.3, 1.35, .22, R.L.trim(.26, '#d8f4ff', '#0f6a7c'));
+      crownBand(R, f.o, f.t - fas, f.t + .9, .35, R.L.trim(.22, '#d8f0f4', '#15606a'));
     });
   });
   var tw = R.at(314, -1395), Lgold = R.L.light('#ffcf58', .72);
@@ -372,7 +422,7 @@ SR.builders['mgm-grand'] = function (ctx) {
     letterWall(R, tw.o, [0, -1], 'MGM', tw.t - 8, 6, Lgold, { weight: .13, out: .8 });
     edges(tw.o, 60, function (a, b, l, ux, uy, nx, ny) { if (nx > -.8) return; var north = (a[1] + b[1]) / 2 > -1395, q = north ? .38 : .3;
       letters(R, north ? 'MGM GRAND' : 'GRAND', a[0] + ux * l * q, a[1] + uy * l * q, ux, uy, nx, ny, tw.t - 8, 6, Lgold, { weight: .13, out: .8 }); });
-    R.glow(314, -1395, .5, 130, 130, 0, green, .06);
+    R.glow(314, -1395, .5, 130, 130, 0, '#3aa8b8', .05);
   }
 
   // The Signature: three white towers, two gold glass strips up each narrow end, raised corners (photo 2022-04-01)
@@ -491,6 +541,14 @@ SR.builders['showcase-mall'] = function (ctx) {
     if (f.kind === 'parking') return;
     R.mass(f, { facade: 'podium', color: '#cfd8ff', plant: .6 });
     ledFaces(R, f.o, [-1, 0], 3.5, f.t - 1.5);
+  });
+  // the tall upright shop signs that stand out over the pavement, south to north as in the photo of 2023-09 (tenants as of that date);
+  // heights and spacing are judged from that one photo, about 4 m either way
+  quiet(R, function () {
+    [['T MOBILE', -6.9, -1377, 3, 10, 18.5, '#b01c50', '#ffe6f0'], ["RAISING CANE'S", -7.4, -1354, 4.2, 7.5, 27.5, '#5c0f18', '#fff4ea'], ['SKECHERS', -7, -1322, 3, 9, 24, '#12161e', '#dcecff'], ['ROSS', -10.4, -1146, 3.4, 5, 16, '#183a8c', '#ffeeb0']].forEach(function (q) {
+      var Lb = R.L.trim(.2, '#fff', q[6]), h = q[5] - q[4], sz = Math.min(q[3] * .62, h / (q[0].length * .98)); R.box(q[1], q[2], q[4], q[3], .7, h, 0, Lb, Lb);
+      [1, -1].forEach(function (g) { letters(R, q[0], q[1], q[2] + g * .35, -g, 0, 0, g, (q[4] + q[5]) / 2, sz, R.L.light(q[7], .75), { weight: .13, out: .12, up: true, fit: h * .92 }); });
+      R.box(q[1] - q[3] / 2 - .06, q[2], q[4], .16, .8, h, 0, R.L.light(q[7], .5)); });
   });
   R.wallSign(R.at(1, -1289) ? R.at(1, -1289).o : [[0, 0], [1, 0], [1, 1]], 22, [-1, 0], { h: 2.8, name: 'Showcase' });
   R.autoAll();
@@ -695,7 +753,7 @@ var FONT = {
   A: [.9, [0, 0, .45, 1, .9, 0], [.17, .34, .73, .34]], B: [.7, [0, 0, 0, 1, .46, 1, .64, .88, .64, .64, .46, .52, 0, .52], [.46, .52, .7, .38, .7, .14, .5, 0, 0, 0]],
   C: [.82, [.8, .8, .6, .98, .34, 1, .08, .8, 0, .5, .08, .2, .34, 0, .6, .02, .8, .2]], D: [.8, [0, 0, 0, 1, .42, 1, .7, .82, .8, .5, .7, .18, .42, 0, 0, 0]],
   E: [.6, [.6, 0, 0, 0, 0, 1, .6, 1], [0, .52, .5, .52]], G: [.86, [.82, .8, .6, .98, .34, 1, .08, .8, 0, .5, .08, .2, .34, 0, .62, .02, .84, .2, .84, .46, .52, .46]],
-  I: [.06, [.03, 0, .03, 1]], K: [.76, [0, 0, 0, 1], [.72, 1, 0, .42], [.24, .6, .76, 0]], L: [.58, [0, 1, 0, 0, .58, 0]], M: [1, [0, 0, 0, 1, .5, .3, 1, 1, 1, 0]],
+  H: [.76, [0, 0, 0, 1], [.76, 0, .76, 1], [0, .5, .76, .5]], "'": [.06, [.03, 1, .03, .72]], I: [.06, [.03, 0, .03, 1]], K: [.76, [0, 0, 0, 1], [.72, 1, 0, .42], [.24, .6, .76, 0]], L: [.58, [0, 1, 0, 0, .58, 0]], M: [1, [0, 0, 0, 1, .5, .3, 1, 1, 1, 0]],
   N: [.8, [0, 0, 0, 1, .8, 0, .8, 1]], O: [.9, [.3, 0, .06, .22, 0, .5, .06, .78, .3, 1, .6, 1, .84, .78, .9, .5, .84, .22, .6, 0, .3, 0]], P: [.68, [0, 0, 0, 1, .46, 1, .68, .86, .68, .6, .46, .46, 0, .46]],
   R: [.74, [0, 0, 0, 1, .46, 1, .68, .86, .68, .62, .46, .48, 0, .48], [.4, .48, .74, 0]], S: [.68, [.66, .82, .5, .98, .2, 1, .02, .84, .04, .64, .22, .54, .48, .46, .66, .34, .66, .14, .48, .01, .2, 0, .02, .16]],
   V: [.84, [0, 1, .42, 0, .84, 1]],
@@ -705,9 +763,9 @@ var FONT = {
 function letters(R, text, x, y, ux, uy, nx, ny, y0, h, L, o) {
   o = o || {}; var gap = o.gap || .26, t = (o.weight || .085) * h, W = 0, M = R.M, i, out = o.out || .5;
   for (i = 0; i < text.length; i++) W += (text[i] === ' ' ? .45 : FONT[text[i]] ? FONT[text[i]][0] : 0) + gap; W -= gap;
-  if (o.fit && W * h > o.fit) { var q = o.fit / (W * h); y0 += h * (1 - q) / 2; h *= q; t *= q; }
+  if (o.fit && W * h > o.fit) { var q = o.fit / (W * h); if (!o.up) y0 += h * (1 - q) / 2; h *= q; t *= q; }
   var u = -W * h / 2, X = x + nx * out, Y = y + ny * out;
-  function V(a, b) { return M.v(X + ux * a, y0 + b, Y + uy * a, nx, 0, -ny, 0, 0, L); }
+  function V(a, b) { if (o.up) { var q = h / 2 - b; return M.v(X + ux * q, y0 + a, Y + uy * q, nx, 0, -ny, 0, 0, L); } return M.v(X + ux * a, y0 + b, Y + uy * a, nx, 0, -ny, 0, 0, L); }   // up: the line of letters climbs, centred on y0
   for (i = 0; i < text.length; i++) {
     if (text[i] === ' ') { u += (.45 + gap) * h; continue; } var g = FONT[text[i]]; if (!g) continue;
     for (var s = 1; s < g.length; s++) for (var k = 0; k + 3 < g[s].length; k += 2) {
@@ -754,7 +812,7 @@ function stoneSign(R, x, y) {
    the 13.7 m lion and the hotels behind: about 70 m, 8 m either way */
 function mgmSign(R, x, y) {
   quiet(R, function () { R.nPylon = (R.nPylon || 0) + 1;
-    var Lt = R.L.trim(.17, '#d8fff0', '#127062'), Lk = R.L.trim(.02, '#fff', '#17181a'), Lg = R.L.light('#ffe2a0', .85);
+    var Lt = R.L.trim(.22, '#d8f0f4', '#15606a'), Lk = R.L.trim(.02, '#fff', '#17181a'), Lg = R.L.light('#ffe2a0', .85);
     R.box(x, y, 0, 9, 7, 66, 0, Lt, Lt); R.box(x, y, 52, 20, 6, 14, 0, Lt, Lt); R.box(x, y, 66, 11, 6, 5, 0, Lt, Lt);
     R.box(x - 4.5, y, 17, 12, 8, 34, 0, Lk, Lk); R.box(x + 6.2, y, 31, 7.6, 7.4, 15, 0, Lk, Lk);
     [1, -1].forEach(function (g) {
@@ -763,7 +821,7 @@ function mgmSign(R, x, y) {
   });
   K.spill.push({ x: x, y: y, r: 22, c: '#ffe6cc', k: .55 });
 }
-SR.details = { quiet: quiet, panel: panel, piers: piers, bands: bands, letters: letters, crownBand: crownBand };   // resorts-centre.js draws with these too
+SR.details = { quiet: quiet, panel: panel, piers: piers, bands: bands, letters: letters, crownBand: crownBand, clipHalf: clipHalf, arch: arch };   // resorts-centre.js draws with these too
 
 /* luminous glass walls and skins now live in the kit (R.gwalls, R.skin) so every resort file shares them */
 function gwalls(R, ring, y0, y1, L0, L1, vBase) { return R.gwalls(ring, y0, y1, L0, L1, vBase); }
@@ -888,14 +946,14 @@ function loopPts(c, d, r, h0) {
 }
 /* roller coaster: red track (two rails and a spine) on grey supports standing on the roof or the ground */
 function coaster(R, P, roofFp, clear) {
-  var pts = spline(P, 9), n = pts.length, Lt = R.L.trim(.95, '#ff2a1e'), Ls = R.L.trim(.14, '#fff0d8', '#d8ccb0'), Ll = R.L.light('#ffd0a0', 1.6);
+  var pts = spline(P, 9), n = pts.length, Lt = R.L.trim(.16, '#ffd0c4', '#ac2028'), Ls = R.L.trim(.14, '#fff0d8', '#d8ccb0'), Ll = R.L.light('#ffd0a0', 1.6), lp = null;
   for (var i = 0; i < n; i++) {
     var a = pts[i], b = pts[(i + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, sx = dy / l * .6, sy = -dx / l * .6;
     beam3(R, [a[0] + sx, a[1] + sy, a[2]], [b[0] + sx, b[1] + sy, b[2]], .5, .45, Lt);
     beam3(R, [a[0] - sx, a[1] - sy, a[2]], [b[0] - sx, b[1] - sy, b[2]], .5, .45, Lt);
     beam3(R, [a[0], a[1], a[2] - .7], [b[0], b[1], b[2] - .7], .8, .8, Lt);
     if (i % 4 === 0) {
-      if (clear.some(function (q) { return Math.hypot(a[0] - q[0], a[1] - q[1]) < q[2]; })) continue;
+      if (clear.some(function (q) { return Math.hypot(a[0] - q[0], a[1] - q[1]) < q[2]; }) || (lp && Math.hypot(a[0] - lp[0], a[1] - lp[1]) < 8)) continue; lp = a;      // no crowd of posts under a steep drop
       var g = roofFp && K.inRing([a[0], a[1]], roofFp.o) ? roofFp.t : 0;
       if (a[2] - .8 > g + 1) { R.cyl(a[0], a[1], .6, g, a[2] - .9, 6, Ls); R.box(a[0], a[1], g, 1.6, 1.6, .4, 0, Ls, Ls); }
     }
@@ -931,18 +989,39 @@ function brooklyn(R, x0, y0, x1, y1) {
   });
   R.glow(cx, cy, .3, L / 2 + 6, 10, rot, '#ffe0b0', .12);
 }
-/* a round turret: white stone drum, lit band, coloured cone roof, gold finial */
-function turret(R, x, y, r, y0, yt, ch, wall, cone) {
-  var seg = r > 4 ? 16 : 10;
-  R.lathe(x, y, [[r, y0], [r, yt]], seg, R.facade('stone', { H: yt - y0, crown: 0, lit: r > 4 ? .18 : 'blank', color: wall }));
-  R.lathe(x, y, [[r + .35, yt - .9], [r + .35, yt]], seg, R.L.trim(.5, wall));
-  R.cap(K.circle(x, y, r + .35, seg), [], yt, R.L.roof(.4));
-  R.lathe(x, y, [[r * 1.12, yt], [r * .03, yt + ch]], seg, R.L.trim(.48, cone));
-  R.lathe(x, y, [[.18, yt + ch - .2], [.18, yt + ch + Math.max(1, r * .4)]], 4, R.L.light('#ffd070', 1.4));
+/* a tower of Excalibur's castle: r = the widest part, top = the tip. kind: cone (a bell-shaped cone on a flared head), gold (a slimmer cone
+   behind a parapet), lantern (a low cone over an open arcade), crown (battlements, no roof), gate (a battlemented drum, a small cone inside) */
+function castleTower(R, x, y, r, top, kind, Lc, Ls, Ld, Ltip, y0) {
+  var g = y0 || 0, big = r > 3, seg = big ? 14 : 8, Lw = big ? R.facade('stone', { H: top, crown: 0, lit: 'blank', color: '#fff1e2' }) : Ls;
+  function slits(n, r0, h0, r1, h1, w) { for (var i = 0; i < n; i++) { var a = (i + .5) / n * TAU, c = Math.cos(a), s = Math.sin(a), M = R.M;   // dark arches round a drum or a flared head
+    M.quad(M.v(x + c * r0 + s * w, h0, y + s * r0 - c * w, c, 0, -s, 0, 0, Ld), M.v(x + c * r0 - s * w, h0, y + s * r0 + c * w, c, 0, -s, 1, 0, Ld), M.v(x + c * r1 - s * w, h1, y + s * r1 + c * w, c, 0, -s, 1, 1, Ld), M.v(x + c * r1 + s * w, h1, y + s * r1 - c * w, c, 0, -s, 0, 1, Ld), c, 0, -s); } }
+  function battle(rr, h) { var n = Math.max(6, Math.round(rr * 1.9)); for (var i = 0; i < n; i++) { var a = i / n * TAU; R.box(x + Math.cos(a) * (rr - .35), y + Math.sin(a) * (rr - .35), h, .6, rr * TAU / n * .55, big ? 1.4 : .7, a, Ls, Ls); } }
+  function bell(rr, h0, h1) { var h = h1 - h0; R.lathe(x, y, [[rr, h0], [rr * .76, h0 + h * .1], [rr * .5, h0 + h * .36], [rr * .27, h0 + h * .66], [.05, h1]], seg, Lc);
+    if (Ltip) R.lathe(x, y, [[rr * .22, h0 + h * .78], [.06, h1 + .4]], 8, Ltip); if (big) R.lathe(x, y, [[.16, h1 - .4], [.16, h1 + 1.6]], 4, R.L.trim(.3, '#ffe6b0', '#b8923c')); }
+  var yt, rs;
+  if (kind === 'cone') { yt = top - Math.min(r * 2.4, top * .42); rs = r * .64;
+    R.lathe(x, y, [[rs, g], [rs, yt - r * .85], [r * .95, yt - r * .22], [r * .95, yt - .02]], seg, Lw); slits(12, rs * 1.05 + .12, yt - r * .74, r * .88 + .12, yt - r * .34, r * .09);
+    R.cap(K.circle(x, y, r * 1.02, seg), [], yt, Ls, true); bell(r * 1.04, yt, top);
+  } else if (kind === 'gold') { yt = top - r * 2.7; rs = r * .74;
+    R.lathe(x, y, [[rs, g], [rs, yt - r * 1.1], [r, yt - r * .75], [r, yt]], seg, Lw); R.cap(K.circle(x, y, r, seg), [], yt - .05, R.L.roof(.5)); battle(r, yt); slits(8, rs + .1, yt - r * 1.9, rs + .1, yt - r * 1.25, r * .13); bell(r * .74, yt, top);
+  } else if (kind === 'lantern') { yt = top - r * .95; rs = r * .56; var ya = yt - r * .85, yb = ya - r * .75;
+    R.lathe(x, y, [[rs, g], [rs, yb], [r * .92, ya - .5], [r * .92, ya]], seg, Lw); slits(12, rs * 1.08 + .12, yb + .5, r * .84 + .12, ya - .9, r * .09); R.cap(K.circle(x, y, r * .92, seg), [], ya, Ls);
+    R.cyl(x, y, r * .5, ya, yt, 10, R.L.light('#ffcf94', .22)); for (var i = 0; i < 8; i++) { var a = i / 8 * TAU; R.cyl(x + Math.cos(a) * r * .8, y + Math.sin(a) * r * .8, r * .13, ya, yt, 6, Ls); }
+    R.lathe(x, y, [[r * .92, yt - r * .22], [r * .92, yt]], seg, Ls); R.cap(K.circle(x, y, r, seg), [], yt, Ls, true); R.lathe(x, y, [[r, yt], [r * .6, yt + (top - yt) * .5], [.05, top]], seg, Lc);
+  } else { yt = kind === 'crown' ? top - 1.4 : big ? top : top - r * 2.4; rs = r * .86;                       // crown and gate
+    R.lathe(x, y, [[rs, g], [rs, yt - r * .75], [r, yt - r * .4], [r, yt]], seg, Lw); if (big) slits(10, rs + .1, yt - r * .95, r * .97 + .1, yt - r * .5, r * .12);
+    R.cap(K.circle(x, y, r, seg), [], yt - .05, R.L.roof(.5)); battle(r, yt); if (Lc) { if (big) R.lathe(x, y, [[r * .55, yt], [.05, yt + 6.2]], 8, Lc); else R.lathe(x, y, [[r * .85, yt + .3], [.05, top]], 8, Lc); }
+  }
 }
+/* a round-headed opening or its surround, flat on a wall */
+function arch(R, x, y, ux, uy, nx, ny, w, y0, y1, out, L, seg) { var X = x + nx * out, Y = y + ny * out, r = w / 2, M = R.M, V = function (u, v) { return M.v(X + ux * u, v, Y + uy * u, nx, 0, -ny, 0, 0, L); }, ys = y1 - r; seg = seg || 8;
+  M.quad(V(-r, y0), V(r, y0), V(r, ys), V(-r, ys), nx, 0, -ny); var c = V(0, ys), p = V(r, ys); for (var i = 1; i <= seg; i++) { var a = i / seg * PI, q = V(Math.cos(a) * r, ys + Math.sin(a) * r); M.tri(c, p, q, nx, 0, -ny); p = q; } }
+/* a pointed dark window on a wall */
+function gothic(R, x, y, ux, uy, nx, ny, w, y0, y1, L) { var o = .12, X = x + nx * o, Y = y + ny * o, h = w / 2, M = R.M, V = function (u, v) { return M.v(X + ux * u, v, Y + uy * u, nx, 0, -ny, 0, 0, L); };
+  M.quad(V(-h, y0), V(h, y0), V(h, y1 - w), V(-h, y1 - w), nx, 0, -ny); M.tri(V(-h, y1 - w), V(h, y1 - w), V(0, y1), nx, 0, -ny); }
 /* crenellation: merlons along a ring's top */
-function merlons(R, ring, y, w, gap, h, L) {
-  for (var i = 0; i < ring.length; i++) {
+function merlons(R, ring, y, w, gap, h, L, open) {      // open: the ring is a line, not closed
+  for (var i = 0; i < ring.length - (open ? 1 : 0); i++) {
     var a = ring[i], c = ring[(i + 1) % ring.length], dx = c[0] - a[0], dy = c[1] - a[1], l = Math.hypot(dx, dy); if (l < w + 1) continue;
     var cnt = Math.floor((l - .6) / (w + gap)), st = (l - cnt * (w + gap) + gap) / 2, rot = Math.atan2(dy, dx), nx = dy / l, ny = -dx / l;
     for (var j = 0; j < cnt; j++) { var u = st + j * (w + gap) + w / 2; R.box(a[0] + dx / l * u - nx * .35, a[1] + dy / l * u - ny * .35, y, w, .7, h, rot, L, R.L.trim(.12, '#fff1e2')); }
@@ -964,21 +1043,32 @@ function crane(R, x, y, h, jib, rot) {
   R.box(x - c * 19.5, y - s * 19.5, h + 3.8, .9, .9, .9, 0, Lr, Lr);
   R.glow(x, y, h + 10.6, 7, 7, 0, '#ff2418', .5); R.glow(x + c * (jib - .6), y + s * (jib - .6), h + 5, 6, 6, 0, '#ff2418', .4);
 }
-/* seated lion (bronze, floodlit) on a top surface at y0, height H, facing direction rot */
+/* a rounded solid (an ellipsoid) with its middle at (x, y, h): half sizes ru along the heading, rv across, rh up; pitch tips its nose up */
+function blob(R, x, y, h, ru, rv, rh, rot, pitch, L, seg, rings) {
+  seg = seg || 10; rings = rings || 6; var M = R.M, c = Math.cos(rot), s = Math.sin(rot), cp = Math.cos(pitch || 0), sp = Math.sin(pitch || 0), id = [];
+  function dir(a, b, z) { var u = a * cp - z * sp, w = a * sp + z * cp; return [u * c - b * s, u * s + b * c, w]; }
+  for (var i = 0; i <= rings; i++) { var t = i / rings * PI, row = []; for (var j = 0; j <= seg; j++) { var q = j / seg * TAU, A = Math.sin(t) * Math.cos(q), B = Math.sin(t) * Math.sin(q), Z = -Math.cos(t);
+    var P = dir(A * ru, B * rv, Z * rh), N = dir(A / ru, B / rv, Z / rh), n = Math.hypot(N[0], N[1], N[2]) || 1; row.push([M.v(x + P[0], h + P[2], y + P[1], N[0] / n, N[2] / n, -N[1] / n, 0, 0, L), N[0] / n, N[2] / n, -N[1] / n]); } id.push(row); }
+  for (i = 0; i < rings; i++) for (j = 0; j < seg; j++) { var a = id[i][j], b = id[i][j + 1], d = id[i + 1][j + 1], e = id[i + 1][j], nx = a[1] + b[1] + d[1] + e[1], ny = a[2] + b[2] + d[2] + e[2], nz = a[3] + b[3] + d[3] + e[3];
+    if (i) M.tri(a[0], b[0], d[0], nx, ny, nz); if (i < rings - 1) M.tri(a[0], d[0], e[0], nx, ny, nz); }
+}
+/* the seated bronze lion (photo 2022-06-01) on a top surface at y0, height H, facing direction rot: haunches, sloping back, deep chest, a
+   full dark mane round a lighter face, straight forelegs, paws */
 function lion(R, x, y, y0, H, rot) {
-  var k = H / 13.5, c = Math.cos(rot), s = Math.sin(rot), Lb = R.L.trim(.3, '#ffe0a8', '#a8823c'), Ld = R.L.trim(.24, '#ffd8a0', '#86622a');
-  var P = function (u, v) { return [x + (u * c - v * s) * k, y + (u * s + v * c) * k]; };
-  var h = R.lathe, p;
-  R.box(x, y, y0, 9.5 * k, 7.5 * k, .6 * k, rot, R.L.trim(.14, '#d8c8a8'));
-  p = P(-1.8, 0); h(p[0], p[1], [[.1, y0 + .6 * k], [3.0 * k, y0 + .8 * k], [3.4 * k, y0 + 2.6 * k], [3.0 * k, y0 + 4.6 * k], [2.0 * k, y0 + 6.2 * k], [.2, y0 + 6.8 * k]], 12, Lb);   // haunches
-  p = P(.4, 0); h(p[0], p[1], [[2.2 * k, y0 + 3 * k], [2.5 * k, y0 + 6 * k], [2.1 * k, y0 + 8.6 * k], [1.2 * k, y0 + 9.6 * k]], 12, Lb);                               // chest
-  p = P(1.4, 0); h(p[0], p[1], [[.2, y0 + 7.6 * k], [2.2 * k, y0 + 8.4 * k], [2.8 * k, y0 + 10 * k], [2.4 * k, y0 + 11.6 * k], [1.2 * k, y0 + 12.6 * k], [.1, y0 + 12.9 * k]], 12, Ld); // mane
-  p = P(3.0, 0); h(p[0], p[1], [[.1, y0 + 9 * k], [1.3 * k, y0 + 9.4 * k], [1.4 * k, y0 + 10.8 * k], [.9 * k, y0 + 11.7 * k], [.1, y0 + 12 * k]], 10, Lb);            // face
-  p = P(3.9, 0); R.box(p[0], p[1], y0 + 9.4 * k, 1.4 * k, 1.4 * k, 1.1 * k, rot, Lb, Lb);                                                                              // muzzle
-  [-1, 1].forEach(function (sv) {
-    var q = P(2.4, sv * 1.1); h(q[0], q[1], [[.75 * k, y0 + .6 * k], [.6 * k, y0 + 4 * k], [.7 * k, y0 + 6.5 * k]], 8, Lb);                                         // forelegs
-    q = P(3.1, sv * 1.1); R.box(q[0], q[1], y0 + .6 * k, 1.8 * k, 1.1 * k, .8 * k, rot, Lb, Lb);                                                                       // paws
+  var k = H / 13.5, c = Math.cos(rot), s = Math.sin(rot), Lb = R.L.trim(.3, '#ffe4b8', '#94784a'), Ld = R.L.trim(.26, '#ffdcb0', '#6e5230'), Le = R.L.trim(.02, '#fff', '#2a1c10');
+  function B(u, v, h, ru, rv, rh, pitch, L, n, m) { blob(R, x + (u * c - v * s) * k, y + (u * s + v * c) * k, y0 + h * k, ru * k, rv * k, rh * k, rot, pitch || 0, L || Lb, n, m); }
+  B(-2.7, 0, 2.7, 2.7, 2.5, 2.7); B(-.7, 0, 5, 4, 2, 2.3, .85); B(1.2, 0, 6.2, 1.9, 1.9, 3);
+  B(1.5, 0, 9.5, 2.3, 2.6, 3, .1, Ld, 12, 7); B(1.7, 0, 7.4, 1.9, 1.9, 2.2, 0, Ld);
+  B(3, 0, 10.4, 1.6, 1.4, 1.7, 0, Lb); B(4.3, 0, 9.8, 1, .85, .75, 0, Lb, 8, 5); B(5.1, 0, 10.1, .3, .4, .25, 0, Le, 6, 4);
+  [-1, 1].forEach(function (g) {
+    B(-1.5, g * 2, 2.1, 2.3, 1, 2, .15); B(.7, g * 2.3, .75, 1.7, .75, .65, 0, Lb, 8, 5);
+    R.lathe(x + (2.4 * c - g * 1.25 * s) * k, y + (2.4 * s + g * 1.25 * c) * k, [[.8 * k, y0], [.68 * k, y0 + 3.6 * k], [.95 * k, y0 + 6.6 * k]], 8, Lb);
+    B(3.1, g * 1.25, .65, 1.35, .85, .65, 0, Lb, 8, 5); B(2, g * 1.35, 12.2, .4, .5, .6, 0, Lb, 6, 4); B(4.1, g * .62, 10.95, .22, .22, .2, 0, Le, 5, 4);
   });
-  p = P(-4.6, 1.6); R.box(p[0], p[1], y0 + .6 * k, 3.4 * k, .7 * k, .6 * k, rot + .3, Lb, Lb);                                                                         // tail
+}
+/* a flat shape seen from both sides: points [x, y, height] */
+function leaf(R, pts, L) {
+  var a = pts[0], b = pts[1], d = pts[2], ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2], nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = Math.hypot(nx, ny, nz) || 1, M = R.M;
+  [1, -1].forEach(function (g) { var X = g * nx / l, Y = g * ny / l, Z = g * nz / l, id = pts.map(function (p) { return M.v(p[0] + X * .06, p[2] + Z * .06, p[1] + Y * .06, X, Z, -Y, 0, 0, L); }); for (var i = 1; i < id.length - 1; i++) M.tri(id[0], id[i], id[i + 1], X, Z, -Y); });
 }
 })();
