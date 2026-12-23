@@ -185,7 +185,7 @@ function* build(data){
   out.landscape=!!LS;out.landscapeStats=LS&&LS.stats;
   if(!LS)buildSky(S);
   if(!LS)buildGround(S,out.bbox,false);
-  GB.plane(out.bbox);
+  GB.plane(out.bbox);sunFloor(S,out.bbox);
 
   /* ---- flat layers ---- */
   yield .3;var flat=flatLayers(S,data,out);yield;
@@ -373,6 +373,17 @@ function* build(data){
         '#ifdef INNER\n c=base+mix(sod,wht,.6)*house*1.1*lit;al=1.-smoothstep(0.,150.,dOut);\n#endif',
         ' gl_FragColor=vec4(c,al);\n#include <fog_fragment>\n#include <tonemapping_fragment>\n}'].join('\n')});
     var mesh=new THREE.Mesh(g,m);mesh.renderOrder=-20;mesh.position.y=-.2;S.add(mesh);
+  }
+
+  /* VDM: where the sun pass finds the ground inside the box. The ground drawn here writes no depth, so the pass (js/core.js) read the
+     surface under it instead: the far view's terrain, sunk 6.55 m inside the box (2.5 m, and 4 m more since the whole box counts as a model's
+     site). Every shadow fell on that lower floor, about 25 m past the foot that cast it, and low buildings on open land seemed to hover
+     (2026-12-23). This sheet draws no colour, only depth, just under the ground: after it (order -19), before everything that stands on
+     it. The offset keeps it under the flat things from any distance. Named, so it casts no shadow itself. */
+  function sunFloor(S,bx){
+    var g=new THREE.PlaneGeometry(bx.x1-bx.x0,bx.y1-bx.y0,1,1);g.rotateX(-PI/2);g.translate((bx.x0+bx.x1)/2,0,-(bx.y0+bx.y1)/2);
+    var m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({colorWrite:false,fog:false,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:4}));
+    m.position.y=-.3;m.renderOrder=-19;m.name='sun-floor';m.userData.noPick=true;S.add(m);
   }
 
   /* ---------------- flat layers: paved, green, water ----------------
@@ -792,7 +803,10 @@ function* build(data){
     /* VDM: the very material of the ordinary buildings, shared, so a building drawn outside the box (a streamed tile) is lit,
        hazed, dimmed and zoom-faded by the same uniforms as the ones inside it (app/base/LOOK.md) */
     VX.ctxBuildingMat=function(){return ctxMat||(ctxMat=ctxBuildingMat())};
-    function ctxLod(r,sc,cam){var g=this.geometry,L=g.userData.lod,bs=g.boundingSphere;var d=cam.position.distanceTo(bs.center)-bs.radius;g.drawRange.count=d>lodD?L:Infinity}
+    /* VDM: the far cut is for the eye only. The sun's cameras (js/core.js; the only orthographic ones that draw the scene) stand 3 to 6 km
+       off, so every low building was sent to the shadow maps as a bare roof with no walls: its shadow lay loose on the ground, metres from
+       its feet, and the building seemed to hover (2026-12-23) */
+    function ctxLod(r,sc,cam){var g=this.geometry,L=g.userData.lod,bs=g.boundingSphere;var d=cam.isOrthographicCamera?0:cam.position.distanceTo(bs.center)-bs.radius;g.drawRange.count=d>lodD?L:Infinity}
     chunks.forEach(function(C){bufs.push(C)});
     var finishBuf=function(B,k){if(!B)return;var B2=null;if(k>1){B2=B[1];B=B[0]}if(!B.pos.n&&!(B2&&B2.pos.n))return;
       var P=cat(B,B2,'pos'),N=cat(B,B2,'nor');flipToNormals(P,N);
