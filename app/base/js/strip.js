@@ -228,8 +228,11 @@ function* build(data){
      keeps a registry of every pool ring any builder drew), else here, lifted onto the roof of the low building it sits
      in, with the kit's lit-water look. */
   var drawn=RK?RK.poolReg:[];
-  var orphan=flat.pools.filter(function(P){var c=centroid(P.o);
-    for(var i=0;i<drawn.length;i++){var q=drawn[i];if(inRing(c,q.ring)||inRing(q.c,P.o))return false}
+  /* the middle of a bent pool (the mean of its corners) can lie outside its own water, so such a pool was never recognised as
+     drawn and was drawn a second time: a point that is surely inside is asked as well (2026-12-23) */
+  var drawnIn=drawn.map(function(q){return insidePoint(q.ring)});
+  var orphan=flat.pools.filter(function(P){var c=centroid(P.o),w=insidePoint(P.o);
+    for(var i=0;i<drawn.length;i++){var q=drawn[i];if(inRing(c,q.ring)||inRing(q.c,P.o)||inRing(w,q.ring)||inRing(drawnIn[i],P.o))return false}
     return true});
   out.poolCheck={water:flat.pools.length,byBuilders:flat.pools.length-orphan.length,byScene:orphan.length,rings:drawn.length};
   if(RK&&orphan.length){try{var PR=RK.begin({place:{id:'scene-pools',name:'',color:'#3fe0d0',x:0,y:0},buildings:[],data:data,special:{}});
@@ -756,9 +759,12 @@ function* build(data){
           H>=30?(hs<.55?2:1):(A>2500&&H<14)?5:(H<7&&A<450)?6:(H>=8&&A<4000)?(hs<.62?1:2):3;
         var bl=0;for(var ri=0;ri<o.length;ri++){var ra=o[ri],rc=o[(ri+1)%o.length],rl=Math.hypot(rc[0]-ra[0],rc[1]-ra[1]);if(rl>bl){bl=rl;rax=Math.atan2(rc[1]-ra[1],rc[0]-ra[0])}}
         ctxList.push({o:o,h:holes,top:top,base:base,A:A,k:kc,seed:seed})}
+      // buildings with a known look (LOOKS), found by where they stand
+      var KL=pl?null:knownLook(o,top-base);if(KL){kc=KL.kind;if(KL.top)top=KL.top}
       if(ext)(extB[pl.id]||(extB[pl.id]=[])).push(Object.assign({i:bi},b));
       function V(buf,x,y,z,nx,ny,nz,u,roof){if(buf)buf.push(x,y,z);if(ext)return;B.pos.push(x,y,z);B.nor.push(nx,ny,nz);B.col.push(col.r,col.g,col.b);B.inf.push(pi,kc,base,top);B.msc.push(u,seed,roof)}
       var pb=null;if(pl){pb=pickBufs[pi]||(pickBufs[pi]=new Buf(4096))}
+      if(KL&&KL.lean)leanTower(o,base,top,KL.lean,rax,function(x,y,z,nx,ny,nz,u,roof){V(null,x,y,z,nx,ny,nz,u,roof)});else{
       // roof
       var t=tri(o,holes),rf=pl?1:2;
       // big flat context roofs get a 1.6 m parapet strip (2 triangles an edge) so the shader can draw the coping and its shadow
@@ -774,7 +780,7 @@ function* build(data){
         // A0 B0 B1 / A0 B1 A1, wound so that the front face points outward
         V(pb,a[0],base,-a[1],NX,0,NZ,u,0);V(pb,c[0],base,-c[1],NX,0,NZ,u+l,0);V(pb,c[0],top,-c[1],NX,0,NZ,u+l,0);
         V(pb,a[0],base,-a[1],NX,0,NZ,u,0);V(pb,c[0],top,-c[1],NX,0,NZ,u+l,0);V(pb,a[0],top,-a[1],NX,0,NZ,u,0);
-        u+=l}});
+        u+=l}});}
       if(pl){for(var q=0;q<o.length;q++)grow(pl,o[q][0],o[q][1],top);pl.rings.push({o:o,top:top})}
       var mnx=1e9,mny=1e9,mxx=-1e9,mxy=-1e9;o.forEach(function(p){if(p[0]<mnx)mnx=p[0];if(p[0]>mxx)mxx=p[0];if(p[1]<mny)mny=p[1];if(p[1]>mxy)mxy=p[1]});
       index.push({o:o,h:holes,top:top,x0:mnx,y0:mny,x1:mxx,y1:mxy});
@@ -804,6 +810,22 @@ function* build(data){
     if(VX.SAVE)[].concat.apply([],bufs.map(function(x){return Array.isArray(x)?x:[x]})).concat([pickBufs]).forEach(function(B){for(var k in B)if(B[k]&&B[k].a)B[k].a=null}); // VDM: phones: the lists the shapes were made from (about 45 MB)
     return {mats:mats,index:index,ext:extB,ctxList:ctxList};
   }
+  /* Two places beside Crystals that the data knows only as plain blocks (2026-12-23), found by a point on the map inside them:
+     - the two Veer towers: 37 floors, 473 feet (144.2 m), each leaning 5 degrees, the two in opposite directions; a checkerboard of
+       yellow and clear panes, sun shades at every floor on the east, south and west sides (adamson-associates.com, the architect of
+       record; photographs of 2010, 2015 and 2019). The east tower leans north, the west one south, read off the photographs.
+     - the low roof on Harmon: dark seamed steel (photograph of 2010-03-06). */
+  function knownLook(o,H){var L=[{x:-167,y:-842,lo:100,hi:170,kind:9,top:144.2,lean:Math.tan(5*PI/180)},{x:-225,y:-843,lo:100,hi:170,kind:9,top:144.2,lean:-Math.tan(5*PI/180)},{x:-200,y:-718,lo:0,hi:10,kind:10}];
+    for(var i=0;i<L.length;i++)if(H>=L[i].lo&&H<=L[i].hi&&inRing([L[i].x,L[i].y],o))return L[i];return null}
+  /* a tower whose walls slide north by lean metres a metre of height (south when negative); the top 6 m are an open screen round a
+     sunk roof. put(x,y,z, nx,ny,nz, u, roof) takes one corner */
+  function leanTower(o,base,top,lean,rax,put){var deck=top-6;
+    function q(p,y,n,u){put(p[0],y,-(p[1]+lean*(y-base)),n[0],n[1],n[2],u,0)}
+    function wall(a,c,y0,y1,n,u0,u1){q(a,y0,n,u0);q(c,y0,n,u1);q(c,y1,n,u1);q(a,y0,n,u0);q(c,y1,n,u1);q(a,y1,n,u0)}
+    var t=tri(o,[]),u=0;for(var i=0;i<t.length;i+=2)put(t[i],deck,-(t[i+1]+lean*(deck-base)),0,1,0,rax,2);
+    for(var j=0;j<o.length;j++){var a=o[j],c=o[(j+1)%o.length],dx=c[0]-a[0],dy=c[1]-a[1],l=Math.hypot(dx,dy);if(l<.05)continue;
+      var nx=dy/l,ny=-dx/l,k=1/Math.hypot(1,ny*lean),n=[nx*k,-ny*lean*k,-ny*k];
+      wall(a,c,base,top,n,u,u+l);wall(a,c,deck,top,[-n[0],-n[1],-n[2]],u,u+l);u+=l}}
   /* a CCW ring moved inward by w; null when the result is not clean (concave notches, slivers) */
   function insetRing(o,w){var n=o.length,r=[];for(var i=0;i<n;i++){var a=o[(i+n-1)%n],b=o[i],c=o[(i+1)%n],d1x=b[0]-a[0],d1y=b[1]-a[1],d2x=c[0]-b[0],d2y=c[1]-b[1],l1=Math.hypot(d1x,d1y),l2=Math.hypot(d2x,d2y);if(l1<3*w||l2<3*w)return null;
       var n1x=-d1y/l1,n1y=d1x/l1,n2x=-d2y/l2,n2y=d2x/l2,bx=n1x+n2x,by=n1y+n2y,bl=Math.hypot(bx,by);if(bl<.3)return null;bx/=bl;by/=bl;var k=w/Math.max(.35,bx*n1x+by*n1y);if(k>3*w)return null;
@@ -888,11 +910,18 @@ function* build(data){
       var l=new THREE.LineSegments(lg,new THREE.LineBasicMaterial({color:c.clone().multiplyScalar(1.6),transparent:true,opacity:0,depthWrite:false,fog:false}));l.userData.op=1;l.renderOrder=4;g.add(l)}
     g.visible=false;g.userData.t=0;S.add(g);return g}
 
-  /* pools sitting inside a low building's footprint go up onto its roof (pool decks) */
+  /* a point surely inside a ring: the middle of its largest triangle */
+  function insidePoint(o){var t=tri(orient(o,true),[]),best=0,p=centroid(o);for(var i=0;i<t.length;i+=6){var a=Math.abs((t[i+2]-t[i])*(t[i+5]-t[i+1])-(t[i+3]-t[i+1])*(t[i+4]-t[i]));if(a>best){best=a;p=[(t[i]+t[i+2]+t[i+4])/3,(t[i+1]+t[i+3]+t[i+5])/3]}}return p}
+  /* how much of a pool (0..1) lies over a building's roof: a 16 x 16 grid of points over the pool */
+  function poolOver(o,b){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9,n=0,k=0;o.forEach(function(p){x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1])});
+    for(var i=0;i<16;i++)for(var j=0;j<16;j++){var p=[x0+(i+.5)/16*(x1-x0),y0+(j+.5)/16*(y1-y0)];if(!inRing(p,o))continue;n++;if(inRing(p,b.o)&&!(b.h||[]).some(function(h){return inRing(p,h)}))k++}
+    return n?k/n:0}
+  /* a pool goes up onto the roof of a low building only when at least 60% of its WATER lies over that roof (a pool deck); a pool
+     beside or round a building stays on the ground */
   function liftPools(pools,index){
     var cell=200,grid={};index.forEach(function(b,i){for(var gx=Math.floor(b.x0/cell);gx<=Math.floor(b.x1/cell);gx++)for(var gy=Math.floor(b.y0/cell);gy<=Math.floor(b.y1/cell);gy++){var k=gx+','+gy;(grid[k]||(grid[k]=[])).push(i)}});
-    return pools.map(function(P){var c=centroid(P.o),k=Math.floor(c[0]/cell)+','+Math.floor(c[1]/cell),y=.1;
-      (grid[k]||[]).forEach(function(i){var bd=index[i];if(bd.top+.1>y&&bd.top<45&&c[0]>=bd.x0&&c[0]<=bd.x1&&c[1]>=bd.y0&&c[1]<=bd.y1&&inRing(c,bd.o)&&!(bd.h||[]).some(function(h){return inRing(c,h)}))y=bd.top+.1});
+    return pools.map(function(P){var c=insidePoint(P.o),k=Math.floor(c[0]/cell)+','+Math.floor(c[1]/cell),y=.1;
+      (grid[k]||[]).forEach(function(i){var bd=index[i];if(bd.top+.1>y&&bd.top<45&&c[0]>=bd.x0&&c[0]<=bd.x1&&c[1]>=bd.y0&&c[1]<=bd.y1&&inRing(c,bd.o)&&!(bd.h||[]).some(function(h){return inRing(c,h)})&&poolOver(P.o,bd)>=.6)y=bd.top+.1});
       return {ring:P.o,y:y}})}
 
   /* ---------------- the lakeside ----------------
@@ -1449,6 +1478,8 @@ function* build(data){
         // roofs are re-covered in sections: bands across the long axis in slightly different tones (newer, older, patched)
         '  {float bwd=22.+26.*s3;float bi=floor(q.x/bwd);float bt=hh(vec2(bi,seed*41.));float edge=clamp((min(fract(q.x/bwd),1.-fract(q.x/bwd))*bwd)/max(fq.x,.01),0.,1.);rc*=mix(1.,.86+.26*bt,step(.35,s2)*mix(1.,.6,1.-edge));}',
         '  if(rk>1.5&&rk<2.5)rc*=.9+.2*bn(q*1.9+seed,1.,fwq);',
+        // kind 10: dark steel sheet with standing seams along the long side
+        '  if(ty>9.5)rc=vec3(.088,.093,.098)*(.84+.32*bn(vec2(q.x*.2,q.y)+7.,3.,fwq))*(1.-.45*ln(abs(fract(q.y/1.2+.5)-.5)*1.2,.07,fq.y));',
         // parapet: a lighter coping on the outer 0.3 m, then the wall's shadow falling inward; averaged away once sub-pixel
         '  {float ed=clamp(roof-1.,0.,1.)*1.6;float fe=max(fwidth(ed),1e-3);float cop=clamp((.3-ed)/fe+.5,0.,1.);float shd=(1.-smoothstep(.3,1.6,ed))*(1.-cop);',
         '   float k=smoothstep(.4,1.2,fe);rc*=mix(1.+.35*cop-.38*shd,1.,k);}',
@@ -1470,7 +1501,7 @@ function* build(data){
         '   E+=rc*vec3(.95,.97,1.)*(.16*pool+.55);',
         '  }else{',
         // rooftop plant: units on a loose 10 m grid with a fan and a soft shadow; warehouse skylights
-        '   float dens=ty>4.5&&ty<5.5?.38:ty>5.5&&ty<6.5?0.:(H>20.?.5:.46);vec2 cid=floor(q/10.);vec2 cf=q-(cid+.5)*10.;float pr=hh(cid+seed*31.);',
+        '   float dens=ty>4.5&&ty<5.5?.38:(ty>5.5&&ty<6.5||ty>9.5)?0.:(H>20.?.5:.46);vec2 cid=floor(q/10.);vec2 cf=q-(cid+.5)*10.;float pr=hh(cid+seed*31.);',
         // from afar the units are their average: a roof with plant on it reads a little darker and busier, not bare
         '   rc*=1.-.16*dens*smoothstep(1.6,3.2,fwq);',
         '   if(pr<dens){vec2 off=(vec2(hh(cid+1.3),hh(cid+2.7))-.5)*4.;vec2 f=cf-off;float big=step(.5,hh(cid+4.1));vec2 hb=mix(vec2(1.2,.85),vec2(2.4,1.5),big);',
@@ -1536,6 +1567,16 @@ function* build(data){
         '    float slab=clamp((.25-abs((fract(hgt/3.6)-.5)*3.6))/max(fh,1e-3)+.5,0.,1.);slab=mix(slab,.14,smoothstep(.3,1.,fh/3.6));',
         '    E=E*.35+sky*frs*1.6+vec3(.5,.55,.6)*.035*slab+gl*.12*exp(-hgt/12.)+vec3(.9,.95,1.)*1.4*smoothstep(H-2.5,H-.6,hgt)+vec3(1.,.8,.55)*.7*mix(step(.96,hh(vec2(floor(u/4.),floor(hgt/3.6))+seed*3.)),.04,far)*step(4.,hgt)*step(hgt,H-3.);}',
         '   else{vec3 fc=s2<.5?vec3(1.,.8,.56):vec3(.95,.9,.82);E+=alb*fc*(.9*exp(-hgt/24.)+.16+.5*smoothstep(H-5.,H-.5,hgt))*(.85+.3*bn(vec2(u,hgt)+seed*9.,14.,max(fu,fh)));}}',
+        // kind 9: the Veer towers. Panes 1.45 m wide on 37 floors, yellow ceramic print or clear glass in short runs; each step fades to
+        // its own average before it gets smaller than a pixel. No sun shades on the north side.
+        '  if(ty>8.5&&ty<9.5){vec3 Vv=normalize(cameraPosition-vWP);vec2 pc=vec2(u/1.45,hgt/3.735),pn=floor(pc),pf=fract(pc),pw=max(fwidth(pc),vec2(1e-4));',
+        '   float hc=hh(vec2(floor(pn.x/3.),floor(pn.y/2.))+seed*37.),hf=hh(pn+seed*11.);float yl=mix(step(.54,.6*hc+.4*hf),clamp(1.5*hc-.35,0.,1.),smoothstep(.35,1.1,max(pw.x,pw.y)));yl=mix(yl,.42,smoothstep(.35,1.1,max(pw.x/3.,pw.y/2.)));',
+        '   float mu=ln(abs(pf.x-.5)-.5,.045,pw.x),sh=ln(abs(pf.y-.5)-.5,N.z<-.6?.03:.085,pw.y);',
+        '   vec3 R=reflect(-Vv,N);float fr=.1+.9*pow(1.-clamp(dot(N,Vv),0.,1.),5.);vec3 sk=skyRefl(R);',
+        '   alb=mix(vec3(.1,.14,.145),vec3(.62,.42,.055),yl);E=sk*fr*mix(1.,.45,yl)+vec3(.022,.036,.042)*(1.-yl);',
+        '   float rm=step(.93,hh(vec2(floor(pn.x/3.),pn.y)+seed*5.))*(.4+.6*hf);rm=mix(rm,.049,smoothstep(.35,1.1,max(pw.x/3.,pw.y)));E+=vec3(1.,.74,.46)*.3*rm*(1.-yl)*step(4.,hgt);',
+        '   float dk=1.-max(mu*.6,sh*.85);alb*=dk;E*=dk;',
+        '   float cr=step(H-6.,hgt);float sl=mix(step(.45,fract(hgt/.8)),.55,smoothstep(.3,1.,fh/.8));alb=mix(alb,mix(vec3(.3,.21,.05),vec3(.03,.03,.032),sl),cr);E*=1.-cr*.85;}',
         ' }',
         ' bool hot=false;float dim=uDim;',
         ' vec3 c=alb*L*(1.-dim*.55)+E*gCtx(p)*(1.-dim*.6);c*=mix(1.,mix(.7,1.,smoothstep(.4,.8,gAO(p).b)),uWide);',

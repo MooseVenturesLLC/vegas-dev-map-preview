@@ -1834,7 +1834,7 @@
     var tab = box(0.6 * k, 4.2 * k, 2.4 * k, 1.6 * k, y0 + 12.2 * k, -2.9 * k);
     fig.push(tab);
     // the copper figure is uplit from the pedestal: bright robe hem, falling off to the crown, the torch arm in shadow
-    g.add(mesh(merge(fig), washed(std(0x1a4a3c, { roughness: 0.6, metalness: 0.15, emissive: 0x18906a, emissiveIntensity: 0.34 }), y0 + 24 * k, { base: 1.6, mid: .55, crown: .15, fall: 9 * k })));
+    g.add(mesh(merge(fig), washed(std(0x617441, { roughness: 0.75, metalness: 0.05, emissive: 0x648045, emissiveIntensity: 0.2 }), y0 + 24 * k, { base: 1.6, mid: .55, crown: .15, fall: 9 * k })));
     var fy = hand.y + 1.3 * k;
     g.add(mesh(xf(new T.SphereGeometry(0.85 * k, 10, 8), hand.x, fy + 0.7 * k, hand.z, 0, 0, 0, 1, 1.5, 1), basic(0xffa020, 1.9), true));
     return finish('statue-of-liberty', g, { r: 7.6 * k * Math.SQRT2, h: Math.max(h, fy + 1.9 * k) });
