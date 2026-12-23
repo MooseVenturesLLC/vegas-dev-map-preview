@@ -153,6 +153,7 @@
     var base = o.base == null ? 1.7 : o.base, mid = o.mid == null ? .45 : o.mid, crown = o.crown == null ? .45 : o.crown, fall = o.fall || H * .3;
     var expr = f(mid) + '+' + f(base - mid) + '/(1.+y*y/' + f(fall * fall) + ')+' + f(crown) + '*smoothstep(' + f(H * .8) + ',' + f(H) + ',y)';
     var q = {}; for (var k in o) q[k] = o[k]; q.wash = expr;
+    q.washP = [mid, base - mid, fall * fall, crown, H * .8, H].map(function (x) { return +f(x); });   // the same numbers for a fused mesh (fuse below)
     return sceneLit(m, q);
   }
 
@@ -182,9 +183,10 @@
   function sceneLit(m, o) {
     o = o || {};
     var G = groundGL(), f = function (x) { return (+x).toFixed(3); };
-    var amb = o.amb == null ? 0.6 : o.amb, bounce = o.bounce == null ? 0.45 : o.bounce, glass = o.glass || 0;
+    var amb = o.amb == null ? 0.6 : o.amb, bounce = o.bounce == null ? 0.45 : o.bounce, glass = o.glass || 0, fz = o.fused;
+    m.userData.lp = { o: o, amb: amb, bounce: bounce, glass: glass };
     // one program per real variant: the key is exactly the generated GLSL that differs between variants
-    var key = 'lit:' + skyGLSL().key + (G ? 'g' : '-') + (o.wash || '') + '|' + amb + '|' + bounce + '|' + glass + '|' + (o.uv ? 1 : 0) + '|' + (o.pars || '') + '|' + (o.frag || '');
+    var key = (fz ? o.map2 ? 'fused2:' : 'fused:' : 'lit:') + skyGLSL().key + (G ? 'g' : '-') + (o.wash || '') + '|' + amb + '|' + bounce + '|' + glass + '|' + (o.uv ? 1 : 0) + '|' + (o.pars || '') + '|' + (o.frag || '');
     m.onBeforeCompile = function (sh) {
       if (G) {
         sh.uniforms.uLM = { value: G.lm }; sh.uniforms.uAO = { value: G.ao }; sh.uniforms.uLMBox = { value: G.box };
@@ -200,18 +202,143 @@
         (G ? 'vec3 lmA=uAmb;vec3 lmG=gLight(vec2(vLW.x,-vLW.z));\n' : 'vec3 lmA=vec3(.12,.135,.18);vec3 lmG=vec3(0.);\n') +
         // blue-hour sky fill: the scene ambient shaped by the world normal plus the sky seen by that normal (west warm)
         'vec3 lmN=normalize((vec4(normal,0.)*viewMatrix).xyz);' +
-        'totalEmissiveRadiance+=diffuseColor.rgb*(LM_FILL(lmN)*' + f(amb) + '+lmG*' + f(bounce) + '*(exp(-y/7.)*.8+.2*exp(-y/40.)));\n' +
+        'totalEmissiveRadiance+=diffuseColor.rgb*(LM_FILL(lmN)*' + (fz ? 'vP2.x' : f(amb)) + '+lmG*' + (fz ? 'vP2.y' : f(bounce)) + '*(exp(-y/7.)*.8+.2*exp(-y/40.)));\n' +
         (glass ? 'vec3 lmV=normalize(vViewPosition);vec3 lmRv=reflect(-lmV,normal);vec3 lmR=normalize((vec4(lmRv,0.)*viewMatrix).xyz);' +
           'float lmF=.05+.95*pow(1.-clamp(dot(normal,lmV),0.,1.),5.);' +
-          'totalEmissiveRadiance+=' + f(glass) + '*lmF*(LM_SKY(lmR)*2.6+min(lmG,vec3(.35))*.6*smoothstep(.05,-.4,lmR.y));\n' : '') +
+          'totalEmissiveRadiance+=' + (fz ? 'vP2.z' : f(glass)) + '*lmF*(LM_SKY(lmR)*2.6+min(lmG,vec3(.35))*.6*smoothstep(.05,-.4,lmR.y));\n' : '') +
         (o.frag || '') + '}\n';
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', pre)
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + body);
+      if (fz) fusedShader(sh, o.map2);
       if (!G) sh.uniforms.uAmb = { value: new T.Vector3(.12, .135, .18) };
     };
     m.customProgramCacheKey = function () { return key; };
     m.userData.lit = true;
     return m;
+  }
+
+  /* FEWER DRAW CALLS (2026-12-23, app/PERFORMANCE.md): the still, solid parts of one landmark are drawn in ONE call. Each part keeps
+     its own material object: the builders, the hover light and the animated colours go on writing to it, and sync() copies its
+     numbers into a table (uFz, 5 x vec4 a part) that the one mesh reads by its vertices' part number (aM). The shader is
+     sceneLit's own with those numbers in place of constants, so each part looks as it did alone. Left alone: see-through parts,
+     shader materials, the Sphere's plaza (double-sided and lit), a third picture, and what moves by itself (the wheel turns: it is
+     fused inside its own group). &stripcut=0 turns this and the far cut (farCut below) off. */
+  var CUT = !/[?&]stripcut=0(&|$)/.test(location.search), FZN = 8;
+  function fusedShader(sh, map2) {
+    var v2 = map2 ? '\nvarying vec2 vUv2z;' : '';
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aM;uniform vec4 uFz[' + FZN * 5 + '];varying vec4 vP0,vP1,vP2,vP3,vP4;' + v2)
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (map2 ? 'vUv2z=uv;' : '') + 'int fzI=int(aM+.5)*5;vP0=uFz[fzI];vP1=uFz[fzI+1];vP2=uFz[fzI+2];vP3=uFz[fzI+3];vP4=uFz[fzI+4];');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vP0,vP1,vP2,vP3,vP4;' + v2 + (map2 ? 'uniform sampler2D uMap2;' : ''))
+      .replace('#include <map_fragment>', 'vec3 fzT=vec3(1.);\n#ifdef USE_MAP\nfzT=mix(fzT,mapTexelToLinear(texture2D(map,vUv)).rgb,step(.5,vP3.w));\n#endif\n' +
+        (map2 ? 'fzT=mix(fzT,texture2D(uMap2,vUv2z).rgb,step(2.5,vP3.w));\n' : '') +
+        'diffuseColor.rgb*=vP0.rgb*fzT;totalEmissiveRadiance*=vP1.rgb*mix(vec3(1.),fzT,step(1.5,vP3.w)*step(vP3.w,2.5));')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor*=vP0.a;')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor*=vP1.a;')
+      .replace('#include <tonemapping_fragment>', 'gl_FragColor.rgb=mix(gl_FragColor.rgb,diffuseColor.rgb,step(.5,vP2.w));\n#include <tonemapping_fragment>');
+  }
+  // an instanced mesh as plain geometry (its instances' colours as vertex colours), without the points no triangle uses
+  function bake(im) {
+    var l = [], m = new T.Matrix4(), c = new T.Color(), g = im.geometry;
+    if (g.index) {
+      var seen = {}, use = [], idx = Array.prototype.map.call(g.index.array, function (v) { if (seen[v] == null) { seen[v] = use.length; use.push(v); } return seen[v]; });
+      var g2 = new T.BufferGeometry();
+      ['position', 'normal', 'uv'].forEach(function (k) {
+        var a = g.attributes[k], z = a.itemSize, out = new Float32Array(use.length * z);
+        for (var i = 0; i < use.length; i++) for (var j = 0; j < z; j++) out[i * z + j] = a.array[use[i] * z + j];
+        g2.setAttribute(k, new T.BufferAttribute(out, z));
+      });
+      g2.setIndex(idx); g = g2;
+    }
+    for (var i = 0; i < im.count; i++) {
+      im.getMatrixAt(i, m); var q = g.clone().applyMatrix4(m);
+      if (im.instanceColor) { im.getColorAt(i, c); paint(q, c, 1); }
+      l.push(q);
+    }
+    return merge(l);
+  }
+  // a double-sided part in a one-sided mesh: its triangles a second time, turned over
+  function bothSides(g) {
+    var a = Array.prototype.slice.call(g.index.array), b = a.slice();
+    for (var i = 0; i < a.length; i += 3) b.push(a[i], a[i + 2], a[i + 1]);
+    g.setIndex(b); return g;
+  }
+  function fuse(group) {
+    var syncs = [], parents = [], R = window.VX && window.VX.renderer;
+    if (R && R.capabilities.maxVaryings < 15) return noop;      // the table needs twelve varyings: a graphics chip with few keeps the parts apart
+    group.traverse(function (o) { if (o.isGroup) parents.push(o); });
+    parents.forEach(function (par) {
+      var map = null, map2 = null, parts = par.children.filter(function (o) {
+        var m = o.material;
+        if (!o.isMesh || !m || !(m.isMeshStandardMaterial || m.isMeshBasicMaterial) || m.transparent || (m.side !== T.FrontSide && !(m.isMeshBasicMaterial && o.geometry.index)) || o.renderOrder || o.children.length) return false;
+        if (o.isInstancedMesh && o.count > 1500) return false;
+        if (m.map) { if (!map) map = m.map; else if (m.map !== map) { if (map2 && m.map !== map2 || m.map.encoding !== T.LinearEncoding || m.emissiveMap) return false; map2 = m.map; } }
+        return true;
+      });
+      if (parts.length < 2 || parts.length > FZN) return;
+      var geos = [], ids = [], vc = false, frag = '', pars = '', uni = {}, uv = false;
+      var tab = new Float32Array(FZN * 20), mats = parts.map(function (o) { return o.material; });
+      parts.forEach(function (o, k) {
+        var g = o.isInstancedMesh ? bake(o) : o.geometry, lp = o.material.userData.lp, n;
+        o.updateMatrix(); g.applyMatrix4(o.matrix);
+        if (o.material.side === T.DoubleSide) bothSides(g);
+        if (map2 && o.material.map === map2) { map2.updateMatrix(); g.attributes.uv.applyMatrix3(map2.matrix); }
+        n = g.attributes.position.count; geos.push(g);
+        for (var i = 0; i < n; i++) ids.push(k);
+        if (o.material.vertexColors || o.instanceColor) vc = true; else if (g.attributes.color) g.deleteAttribute('color');
+        if (lp) {                                            // the part's own piece of shader counts for its own vertices only
+          if (lp.o.uv) uv = true;
+          if (lp.o.pars) pars += lp.o.pars;
+          for (var u in lp.o.uniforms) uni[u] = lp.o.uniforms[u];
+          if (lp.o.frag) frag += '{vec3 fzK=totalEmissiveRadiance;{' + lp.o.frag + '}\ntotalEmissiveRadiance=mix(fzK,totalEmissiveRadiance,step(abs(vP4.w-' + k + '.),.5));}\n';
+        }
+      });
+      var geo = merge(geos);
+      geo.setAttribute('aM', new T.BufferAttribute(new Float32Array(ids), 1));
+      uni.uFz = { value: tab }; if (map2) uni.uMap2 = { value: map2 };
+      var mat = std(0xffffff, { roughness: 1, metalness: 1, emissive: 0xffffff, emissiveIntensity: 1, map: map, vertexColors: vc });
+      sceneLit(mat, { fused: true, map2: !!map2, glass: 1, uv: uv, uniforms: uni, pars: pars, frag: frag,
+        wash: '(vP3.x+vP3.y/(1.+y*y/vP4.x)+vP3.z*smoothstep(vP4.y,vP4.z,y))' });
+      var me = mesh(geo, mat, parts.every(function (o) { return o.userData.noPick; }));
+      me.userData.parts = parts.length;
+      parts.forEach(function (o) { par.remove(o); });
+      par.add(me);
+      syncs.push(function () {
+        for (var k = 0, j = 0; k < mats.length; k++) {
+          var m = mats[k], c = m.color, e = m.emissive, b = m.isMeshBasicMaterial, lp = m.userData.lp, w = lp && lp.o.washP, ei = b ? 0 : m.emissiveIntensity;
+          tab[j++] = c.r; tab[j++] = c.g; tab[j++] = c.b; tab[j++] = b ? 1 : m.roughness;
+          tab[j++] = b ? 0 : e.r * ei; tab[j++] = b ? 0 : e.g * ei; tab[j++] = b ? 0 : e.b * ei; tab[j++] = b ? 0 : m.metalness;
+          tab[j++] = lp ? lp.amb : 0; tab[j++] = lp ? lp.bounce : 0; tab[j++] = lp ? lp.glass : 0; tab[j++] = b ? 1 : 0;
+          tab[j++] = w ? w[0] : 1; tab[j++] = w ? w[1] : 0; tab[j++] = w ? w[3] : 0; tab[j++] = m.map ? (m.map === map2 ? 3 : m.emissiveMap ? 2 : 1) : 0;
+          tab[j++] = w ? w[2] : 1; tab[j++] = w ? w[4] : 0; tab[j++] = w ? w[5] : 1; tab[j++] = k;
+        }
+      });
+    });
+    return function () { for (var i = 0; i < syncs.length; i++) syncs[i](); };
+  }
+
+  /* THE FAR CUT (2026-12-23): a small part of a landmark is not drawn while it is too small on the screen to change a pixel worth
+     the name; the big shapes (the Sphere, the wheel, the towers, the pyramid, the arenas, the fountains' water) always are. A part
+     says far(mesh, out, back, flat): left out under `out` device pixels across, drawn again from `back`. flat: it lies on the
+     ground, so it counts as much smaller as it is seen aslant. The sizes were measured part by part (app/PERFORMANCE.md).
+     Nothing is left out before the first frame: the warm-up behind the opening makes ready only what is visible.
+     In the page: VX.stripCut.off = true draws everything. */
+  function far(o, out, back, flat) { o.userData.far = { out: out, back: back, flat: !!flat }; return o; }
+  function farCut(group) {
+    var l = [], X = window.VX, P = new T.Vector3();
+    group.traverse(function (o) { if (o.userData.far && o.geometry) { if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); l.push(o); } });
+    if (!CUT || !l.length || !X) return null;
+    X.stripCut = X.stripCut || { off: false };
+    return function (cam) {
+      if (!X.sceneInfo || !cam || !cam.isPerspectiveCamera) return;
+      var pr = X.stripDPR ? X.stripDPR() : 1;                  // the sharpness at rest: it drops while the map moves, and nothing may blink with it
+      group.getWorldPosition(P);
+      var d = Math.max(1, P.distanceTo(cam.position)), K = (X.H || 900) * pr / 2 / Math.tan(cam.fov * PI / 360) / d;
+      var low = Math.max(.12, Math.min(1, Math.abs(cam.position.y - P.y) / d));
+      for (var i = 0; i < l.length; i++) {
+        var o = l[i], f = o.userData.far, px = 2 * o.geometry.boundingSphere.radius * Math.max(group.scale.x, group.scale.y) * K * (f.flat ? low : 1);
+        o.visible = X.stripCut.off || px >= (o.visible ? f.out : f.back);
+      }
+    };
   }
 
   function noop() {}
@@ -323,6 +450,8 @@
     };
   })();
 
+  // the far cut for a landmark's one fused mesh, where that is a small thing: [out, back, flat]
+  var SMALL = { 'sphere': [3, 4, true], 'high-roller': [1.9, 2.6], 'welcome-sign': [.9, 1.1], 'venetian-campanile': [1.5, 2], 'statue-of-liberty': [1.8, 2.2] };
   function finish(id, group, bounds, update, state) {
     group.name = 'landmark:' + id;
     group.userData.landmark = id;
@@ -330,9 +459,14 @@
       if (o.material && o.material.isMeshStandardMaterial && !o.material.userData.lit) sceneLit(o.material);
     });
     var kit = hoverKit(group), f = WIDE[id] || [1, 1, 1], upd = update || noop, lastW = -1;
+    var small = SMALL[id];
+    var sync = CUT ? fuse(group) : noop;       // after hoverKit: the hover light goes on writing to the parts' own materials
+    sync();
+    if (small) group.children.forEach(function (o) { if (!o.isGroup && !o.userData.far && o.userData.parts) far(o, small[0], small[1], small[2]); });
     wideGroups[id] = group;
     return {
       group: group,
+      lod: farCut(group),                       // strip.js calls it every frame with the camera
       bounds: bounds,
       update: function (t, dt) {
         curWide = wideNow();
@@ -341,9 +475,9 @@
           group.scale.set(1 + (f[0] - 1) * curWide, 1 + (f[1] - 1) * curWide, 1 + (f[2] - 1) * curWide);
           group.updateMatrixWorld(true);
         }
-        upd(t, dt);
+        upd(t, dt); sync();
       },
-      setHover: function (on) { on = !!on; if (state) state.hover = on ? 1 : 0; kit(on); }
+      setHover: function (on) { on = !!on; if (state) state.hover = on ? 1 : 0; kit(on); sync(); }
     };
   }
 
@@ -511,7 +645,7 @@
       new T.Vector2(rg + 22.6, 0.55), new T.Vector2(rg + 22.6, 1.0), new T.Vector2(rg + 21.2, 1.0), new T.Vector2(rg + 21.2, 1.45),
       new T.Vector2(rg + 8.9, 1.45)], 128));
     var uC = { value: new T.Vector2() }, uSp = { value: new T.Color() };
-    g.add(mesh(plaza, sceneLit(std(0x1b1c1f, { roughness: 0.85, metalness: 0.0, side: T.DoubleSide }), {
+    g.add(far(mesh(plaza, sceneLit(std(0x1b1c1f, { roughness: 0.85, metalness: 0.0, side: T.DoubleSide }), {
       amb: 0.6, bounce: 0.2, uniforms: { uC: uC, uSp: uSp }, pars: 'uniform vec2 uC; uniform vec3 uSp;\n',
       frag: [
         'vec2 pdp = vLW.xz - uC; float prr = length(pdp), pan = atan(pdp.y, pdp.x);',
@@ -524,7 +658,7 @@
         'diffuseColor.rgb *= pjn * pband;',
         'totalEmissiveRadiance += diffuseColor.rgb * uSp * exp(-max(prr - ' + (rg + 9).toFixed(1) + ', 0.0) / 30.0);'
       ].join('\n')
-    })));
+    })), 2, 2.6, true));
 
     // three glazed entrances under the overhang, each with a dark canopy
     var ent = [], cano = [];
@@ -545,7 +679,7 @@
     var hcol = new T.Color(0.03, 0.04, 0.08);
     var hmat = shaderMat({ uCol: { value: hcol }, uR0: { value: Rp - 2 }, uR1: { value: R1 }, uHover: { value: 0 } }, HALO_VS, HALO_FS,
       { transparent: true, depthWrite: false, blending: T.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-    var hm = mesh(halo, hmat, true); hm.renderOrder = 1; g.add(hm);
+    var hm = mesh(halo, hmat, true); hm.renderOrder = 1; g.add(far(hm, 5, 7, true));
     // and into the scene's ground light map, so streets and lots around it pick up its colour (read once, after placement)
     var RK = window.ResortKit;
     if (RK && Array.isArray(RK.spill)) RK.spill.push({
@@ -769,7 +903,7 @@
     var sg = new T.BufferGeometry();
     sg.setAttribute('position', new T.Float32BufferAttribute(skinPos, 3));
     sg.setAttribute('uv', new T.Float32BufferAttribute(skinUv, 2));
-    g.add(mesh(sg, additive(0xa03a06, 0.25, { map: latticeTex(), side: T.DoubleSide }), true));
+    g.add(far(mesh(sg, additive(0xa03a06, 0.25, { map: latticeTex(), side: T.DoubleSide }), true), 4.5, 6));
 
     // platforms (dark bronze decks) and their light bands
     var deck = [], band = [];
@@ -821,7 +955,7 @@
       { transparent: true, depthWrite: false, blending: T.AdditiveBlending });
     var lamps = noPick(new T.Points(lg, lmat));
     lamps.renderOrder = 2;
-    g.add(lamps);
+    g.add(far(lamps, 12, 15));
 
     return finish('eiffel-tower', g, { r: hb * Math.SQRT2, h: H }, function () {
       lmat.uniforms.uVH.value = (window.innerHeight || 1000) * Math.min(window.devicePixelRatio || 1, 2);
@@ -1258,7 +1392,7 @@
     // lit plaza on the +x side (The Park): a warm pool of light on the ground
     var plaza = new T.CircleGeometry(R * 0.75, 48, -0.75, 1.5);
     xf(plaza, R * 0.55, 0.35, 0, -PI / 2);
-    g.add(mesh(plaza, additive(0xffb874, 0.5, { depthWrite: false }), true));
+    g.add(far(mesh(plaza, additive(0xffb874, 0.5, { depthWrite: false }), true), 4.5, 5.7, true));
 
     // LED mesh band wrapping the front (+x); CylinderGeometry theta 0 is +z, PI/2 is +x
     var span = 1.9, th0 = PI / 2 - span / 2;
@@ -1266,7 +1400,7 @@
     var bg = new T.CylinderGeometry(R + 0.5, R + 0.5, bandY1 - bandY0, 96, 1, true, th0, span);
     bg.translate(0, (bandY0 + bandY1) / 2, 0);
     var ledMat = shaderMat({ uTime: { value: 0 }, uHover: { value: 0 } }, LED_VS, LED_FS, { extensions: { derivatives: true } });
-    g.add(mesh(bg, ledMat));
+    g.add(far(mesh(bg, ledMat), 4.5, 5.7));
     // glass lobby at the base of the front
     var lob = new T.CylinderGeometry(R + 0.3, R + 0.3, bandY0 - 1, 96, 1, true, th0 - 0.2, span + 0.4);
     lob.translate(0, (bandY0 - 1) / 2, 0);
@@ -1728,7 +1862,7 @@
     });
     g.add(mesh(merge(lines), additive(0xe6f0ff, 0.42, { map: waterLineTex(), side: T.DoubleSide }), true));
 
-    var lineMesh = g.children[g.children.length - 1], lineCol = lineMesh.material.color.clone(), clock = SHOW_START, last = null, S = { hover: 0 };
+    var lineMesh = far(g.children[g.children.length - 1], 24, 32), lineCol = lineMesh.material.color.clone(), clock = SHOW_START, last = null, S = { hover: 0 };
     // VX.fountainShow(): start a show now unless one is on (going to the fountains, like the engineer's button);
     // VX.fountainShow(sec): jump to that second of the show cycle (for checks)
     if (window.VX) window.VX.fountainShow = function (sec) {

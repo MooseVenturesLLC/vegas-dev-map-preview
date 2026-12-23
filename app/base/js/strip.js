@@ -981,6 +981,7 @@ function* build(data){
         pl.top=Math.max(pl.top,num(bnd.h,0));
         g.traverse(function(m){if(m.isMesh&&!(m.userData&&m.userData.noPick)){m.userData.place=pl.id;pl.pick.push(m);out.pick.push(m)}})}
       if(obj.update){try{obj.update(0,0)}catch(e){}out.updaters.push(function(t,dt){try{obj.update(t,dt)}catch(e){}})}
+      if(obj.lod)out.views.push(obj.lod); // its small parts are not drawn while the Strip is far (js/landmarks.js, farCut)
       out.heroes.push({id:id,obj:obj,place:pl})};
     for(var i=0,ids=Object.keys(sp);i<ids.length;i++){one(ids[i]);yield}
   }
