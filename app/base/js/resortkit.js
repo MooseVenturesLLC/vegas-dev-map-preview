@@ -731,6 +731,9 @@ function blvdNear(x, y) {
   if (!best) return null; var d = Math.sqrt(bd) || 1; return { d: d, dx: best[0] / d, dy: best[1] / d };
 }
 
+/* VDM: phones: a finished model's number lists (as plain numbers, about four times the size of the finished shape) were kept for the
+   whole visit by the model's own functions; nothing reads them after finish() */
+K.letGo = function (R) { [R && R.M, R && R.G].forEach(function (m) { if (m) Object.keys(m).forEach(function (k) { if (Array.isArray(m[k])) m[k].length = 0; }); }); };
 /* ============================ the resort builder ============================ */
 K.begin = function (ctx, opts) {
   opts = opts || {};
@@ -1520,7 +1523,7 @@ K.begin = function (ctx, opts) {
     SHARED.uShift.value[slot].set(shx, -shy, 0, 0);
     K.growOf = K.growOf || {}; K.growOf[R.place.id] = { x: bcx, y: bcy, S: gf[0], H: gf[1], dx: shx, dy: shy };
     g.userData.r0 = g.boundingSphere.radius; if (gf[1] > 1) { g.boundingSphere.radius = g.boundingSphere.radius * gf[0] + (top * (gf[1] - 1)); }
-    return {
+    var res = {
       group: group, body: body, glow: gmesh, slot: slot, pools: R.pools,
       update: function (t) { SHARED.uTime.value = t; },
       pylons: R.nPylon || 0, canopies: R.nCanopy || 0,
@@ -1529,6 +1532,8 @@ K.begin = function (ctx, opts) {
       bounds: { r: Math.max(30, rr), h: top, x: bcx, z: -bcy },
       stats: { calls: 1 + (gmesh ? 1 : 0), tris: I.length / 3 + G.i.length / 3, verts: nv, lod: g.userData.lod.map(function (n) { return n / 3; }) }
     };
+    if (window.VX && VX.SAVE) K.letGo(R);   // VDM: phones
+    return res;
   };
   return R;
 };
@@ -1627,6 +1632,7 @@ K.merge = function (list, o) {
   var gl = list.filter(function (r) { return r && r.glow; }).map(function (r) { return r.glow.geometry; });
   if (gl.length) { var gg = mergeGeos(gl, ['position', 'aG', 'aQ', 'aRid'], false); gg.boundingSphere.radius = gg.boundingSphere.radius * 1.3 + 160; var gm = new T.Mesh(gg, sharedGlow()); gm.renderOrder = 2; gm.userData.noPick = true; gm.name = 'resorts:glow'; out.add(gm); }
   list.forEach(function (r) { if (!r || !r.group) return; [r.body, r.glow].forEach(function (x) { if (x) { r.group.remove(x); x.geometry.dispose(); } }); });
+  if (window.VX && VX.SAVE) list.forEach(function (r) { if (r) [r.body, r.glow].forEach(function (x) { if (x) x.geometry = new T.BufferGeometry(); }); });   // VDM: phones: the unmerged shapes
   return out;
 };
 function mergeGeos(geos, names, lod) {

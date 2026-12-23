@@ -321,7 +321,7 @@
         ctx.requestFrame(); setTimeout(rel, 60);
       }
       if (ctx.query.get('fixes') === '0') { finish([]); return; }
-      fetch(new URL('../data/building-fixes.json?v=1222201720', SRC).href).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (d) {
+      fetch(new URL('../data/building-fixes.json?v=1222214336', SRC).href).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (d) {
         var out = [];
         function put(lng, lat, h, fl) { if (isFinite(lng) && isFinite(lat) && Math.abs(lng) <= 180 && Math.abs(lat) <= 90 && h > 0 && h < 900) out.push(lng, lat, h, fl); }
         (d && Array.isArray(d.buildings) ? d.buildings : []).forEach(function (b) { var p = b && b.point; if (p) put(+p[0], +p[1], +b.height_m, 0); });
@@ -481,7 +481,7 @@
     }
     var maxAniso = ctx.renderer.capabilities.getMaxAnisotropy ? Math.min(4, ctx.renderer.capabilities.getMaxAnisotropy()) : 1;
     function farTex(data, res, fmt) { var t = new T.DataTexture(data, res, res, fmt, T.UnsignedByteType); t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter;
-      t.wrapS = t.wrapT = T.ClampToEdgeWrapping; t.anisotropy = maxAniso; t.flipY = false; t.needsUpdate = true; return t; }
+      t.wrapS = t.wrapT = T.ClampToEdgeWrapping; t.anisotropy = maxAniso; t.flipY = false; t.needsUpdate = true; if (window.VX && VX.freeTex) VX.freeTex(t); return t; }
     /* a far tile fades in over 0.6 s from its arrival (userData.born, in seconds; at once in picture mode) */
     function farBefore(rend, scene, cam, geom, m) { var u = this.userData, f = ctx.shot ? 1 : Math.max(0, Math.min(1, (now() - u.born) / 0.6)); if (f < 1) ctx.requestFrame();
       m.uniforms.uRoofT.value = u.roof; m.uniforms.uShT.value = u.shd; m.uniforms.uBand.value = u.band; m.uniforms.uFin.value = f * f * (3 - 2 * f); m.uniformsNeedUpdate = true; }

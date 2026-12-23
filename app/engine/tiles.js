@@ -38,9 +38,10 @@
     var MX0 = (geo.origin.lng + 180) / 360, MY0 = mercY(geo.origin.lat), S0 = geo.S0;
     var toM = geo.toMerc || function (x, z) { return { mx: MX0 + x * S0, my: MY0 + z * S0 }; };
     var fromM = geo.fromMerc || function (mx, my) { return { x: (mx - MX0) / S0, z: (my - MY0) / S0 }; };
+    if (Q.save) MAX_FETCH = 4;   // phones: fewer tiles in the making at once, so less memory in flight (it was the peaks, not the rest, that ran high)
     var nW = Q.tier === 'low' ? 1 : 2, perWorker = Math.max(1, Math.floor(MAX_FETCH / nW)) + 1;
     var HIGHQ = Q.tier !== 'low', CACHE = !ctx.shot && ctx.query.get('keep') !== '0',   // &keep=0: the old way (drop at once), for comparison
-      CACHE_BYTES = Q.tileCache || (HIGHQ ? 384 : 96) * 1048576, CACHE_N = HIGHQ ? 1600 : 500, cacheBytes = 0, cacheN = 0, arrivals = [], flying = false, preIn = 0;
+      CACHE_BYTES = Q.tileCache || (HIGHQ ? 384 : 96) * 1048576, CACHE_N = Q.save ? 260 : HIGHQ ? 1600 : 500, cacheBytes = 0, cacheN = 0, arrivals = [], flying = false, preIn = 0;
     var jobsDone = 0, workers = [], layers = [], byId = {}, queue = [], jobs = {}, jobSeq = 0, inflight = 0;
     var template = null, templateFailed = false, maskV = ctx.mask.version, missing = {}, warned = {};
     var root = new T.Group(); root.name = 'tiles'; ctx.scene.add(root);
@@ -62,20 +63,37 @@
       document.head.appendChild(tag);
       px.postMessage({ type: 'init', groundBase: BASE_URL, maxFetch: MAX_FETCH }); px.onmessage = onMessage; workers.push(px);
     }
-    for (var i = 0; i < (INLINE ? 0 : nW); i++) {
+    for (var i = 0; i < (INLINE ? 0 : nW); i++) spawn(i);
+    /* phones (Q.save): the worker is let go when nothing has been asked of it for 1.5 s, and made again when a tile is next wanted.
+       What a worker used while it built tiles stays taken for a long while after; ending it gives all of it back at once. Its
+       files are in the browser's cache, so a new one is ready in a moment. If its files do not load (the line dropped just then),
+       its tiles go back in the queue and another is tried 3 s later. Computers keep their workers for the visit, as before. */
+    var scriptUrls, idleSince, spawnAfter;
+    function spawn(i) {
       var w = new Worker(WORKER_URL); w.jobs = 0; w.index = i;
-      w.onmessage = onMessage;
+      w.onmessage = function (ev) { onMessage(ev); };
       w.onerror = function (e) { warnOnce('werr', 'worker error: ' + (e && e.message || e)); };
-      w.postMessage({ type: 'init', groundBase: BASE_URL, maxFetch: Math.max(1, Math.floor(MAX_FETCH / nW)) });
-      workers.push(w);
+      w.postMessage({ type: 'init', groundBase: BASE_URL, maxFetch: Math.max(1, Math.floor(MAX_FETCH / nW)), demKeep: Q.save ? 16 : 0 });
+      if (template) w.postMessage({ type: 'template', template: template });
+      (scriptUrls || []).forEach(function (u) { w.postMessage({ type: 'script', url: u }); });
+      workers[i] = w; return w;
+    }
+    function endWorker(w) { w.onmessage = w.onerror = null; w.terminate(); w.ended = true;
+      for (var id in jobs) { var j = jobs[id]; if (j.w !== w) continue; delete jobs[id]; inflight--; if (j.pre) { preIn--; j.t.pre = false; } if (j.t.state === 'building') j.t.state = 'queued'; requeue = true; } }
+    /* a worker to talk to; null while a failed one waits for its next try */
+    function awake() { var w = workers[0]; if (!Q.save || !w || !w.ended) return w; if (spawnAfter > performance.now()) return null; return spawn(0); }
+    function workerRest() {
+      if (!Q.save || INLINE || !workers[0] || workers[0].ended) return; var now = performance.now();
+      if (inflight || queue.length || arrivals.length || heightWaits || baseLoading || !template) { idleSince = 0; return; }
+      if (!idleSince) idleSince = now; else if (now - idleSince > 1500) { idleSince = 0; endWorker(workers[0]); }
     }
     fetch(TILEJSON).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (j) {
       template = j.tiles && j.tiles[0]; if (!template) throw new Error('no tile address in the TileJSON');
-      workers.forEach(function (w) { w.postMessage({ type: 'template', template: template }); }); dispatch(); ctx.requestFrame(); holdCheck();
+      workers.forEach(function (w) { if (!w.ended) w.postMessage({ type: 'template', template: template }); }); dispatch(); ctx.requestFrame(); holdCheck();
     }).catch(function (e) { templateFailed = true; warnOnce('tj', 'the vector tile address did not load (' + (e && e.message || e) + '); vector layers stay empty'); dispatch(); holdCheck(); });
 
     /* ---------- the valley floor and the elevation seen so far (for ctx.ground) ---------- */
-    var heightWaits = 0, baseLoading = true, baseGrid = null, demCache = {}, demOrder = [], DEM_KEEP = 96, demWait = {};
+    var heightWaits = 0, baseLoading = true, baseGrid = null, demCache = {}, demOrder = [], DEM_KEEP = Q.save ? 24 : 96, demWait = {};
     fetch(BASE_URL).then(function (r) { return r.json(); }).then(function (d) {
       var bin = atob(d.data), n = bin.length >> 1, a = new Float32Array(n);
       for (var i = 0; i < n; i++) { var v = bin.charCodeAt(2 * i) | (bin.charCodeAt(2 * i + 1) << 8); a[i] = v > 32767 ? v - 65536 : v; }
@@ -94,6 +112,7 @@
       if (e && !demCache[key]) { demCache[key] = e; demOrder.push(key); while (demOrder.length > DEM_KEEP) delete demCache[demOrder.shift()]; }
       var w = demWait[key]; if (w) { delete demWait[key]; heightWaits -= w.length; w.forEach(function (f) { f(); }); holdCheck(); }
     }
+    function askDem(m) { var w = awake(); if (w) w.postMessage(m); else setTimeout(function () { askDem(m); }, 1000); }
     /* metres above the valley floor at a mercator point from the best loaded elevation tile, or null */
     function heightMerc(mx, my) {
       for (var z = DEM_MAX; z >= 5; z--) {
@@ -129,7 +148,7 @@
           function done() { var h = heightMerc(mx, my), w = geo.toWorld(lng, lat); res(featherAt(w.x, w.z, h === null ? 0 : h)); }
           if (demCache[key] && baseGrid) return done();
           (demWait[key] = demWait[key] || []).push(function () { if (baseGrid) done(); else setTimeout(done, 300); }); heightWaits++;
-          workers[0].postMessage({ type: 'dem', z: DEM_MAX, x: tx, y: ty }); holdCheck();
+          askDem({ type: 'dem', z: DEM_MAX, x: tx, y: ty }); holdCheck();
         });
       },
       base: base
@@ -148,7 +167,7 @@
          of one plus the one-pixel margin) and four neighbouring jobs share them */
       else L.demZoom = spec.ground === false ? -1 : Math.min(DEM_MAX, spec.groundZoom || Math.max(0, z - 1));
       var url = new URL(spec.worker.script, location.href).href;
-      workers.forEach(function (w) { w.postMessage({ type: 'script', url: url }); });
+      (scriptUrls = scriptUrls || []).push(url); workers.forEach(function (w) { if (!w.ended) w.postMessage({ type: 'script', url: url }); });
       layers.push(L); byId[spec.id] = L; ctx.requestFrame();
       return { id: spec.id, root: L.root };
     }
@@ -364,6 +383,7 @@
       queue.sort(function (a, b) { return a.p - b.p; });
     }
     function dispatch() {
+      if (Q.save && queue.length && !awake()) return;
       while (queue.length && inflight < MAX_FETCH) {
         var q = queue[0], L = q.L, t = q.t, w = null;
         /* elevation is cached per worker: send a job to the worker that owns its elevation area when it has room */
@@ -391,7 +411,10 @@
       if (m.type === 'warn') { warnOnce(m.text, m.text); return; }
       if (m.type === 'dem') { keepDem(m.z, m.x, m.y, m.elev); return; }
       if (m.type !== 'done') return;
-      var j = jobs[m.id]; if (!j) return; delete jobs[m.id]; j.w.jobs--; inflight--; jobsDone++; if (j.pre) { preIn--; j.t.pre = false; }
+      var j = jobs[m.id]; if (!j) return;
+      if (Q.save && m.error && /decoding libraries|no builder/.test(m.error)) { spawnAfter = performance.now() + 3000; endWorker(j.w);
+        for (var dw in demWait) { var p3 = dw.split('/'); askDem({ type: 'dem', z: +p3[0], x: +p3[1], y: +p3[2] }); } return; }   // the heights it was still asked for too
+      delete jobs[m.id]; j.w.jobs--; inflight--; jobsDone++; if (j.pre) { preIn--; j.t.pre = false; }
       if (m.dem) j.w.dem = { loads: m.dem.loads, asks: m.dem.asks };
       /* the result is put on screen in update(), a few each frame within a time budget (picture mode: at once) */
       if (ctx.shot) finish(j, m); else { if (j.pre) arrivals.push([j, m]); else arrivals.unshift([j, m]); dispatch(); ctx.requestFrame(); }
@@ -405,6 +428,7 @@
       if (m.missing) missing[L.src + t.key] = 1;
       var obj = null;
       if (!m.error && !m.empty && L.spec.onTile) { try { obj = L.spec.onTile(t.info, m.data) || null; } catch (e) { warnOnce('ot' + L.id, L.id + ': onTile failed: ' + (e && e.stack || e)); } }
+      if (Q.save && obj && obj.isObject3D) VX0.freeObj(obj);   // phones: the page's own copy goes once the graphics card has it (base/js/core.js)
       if (t.hidden) { t.hidden = false; cacheBytes -= t.bytes || 0; cacheN--; }
       if (t.obj && L.spec.onRemove) { try { L.spec.onRemove(t.info, t.obj); } catch (e2) { console.error(e2); } }
       if (t.group) { L.root.remove(t.group); t.group = null; }
@@ -471,12 +495,12 @@
       if (PV && !PV.done && PV.left === 0 && performance.now() - PV.t0 > 50) { PV.done = true; PV.doneAt = performance.now();
         var res = { ms: Math.round(PV.doneAt - PV.t0) }; PV.waiters.forEach(function (f) { try { f(res); } catch (e) { console.error(e); } }); PV.waiters = []; }
       if (PV && PV.done && performance.now() - PV.doneAt > (PV.keepMs || 20000)) PV = null;
-      if (sel || requeue) { requeue = false; rebuildQueue(); } dispatch(); if (!flying) { trimCache(); idlePrefetch(V); } holdCheck();
+      if (sel || requeue) { requeue = false; rebuildQueue(); } dispatch(); if (!flying) { trimCache(); idlePrefetch(V); } workerRest(); holdCheck();
       if (PF) PF.lap('~tiles.queue', p0);
     }
     // (a tile built while the masks changed is built again: see finish())
     var VX0 = window.VX, _om = onMessage; onMessage = function (ev) { var PF = VX0 && VX0.PF, t0 = PF ? performance.now() : 0; _om(ev); holdCheck(); if (PF) PF.add('msg.tiles', performance.now() - t0); };
-    workers.forEach(function (w) { w.onmessage = onMessage; });
+    if (INLINE) workers.forEach(function (w) { w.onmessage = onMessage; });   // (a real worker calls it by name: see spawn)
 
     /* Idle prefetch: a layer with spec.prefetch = { range, max } (metres, tiles) loads, while nothing else is wanted, the tiles
        within that range it does not have yet, one or two at a time, and keeps them hidden: a flight or a jump over that ground

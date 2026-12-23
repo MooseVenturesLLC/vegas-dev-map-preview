@@ -23,7 +23,7 @@
 (function () {
   'use strict';
   var SRC = (document.currentScript && document.currentScript.src) || location.href;
-  var WORKER = new URL('labels.worker.js', SRC).href, PLACES = new URL('../data/places.json?v=1222201720', SRC).href;
+  var WORKER = new URL('labels.worker.js', SRC).href, PLACES = new URL('../data/places.json?v=1222214336', SRC).href;
   var FONT_CSS = ['https://cdn.jsdelivr.net/npm/@fontsource-variable/oswald@5/index.css', 'https://cdn.jsdelivr.net/npm/@fontsource/roboto@5/400.css',
     'https://cdn.jsdelivr.net/npm/@fontsource/roboto@5/500.css', 'https://cdn.jsdelivr.net/npm/@fontsource/roboto@5/700.css', 'https://cdn.jsdelivr.net/npm/@fontsource/roboto@5/400-italic.css'];
   var ROBOTO = 'Roboto, "Helvetica Neue", Arial, sans-serif', OSWALD = '"Oswald Variable", Oswald, "Arial Narrow", sans-serif';
@@ -458,6 +458,13 @@
         });
       } catch (err) { console.warn('labels: the Guide\'s tall buildings could not be read (' + (err && err.message || err) + ')'); }
       gTall = out; gTallKey = key; return out;
+    }
+    /* phones (VX.SAVE, app/PERFORMANCE.md "Phones"): the page's own copies of shapes are let go once they are drawn, so what the names
+       need from them is worked out first: the Guide's tall blocks here, each model's outline when devmodels has seated it */
+    if (ctx.quality.save) {
+      if (guideTall()) VX.strip.scene.children.forEach(function (m) { if (m.name === 'context') VX.freeObj(m); });
+      VDM.modelOutline = modelGrid;
+      ctx.on('devmodel-gone', function (e) { if (e) delete selBoxes[e.id]; });
     }
     /* the Guide grows resorts and landmarks about their centre as the camera pulls back (VX.wideScale): the same here */
     function wsOf(id) {

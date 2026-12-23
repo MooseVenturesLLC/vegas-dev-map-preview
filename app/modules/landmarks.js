@@ -8,6 +8,7 @@
  *   landmark is near, the file is read (its place is only known then), the ordinary city inside `clear` metres is cleared with
  *   a mask (tag 'landmark'), the model is built with the kit as a finished, standing building, placed at lng, lat, rot,
  *   seated on the ground the way devmodels.js seats a project, and hidden again when the camera is far.
+ * - Phones (app/PERFORMANCE.md "Phones"): near is 6 km, not 9, and a landmark the view has left is taken down again.
  * - Inside the Strip's own box (ctx.guideBox, the Guide's scene) nothing is placed. */
 (function () {
   'use strict';
@@ -15,7 +16,7 @@
   if (new URLSearchParams(location.search).get('landmarks') === '0') return;
   var HERE = (document.currentScript && document.currentScript.src || '').replace(/modules\/landmarks\.js.*$/, '');
   var IDS = [];
-  try { var x = new XMLHttpRequest(); x.open('GET', HERE + 'models/landmarks.json?v=1222201720', false); x.send();
+  try { var x = new XMLHttpRequest(); x.open('GET', HERE + 'models/landmarks.json?v=1222214336', false); x.send();
     if (x.status === 200) { var j = JSON.parse(x.responseText); if (Array.isArray(j)) IDS = j.filter(function (s) {
       if (typeof s === 'string') return /^L-[a-z0-9-]+$/.test(s);
       /* an entry may also be { "id": "L-...", "lng": ..., "lat": ... }: its own place (not the rough point downtown) decides when
@@ -33,6 +34,7 @@
     init: function (ctx) {
       var self = this; this.ctx = ctx; this.queue = []; this.loading = 0; this.pending = 0;
       if (!window.DevKit || !window.VDMModels) { if (IDS.length) console.error('landmarks: the kit is not loaded'); this.items = []; return; }
+      this.save = !!ctx.quality.save; if (this.save && VDM.kitSlim) VDM.kitSlim();
       var w0 = ctx.geo.toWorld(ROUGH.lng, ROUGH.lat);
       this.items = IDS.map(function (e) {
         if (typeof e === 'string') return { id: e, state: 0, wx: w0.x, wz: w0.z, rough: true, r: null, node: null };
@@ -43,7 +45,7 @@
       var self = this, VM = window.VDMModels; it.state = 2; this.loading++;
       function done() { self.loading--; self.placeDef(it); }
       if (VM.has(it.id)) { done(); return; }
-      var s = document.createElement('script'); s.src = HERE + 'models/' + fileOf(it.id) + '?v=1222201720'; s.onload = done;
+      var s = document.createElement('script'); s.src = HERE + 'models/' + fileOf(it.id) + '?v=1222214336'; s.onload = done;
       s.onerror = function () { self.loading--; it.state = 9; };   // not built yet: skipped quietly
       document.head.appendChild(s);
     },
@@ -62,10 +64,10 @@
       if (!r) { it.state = 9; return; }
       r.group.userData.devmodel = null; r.group.userData.landmark = it.id;
       r.group.traverse(function (o) { if (o.isMesh && o.material && !o.material.transparent && o.material.depthWrite !== false) { o.userData.casts = true; o.userData.castsFar = true; } });
-      it.r = r; it.node = ctx.addLocal(r.group, +d.lng, +d.lat, { rot: r.rot || 0, y: 0 }); it.state = 3; this.built++;
+      it.r = r; it.node = ctx.addLocal(r.group, +d.lng, +d.lat, { rot: r.rot || 0, y: 0 }); it.state = 3; this.built++; var again = !!it.masked; it.masked = true;
       if (ctx.query.get('cuts') !== '0') { var UMW = ctx.THREE.Object3D.prototype.updateMatrixWorld; it.node.parent.updateMatrixWorld = function (force) { if (this.visible || force) UMW.call(this, force); }; }
       // outlines the model declares itself (r.masks: rings in the model's own metres, [east, north]): the general city keeps off them too
-      if (r.masks && r.masks.length) { try { r.group.updateMatrixWorld(true); var v4 = new ctx.THREE.Vector3();
+      if (!again && r.masks && r.masks.length) { try { r.group.updateMatrixWorld(true); var v4 = new ctx.THREE.Vector3();
         r.masks.forEach(function (ring) { if (ring && ring.length > 2) ctx.mask.add(ring.map(function (q) { v4.set(q[0], 0, -q[1]).applyMatrix4(r.group.matrixWorld); var g = ctx.geo.toLngLat(v4.x, v4.z); return [g.lng, g.lat]; }), 'landmark'); }); }
         catch (e) { console.error('landmarks: masks of ' + it.id + ': ' + e.message); } }
       try { r.group.updateMatrixWorld(true); var bx = new ctx.THREE.Box3(); r.group.traverse(function (o) { if (o.isMesh && o.userData.casts && o.geometry) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); bx.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld)); } });
@@ -81,7 +83,7 @@
       for (var i = -1; i <= 1; i++) for (var j = -1; j <= 1; j++) { var g = ctx.geo.toLngLat(c.x + i * R, c.z + j * R); ps.push(ctx.ground.heightAt(g.lng, g.lat)); }
       this.pending++;
       Promise.all(ps).then(function (hs) {
-        var h0 = hs[4]; if (!isFinite(h0) || !it.node) return; top.position.y = h0 + 0.1; top.updateMatrixWorld(true);
+        var h0 = hs[4]; if (!isFinite(h0) || !it.node || it.r !== r) return; top.position.y = h0 + 0.1; top.updateMatrixWorld(true);
         if (r.def && r.def.drape === false) return;
         r.group.traverse(function (o) { var P = o.geometry && o.geometry.attributes && o.geometry.attributes.position; if (!o.isMesh || !P || o.userData.seated) return; o.userData.seated = true;
           var inv = new T.Matrix4().copy(o.matrixWorld).invert(), moved = false;
@@ -89,25 +91,27 @@
             var hg = ctx.ground.height(v.x, v.z); if (!isFinite(hg)) continue; var w = up <= 0.5 ? 1 : 1 - (up - 0.5) / 3.5, dy = (hg - h0) * w; if (Math.abs(dy) < 0.02) continue;
             v.y += dy; v.applyMatrix4(inv); P.setXYZ(k, v.x, v.y, v.z); moved = true; }
           if (moved) { P.needsUpdate = true; o.geometry.computeBoundingSphere(); } });
-      }).catch(function () {}).then(function () { self.pending--; if (ctx.sunDirty) ctx.sunDirty(); ctx.requestFrame(); });
+      }).catch(function () {}).then(function () { self.pending--; if (self.save && it.r === r) window.VX.freeObj(r.group); if (ctx.sunDirty) ctx.sunDirty(); ctx.requestFrame(); });
     },
     frame: function (ctx) {
       var n = this.items.length; if (!n) return;
       /* near = within 9 km of the eye itself (straight-line, height included), shown up to 10 km: like the city's lit-window
          buildings (full inside 7 km, gone by 10 km). From the whole-valley view nothing is loaded or drawn. */
-      var V = ctx.view, t = ctx.time(), reach = 9000, anyNear = false, waiting = false, ey = Math.max(0, V.eye.y);
+      var V = ctx.view, t = ctx.time(), reach = this.save ? 6000 : 9000, leave = null, fly = this.save && ctx.flightView && ctx.flightView(), anyNear = false, waiting = false, ey = Math.max(0, V.eye.y);
       var TINY = window.VX && VX.TIER === 'light' && !ctx.shot && ctx.query.get('cuts') !== '0', pxK = TINY ? (window.VX.H || 900) / 2 / Math.tan((ctx.camera.fov || 40) * Math.PI / 360) : 0;
       for (var i = 0; i < n; i++) { var it = this.items[i]; if (it.state === 9) continue;
-        var de = Math.hypot(it.wx - V.eye.x, it.wz - V.eye.z), d3 = Math.hypot(de, ey), near = d3 < reach;
+        var de = Math.hypot(it.wx - V.eye.x, it.wz - V.eye.z), d3 = Math.hypot(de, ey), near = d3 < reach && !fly;
         if (near && !it.own) anyNear = true;   // only plain (downtown) entries read the others; an entry with its own place loads by itself
         if (near && it.own && it.state === 0) { it.state = 1; this.load(it); }
         if (near && it.state === 4) { it.state = 5; this.queue.push(it); }
         if (it.state === 1 || it.state === 2 || it.state === 5 || (near && it.state === 0)) waiting = true;
+        if (this.save && !fly && it.state === 3 && d3 > reach + 2500) leave = it;
         if (it.node) { if (TINY) { var sz = Math.max(it.h || 0, it.r.bounds && it.r.bounds.r || 0, 20), px = sz * pxK / Math.max(1, Math.hypot(de, V.eye.y)); it.tiny = it.tiny ? px < 3.5 : px < 2.5; } else it.tiny = false;
           var vis = d3 < reach + 1000 && !it.tiny; if (it.node.parent.visible !== vis) it.node.parent.visible = vis;
           if (vis && it.r.update) { try { it.r.update(t, 0.033); } catch (e) {} } } }
+      if (leave) { VDM.dropLocal(leave.node); leave.node = null; leave.r = null; leave.state = 4; this.built--; }   // phones: one a frame; its file, cleared ground and place stay known
       if (anyNear) for (var k = 0; k < n; k++) if (this.items[k].state === 0 && !this.items[k].own) { this.items[k].state = 1; this.load(this.items[k]); }   // read every plain entry's file once one is near (each is small)
-      var budget = ctx.shot ? 20 : 1; while (this.queue.length && budget-- > 0) this.build(this.queue.shift());
+      var budget = ctx.shot ? 20 : this.save && (this._n = (this._n || 0) + 1) % 5 ? 0 : 1; while (this.queue.length && budget-- > 0) this.build(this.queue.shift());
       if (this.release && !waiting && !this.queue.length && !this.loading && !this.pending) {
         // in a picture: let go once every landmark near the camera is built and seated (or none is near)
         var rel = this.release; this.release = null; setTimeout(rel, 120); }

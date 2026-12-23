@@ -801,6 +801,7 @@ function* build(data){
     var pickMat=new THREE.MeshBasicMaterial({side:THREE.DoubleSide});
     Object.keys(pickBufs).forEach(function(k){var pl=out.places[+k],g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(pickBufs[k].arr()),3));g.computeBoundingSphere();g.computeBoundingBox();
       var m=new THREE.Mesh(g,pickMat);m.userData.place=pl.id;m.updateMatrixWorld();pl.pick.push(m);out.pick.push(m)});
+    if(VX.SAVE)[].concat.apply([],bufs.map(function(x){return Array.isArray(x)?x:[x]})).concat([pickBufs]).forEach(function(B){for(var k in B)if(B[k]&&B[k].a)B[k].a=null}); // VDM: phones: the lists the shapes were made from (about 45 MB)
     return {mats:mats,index:index,ext:extB,ctxList:ctxList};
   }
   /* a CCW ring moved inward by w; null when the result is not clean (concave notches, slivers) */
@@ -989,7 +990,7 @@ function* build(data){
         names.forEach(function(L){var b=B[L];if(!b)return;P.set(b.p.arr(),o*3);K.set(b.k.arr(),o*4);Gg.set(b.g.arr(),o*4);o+=b.p.n/3});
         var g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(P,3));g.setAttribute('aK',new THREE.BufferAttribute(K,4));g.setAttribute('aG',new THREE.BufferAttribute(Gg,4));g.computeBoundingSphere();
         var m=groundMat(dw),me=new THREE.Mesh(g,m);me.renderOrder=ro;me.frustumCulled=false;me.name=dw?'decks':'ground';S.add(me);return m}
-      return [mesh(ORDER,false,-20),mesh(['deck'],true,2)].filter(Boolean)};
+      var made=[mesh(ORDER,false,-20),mesh(['deck'],true,2)].filter(Boolean);if(VX.SAVE)for(var L in B)delete B[L]; /* VDM: phones */return made};
     return G}
 
   function groundMat(deck){

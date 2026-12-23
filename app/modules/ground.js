@@ -327,7 +327,7 @@
       /* ---------------- tiles ---------------- */
       function tex(data, n) {
         var t = new T.DataTexture(data, n, n, T.RGBAFormat); t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true;
-        t.anisotropy = Math.min(8, ctx.renderer.capabilities.getMaxAnisotropy()); t.needsUpdate = true; return t;
+        t.anisotropy = Math.min(8, ctx.renderer.capabilities.getMaxAnisotropy()); t.needsUpdate = true; if (VX && VX.freeTex) VX.freeTex(t); return t;
       }
       function sphere(size) { return new T.Sphere(new T.Vector3(0, 0, 0), size * 0.75 + 60); }
       function geom(d, pre) {

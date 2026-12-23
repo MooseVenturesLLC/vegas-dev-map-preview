@@ -152,7 +152,7 @@ function boot(){
   VX.initPost();VX.setMode('strip');
   loadData().then(function(d){
     DATA=d;return inSteps(VX.Strip.steps(d),.5,.8,'Building the model')}).then(function(built){
-    S=built;applyNames();warming=!TEST;farPatch(); // VDM: far-out dimming of the Guide's light points (farDim)
+    S=built;if(VX.SAVE){VX.shareTex(S.scene);VX.freeCanvases(S.scene);S.scene.children.forEach(function(o){if(/^(resorts|decks|ground)/.test(o.name))VX.freeObj(o)})}applyNames();warming=!TEST;farPatch(); // VDM: far-out dimming of the Guide's light points (farDim)
     var b=S.bbox,R=VX.REGION;rig.box=R?{x0:R.x0,x1:R.x1,z0:R.z0,z1:R.z1}:{x0:b.x0+200,x1:b.x1-200,z0:-b.y1+200,z1:-b.y0-200}; // VDM: the whole region
     modes();
     setupHome();var o0=TEST?state.home:state.overview;rig.tx=o0.tx;rig.tz=o0.tz;rig.dist=rig.tdist=o0.dist;rig.yaw=o0.yaw;rig.tilt=o0.tilt;apply();

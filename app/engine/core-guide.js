@@ -96,6 +96,7 @@
     return 'objects ' + all + ' walked ' + tw + ' drawn ' + td + ' | ' + Object.keys(wk).map(function (k) { return [k, out[k] || 0, wk[k]]; }).sort(function (a, b) { return b[2] - a[2]; }).slice(0, 22).map(function (a) { return a[0] + ' ' + a[1] + '/' + a[2]; }).join(', ');
   };
   if (Q.get('perf') === '1') perfOn();
+  if (Q.get('walk')) { var wk = document.createElement('script'); wk.src = new URL('../modules/_walk.js', document.currentScript.src).href; document.head.appendChild(wk); }   // test only: the memory walk (app/PERFORMANCE.md "Phones")
   if (VX) { VX.REGION = { x0: (REGION_LL.west - LON0) * KX, x1: (REGION_LL.east - LON0) * KX, z0: -(REGION_LL.north - LAT0) * KY, z1: -(REGION_LL.south - LAT0) * KY };
     var ROOFMARK = Q.get('roofmark') === '1';
     var HIDE = Q.get('hide') ? Q.get('hide').split(',') : null;   // test only: mark every streamed and model material as roof (alpha 0.8)
@@ -225,6 +226,40 @@
   DUSK.hemiSky = hex(DUSK.hemiSkyC); DUSK.hemiGround = hex(DUSK.hemiGroundC); DUSK.dirColor = hex(DUSK.dirColorC);
   VDM.DUSK = DUSK;
 
+  /* ---------- a lost graphics context: the page must not stay dead (app/PERFORMANCE.md "Phones") ----------
+     The browser may take the graphics away (a phone short of memory, a page long in the background, a driver restart). three.js
+     asks for it back and refills it from the page's own copies. On a computer that is enough: here only the shadow maps are
+     asked for again, and if nothing has come back after 5 s the page reloads. On a phone the copies are gone on purpose
+     (VX.SAVE), so the page reloads at once at the light level, at the same place, with the same project open and no opening. Never
+     in a loop: one reload in 10 minutes; if the graphics are lost again within that, the page comes back as the flat map (the still
+     picture that browsers with no 3D get), which needs none. Lost while the page is out of sight: it waits until it is looked at,
+     and that one does not count. Nothing is said on screen. */
+  (function () {
+    var cv = VX && VX.canvas; if (!cv || !VX.ok || SHOT) return;
+    var KEY = 'vdm-lost', URLKEY = 'vdm-lost-url', timer = 0, gone = false, clean = null;
+    try { clean = sessionStorage.getItem(URLKEY); sessionStorage.removeItem(URLKEY); } catch (e) {}
+    if (clean) { var tidy = function () { try { history.replaceState(history.state, '', clean); } catch (e) {} };   // the address goes back to what it was once the page stands
+      window.addEventListener('load', function () { VX.ok && VDM.ready ? VDM.ready().then(tidy) : tidy(); }); }
+    function again(counted) {
+      if (gone) return; var now = Date.now(), past = null;
+      try { past = JSON.parse(sessionStorage.getItem(KEY) || '[]').filter(function (t) { return now - t < 600000; }); } catch (e) {}
+      if (!past) return;   // no way to remember a reload: never risk a loop
+      gone = true; var flat = counted && past.length > 0, u = new URL(location.href), M = VDM.ctx && VDM.ctx.map;
+      if (counted) past.push(now);
+      try { sessionStorage.setItem(KEY, JSON.stringify(past)); sessionStorage.setItem('vdm-tier', 'light'); sessionStorage.setItem(URLKEY, clean || location.href); } catch (e) { return; }
+      u.searchParams.set('intro', '0'); if (flat) u.searchParams.set('flat3d', '0');
+      try { var sel = window.VDMUI && VDMUI.selected && VDMUI.selected(); if (sel) u.searchParams.set('sel', sel.id != null ? sel.id : sel);
+        if (M && VDM.ctx.scene && u.hash !== '#dashboard') { var c = M.getCenter(); u.hash = 'v=' + [c.lng.toFixed(5), c.lat.toFixed(5), M.getZoom().toFixed(2), M.getPitch().toFixed(1), M.getBearing().toFixed(1)].join(','); } } catch (e) {}
+      history.replaceState(null, '', u.href); location.reload();
+    }
+    cv.addEventListener('webglcontextlost', function (e) {
+      e.preventDefault(); if (VDM.FLAT) return;
+      if (document.hidden) { var seen = function () { if (document.hidden) return; document.removeEventListener('visibilitychange', seen); if (VX.SAVE || VX.renderer.getContext().isContextLost()) again(false); }; document.addEventListener('visibilitychange', seen); return; }
+      if (VX.SAVE) again(true); else timer = setTimeout(function () { if (VX.renderer.getContext().isContextLost()) again(true); }, 5000);
+    });
+    cv.addEventListener('webglcontextrestored', function () { clearTimeout(timer); if (VX.SAVE || !VDM.ctx || !VDM.ctx.scene) return; if (VX.sunDirty) VX.sunDirty(); VDM.ctx.requestFrame(); });
+  })();
+
   VDM.boot = function (opts) {
     opts = opts || {};
     if (Q.get('flat3d') === '0') { if (bootHold) bootHold(); flatMap(); return null; }
@@ -248,7 +283,7 @@
     PHONE = !!VX.LITE;   // the light level turns on the phone scene on any screen (app/PERFORMANCE.md)
     var LVL = VX.TIER || 'full', LO = VX.TIERO || {};
     var quality = { tier: SHOT ? 'shot' : PHONE ? 'low' : 'high', shot: SHOT, phone: PHONE, msaa: 4, bloom: true, level: LVL,
-      arrivalMs: LO.arrivalMs, tileCache: (LVL === 'full' ? 384 : LVL === 'balanced' ? 256 : 96) * 1048576,
+      arrivalMs: LO.arrivalMs, save: !!VX.SAVE /* phones: app/PERFORMANCE.md "Phones" */, tileCache: (VX.SAVE ? 24 : LVL === 'full' ? 384 : LVL === 'balanced' ? 256 : 96) * 1048576,
       pixelRatio: VX.renderer.getPixelRatio() };
     var masks = [], handlers = {}, localRoot = new T.Group(); localRoot.name = 'locals';
     var fwd = new T.Vector3(), up = new T.Vector3(), right = new T.Vector3();
@@ -552,7 +587,7 @@
     note.innerHTML = 'The 3D map needs a newer device or browser, so this is a still picture of it. <a href="' + new URL('../dashboard/', SRC_CG).href + '" style="color:#ffd9a8">Open the Project Dashboard</a>';
     document.body.appendChild(box); document.body.appendChild(note);
     if (flatUI(fr, TL, BR)) return;   // the interface runs on the picture: its own dots, menu, search and project panel
-    fetch(new URL('../data/projects.json?v=1222201720', SRC_CG).href).then(function (r) { return r.json(); }).then(function (d) {
+    fetch(new URL('../data/projects.json?v=1222214336', SRC_CG).href).then(function (r) { return r.json(); }).then(function (d) {
       (d.features || []).forEach(function (f) { var c = f.geometry && f.geometry.coordinates, p = f.properties || {}; if (!c) return;
         var x = (c[0] - TL[0]) / (BR[0] - TL[0]), y = (TL[1] - c[1]) / (TL[1] - BR[1]); if (x < 0 || x > 1 || y < 0 || y > 1) return;
         var a = document.createElement('a'); a.href = new URL('../dashboard/?q=' + encodeURIComponent(p.name || ''), SRC_CG).href; a.title = p.name || '';

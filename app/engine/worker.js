@@ -346,7 +346,7 @@
 
   function onMsg(ev) {
     var m = ev.data;
-    if (m.type === 'init') { template = m.template || template; if (m.maxFetch) maxFetch = m.maxFetch; if (m.groundBase && !baseReady) loadBase(m.groundBase); return; }
+    if (m.type === 'init') { template = m.template || template; if (m.maxFetch) maxFetch = m.maxFetch; if (m.demKeep) DEM_KEEP = m.demKeep; if (m.groundBase && !baseReady) loadBase(m.groundBase); return; }
     if (m.type === 'template') { template = m.template; return; }
     if (m.type === 'script') {
       if (scripts[m.url]) return; scripts[m.url] = 1;

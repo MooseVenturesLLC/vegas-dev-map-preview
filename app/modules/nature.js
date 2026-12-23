@@ -240,7 +240,11 @@
       }
       /* kept tiles (app/engine/tiles.js): out of the chunk while hidden, back with the same record */
       function showGround(tile, o) { if (!o.userData.rec) return; groundTiles[tile.key] = o.userData.rec; chunkDirty[chunkKey(tile)] = 1; instDirty = true; }
-      function offGround(tile) { if (!groundTiles[tile.key]) return; delete groundTiles[tile.key]; chunkDirty[chunkKey(tile)] = 1; instDirty = true; }
+      /* a tile built again (its cleared ground changed) puts its new record in before the old one is taken away, and taking the old one
+         away used to drop the new one with it: grass, trees and pools gone from that tile. It shows on phones, where models are built as
+         the view comes near them, so there a record is only dropped by its own token. (Computers: as before; see app/PERFORMANCE.md.) */
+      function stale(list, tile, o) { return !!Q.save && !!o && !!o.userData.rec && list[tile.key] !== o.userData.rec; }
+      function offGround(tile, o) { if (!groundTiles[tile.key] || stale(groundTiles, tile, o)) return; delete groundTiles[tile.key]; chunkDirty[chunkKey(tile)] = 1; instDirty = true; }
       function rebuildChunk(ck) {
         var c = chunks[ck], list = [];
         for (var key in groundTiles) { var r = groundTiles[key]; if (r.mesh && chunkKey(r.tile) === ck) list.push(r); }
@@ -257,7 +261,7 @@
           o += n; oi += m.index.length;
         });
         var g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('aK', new T.BufferAttribute(A, 4)); g.setAttribute('aU', new T.BufferAttribute(UV, 4));
-        g.setIndex(new T.BufferAttribute(I, 1)); g.computeBoundingSphere();
+        g.setIndex(new T.BufferAttribute(I, 1)); g.computeBoundingSphere(); if (VX.freeGeo) VX.freeGeo(g);
         var mesh = new T.Mesh(g, gMat); mesh.position.set(ox, 0, oz); mesh.name = 'nature-chunk:' + ck; mesh.updateMatrixWorld(true); root.add(mesh); chunks[ck] = mesh;
       }
       function setInst(geo, name, arr) { var a = geo.attributes[name]; if (a.array.length < arr.length) { var na = new T.InstancedBufferAttribute(new Float32Array(Math.ceil(arr.length * 1.3)), a.itemSize); na.setUsage(T.DynamicDrawUsage); geo.setAttribute(name, na); a = na; } a.array.set(arr); a.updateRange.offset = 0; a.updateRange.count = arr.length; a.needsUpdate = true; }
@@ -541,13 +545,13 @@
         var HN = 513, hd = new Float32Array(HN * HN);
         list.forEach(function (r) { if (!r.hgt) return; var tx = r.tile.x & 3, ty = r.tile.y & 3, m = r.hn;
           for (var j = 0; j < m; j++) for (var i = 0; i < m; i++) hd[(ty * 128 + j) * HN + tx * 128 + i] = r.hgt[j * m + i]; });
-        var htex = new T.DataTexture(hd, HN, HN, T.RedFormat, T.FloatType); htex.magFilter = htex.minFilter = T.NearestFilter; htex.generateMipmaps = false; htex.needsUpdate = true;
+        var htex = new T.DataTexture(hd, HN, HN, T.RedFormat, T.FloatType); htex.magFilter = htex.minFilter = T.NearestFilter; htex.generateMipmaps = false; htex.needsUpdate = true; if (VX.freeTex) VX.freeTex(htex);
         var P = new Float32Array(nv * 3), DVA = new Float32Array(nv), I = new Uint32Array(ni), o = 0, oi = 0;
         list.forEach(function (r) { var t = r.tile, s = kxz(t), n = r.pos.length / 3, sp = r.pos; if (r.dev) DVA.set(r.dev, o);
           for (var i = 0; i < n; i++) { P[(o + i) * 3] = t.wx + sp[i * 3] * s[0] - ox; P[(o + i) * 3 + 1] = sp[i * 3 + 1]; P[(o + i) * 3 + 2] = t.wz + sp[i * 3 + 2] * s[1] - oz; }
           for (var j = 0; j < r.idx.length; j++) I[oi + j] = r.idx[j] + o; o += n; oi += r.idx.length; });
-        var tex = new T.DataTexture(data, N, N, T.RGBAFormat, T.UnsignedByteType); tex.magFilter = tex.minFilter = T.NearestFilter; tex.generateMipmaps = false; tex.needsUpdate = true;
-        var g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('aDev', new T.BufferAttribute(DVA, 1)); g.setIndex(new T.BufferAttribute(I, 1)); g.computeBoundingSphere();
+        var tex = new T.DataTexture(data, N, N, T.RGBAFormat, T.UnsignedByteType); tex.magFilter = tex.minFilter = T.NearestFilter; tex.generateMipmaps = false; tex.needsUpdate = true; if (VX.freeTex) VX.freeTex(tex);
+        var g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('aDev', new T.BufferAttribute(DVA, 1)); g.setIndex(new T.BufferAttribute(I, 1)); g.computeBoundingSphere(); if (VX.freeGeo) VX.freeGeo(g);
         var m = coverBase.clone(); for (var k in SH) m.uniforms[k] = SH[k]; m.uniforms.uPT = { value: tex }; m.uniforms.uHT = { value: htex }; m.uniforms.uPB = { value: new T.Vector4(cb.x0, cb.z0, 1 / (cb.x1 - cb.x0), 1 / (cb.z1 - cb.z0)) }; m.extensions = { derivatives: true };
         var mesh = new T.Mesh(g, m); mesh.position.set(ox, 0, oz); mesh.renderOrder = 1; mesh.name = 'nature-plants:' + ck; if (ctx.query.get('cover') === '0') mesh.visible = false; if (ctx.query.get('pdbg') === '8') m.depthTest = false; mesh.updateMatrixWorld(true); root.add(mesh);
         plantChunks[ck] = { mesh: mesh, tex: tex, htex: htex };
@@ -557,7 +561,8 @@
             if (!g) none++; else if (g[0] === a2) same++; else { diff++; if (ex2.length < 6) ex2.push(Math.round(gx) + ',' + Math.round(gz) + ':' + a2 + '/' + g[0]); } }
           console.error('PDBG chunk ' + ck + ' same ' + same + ' diff ' + diff + ' none ' + none + ' ' + ex2.join(' ')); }
       }
-      function plantRange(v) { return Math.max(5000, Math.min(LOW ? 8000 : 14000, v.dist * 1.6 + 3000)); }
+      var SAVE = !!Q.save;   // phones: no desert plants from the whole-valley view (a plant is a hundredth of a pixel there), a shorter reach nearer
+      function plantRange(v) { if (SAVE) return v.dist > 40000 ? -1 : Math.max(4500, Math.min(6000, v.dist * 1.6 + 3000)); return Math.max(5000, Math.min(LOW ? 8000 : 14000, v.dist * 1.6 + 3000)); }
       ctx.tiles.addLayer({ id: 'nature-plants', source: 'omt', zoom: 14, range: plantRange, maxTiles: LOW ? 60 : 170, usesMask: true, maskTags: ['plants'],
         worker: { script: W, fn: 'nature-plants' }, params: { phone: LOW },
         onTile: function (tile, d) { var g = ctx.geo.tile(tile.z, tile.x, tile.y);
@@ -565,7 +570,7 @@
           var token = new T.Group(); token.name = 'nature-plants-token'; token.userData.rec = rec; return token; },
         onHide: function (tile) { if (!plantTiles[tile.key]) return; delete plantTiles[tile.key]; plantChunkDirty[chunkKey(tile)] = 1; plantsDirty = true; },
         onShow: function (tile, o) { if (!o.userData.rec) return; plantTiles[tile.key] = o.userData.rec; plantChunkDirty[chunkKey(tile)] = 1; plantsDirty = true; },
-        onRemove: function (tile) { if (!plantTiles[tile.key]) return; delete plantTiles[tile.key]; plantChunkDirty[chunkKey(tile)] = 1; plantsDirty = true; } });
+        onRemove: function (tile, o) { if (!plantTiles[tile.key] || stale(plantTiles, tile, o)) return; delete plantTiles[tile.key]; plantChunkDirty[chunkKey(tile)] = 1; plantsDirty = true; } });
 
       var treeTiles = {}, treesDirty = true;
       function treeRange(v) { return v.dist > 9000 ? 400 : Math.max(2500, Math.min(LOW ? 3500 : 4600, v.dist * 0.6 + 2600)); }
@@ -579,7 +584,7 @@
         },
         onHide: function (tile) { delete treeTiles[tile.key]; treesDirty = true; },
         onShow: function (tile, o) { if (o.userData.rec) { treeTiles[tile.key] = o.userData.rec; treesDirty = true; sunAgain(); } },
-        onRemove: function (tile) { delete treeTiles[tile.key]; treesDirty = true; } });
+        onRemove: function (tile, o) { if (stale(treeTiles, tile, o)) return; delete treeTiles[tile.key]; treesDirty = true; } });
 
       /* new casters: the Guide redraws its sun maps (whole-Strip, then the near one two frames later); a picture waits for both */
       function sunAgain() { if (ctx.sunDirty) ctx.sunDirty(); if (ctx.shot && VX) { VX.picFrames = Math.max(VX.picFrames || 0, 10); var r = ctx.hold(); setTimeout(r, 300); } }
@@ -656,7 +661,7 @@
             o9.push(sp.join(',') + '>' + tk.x + ',' + tk.y + ' g' + (gv ? gv[0] : 'none') + ' t' + tv); });
           console.error('PDBG9 ' + o9.join(' | ')); }
         var pk = Object.keys(plantChunkDirty); if (pk.length && (ctx.shot || now - lastRebuild > 120)) { (ctx.shot ? pk : pk.slice(0, 1)).forEach(function (ck) { delete plantChunkDirty[ck]; rebuildPlantChunk(ck); }); lastRebuild = now; ctx.requestFrame(); }
-        wireShadow(); LU.uPlantR.value = plantRange(V);
+        wireShadow(); LU.uPlantR.value = Math.max(1, plantRange(V));
         if (selectTrees()) { ctx.requestFrame(); if (ctx.shot) sunAgain(); }
         // this layer's share of the frame (approximate: what is in view; the shadow stand-ins draw only in the sun pass)
         // counted twice a second, not every frame (a walk over every mesh: 0.5 to 1 ms a frame on a slow processor; &cuts=0 every frame)

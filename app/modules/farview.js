@@ -435,13 +435,13 @@
       var u = fogU({ uNrm: { value: tex }, uHalf: { value: half }, uTexN: { value: N }, uDen: U.uDen, uDenO: U.uDenO,
         uCov: L.uCov || { value: null }, uCovO: L.uCovO || { value: new T.Vector4() }, uCovZ: L.uCovZ || { value: new Array(COV + 1).fill(0) }, uCovOn: { value: L.uCov ? 1 : 0 } });
       ['uHK', 'uPostSun', 'uShade', 'uBox', 'uFarBox', 'uBoxTint', 'uTownTint', 'uBoxBand', 'uTerrCut', 'uGlow', 'uDots', 'uHazeD', 'uHazeH', 'uHazeMix', 'uHaze', 'uHazeW', 'uAmb', 'uSun', 'uSunC', 'uFade', 'uNearK', 'uTime', 'uLampMean', 'uTgt', 'uOpenK', 'uBlt', 'uBltO', 'uBake', 'uBakeO', 'uDL', 'uDenMean', 'uNow', 'uShd', 'uShdO', 'uShdK', 'uRZ', 'uRA', 'uRB', 'uZen', 'uHor', 'uWarm', 'uWD', 'uBx'].forEach(function (k) { u[k] = U[k]; });
-      if (d && d.wtr) { var wt2 = new T.DataTexture(d.wtr, d.WN, d.WN, T.RedFormat, T.UnsignedByteType); wt2.magFilter = T.LinearFilter; wt2.minFilter = T.LinearFilter; wt2.generateMipmaps = false; wt2.needsUpdate = true; u.uWtr = { value: wt2 }; u.uWtrOn = { value: 1 }; }
+      if (d && d.wtr) { var wt2 = new T.DataTexture(d.wtr, d.WN, d.WN, T.RedFormat, T.UnsignedByteType); wt2.magFilter = T.LinearFilter; wt2.minFilter = T.LinearFilter; wt2.generateMipmaps = false; wt2.needsUpdate = true; if (VX && VX.freeTex) VX.freeTex(wt2); u.uWtr = { value: wt2 }; u.uWtrOn = { value: 1 }; }
       else { u.uWtr = { value: null }; u.uWtrOn = { value: 0 }; }
       u.uBorn = { value: ctx.shot ? -100 : performance.now() / 1000 };
-      if (d && d.dev) { var dt = new T.DataTexture(d.dev, d.N, d.N, T.RGBAFormat, T.UnsignedByteType); dt.magFilter = T.LinearFilter; dt.minFilter = T.LinearMipmapLinearFilter; dt.generateMipmaps = true; dt.needsUpdate = true; u.uDevT = { value: dt }; u.uDevOn = { value: 1 }; }
+      if (d && d.dev) { var dt = new T.DataTexture(d.dev, d.N, d.N, T.RGBAFormat, T.UnsignedByteType); dt.magFilter = T.LinearFilter; dt.minFilter = T.LinearMipmapLinearFilter; dt.generateMipmaps = true; dt.needsUpdate = true; if (VX && VX.freeTex) VX.freeTex(dt); u.uDevT = { value: dt }; u.uDevOn = { value: 1 }; }
       else { u.uDevT = { value: null }; u.uDevOn = { value: 0 }; }
       var ex = !!(d && (d.hpx || d.hgrid)) && ctx.query.get('fvx') !== '0', cubic = !!(d && d.hgrid && !d.hpx);
-      if (ex) { var arr = d.hpx || d.hgrid, sz = d.hpx ? d.npx + 2 : d.hgN + 2, ht = new T.DataTexture(arr, sz, sz, T.RedFormat, T.FloatType); ht.magFilter = ht.minFilter = T.NearestFilter; ht.generateMipmaps = false; ht.needsUpdate = true;
+      if (ex) { var arr = d.hpx || d.hgrid, sz = d.hpx ? d.npx + 2 : d.hgN + 2, ht = new T.DataTexture(arr, sz, sz, T.RedFormat, T.FloatType); ht.magFilter = ht.minFilter = T.NearestFilter; ht.generateMipmaps = false; ht.needsUpdate = true; if (VX && VX.freeTex) VX.freeTex(ht);
         u.uHpx = { value: ht }; u.uPxN = { value: d.hpx ? d.npx : d.hgN - 1 }; u.uPxOff = { value: d.hpx ? 0.5 : 1 }; u.uPxSize = { value: sz };
         u.uExactBias = d.hpx ? U.uExactBias : { value: 0 }; u.uExactMax = { value: d.hpx ? 30 : L.i === 1 ? 200 : 500 }; u.uLvlBias = { value: L.i * 1e-6 }; u.uOpenStride = { value: +(ctx.query.get('fvstride') || 8) }; u.uTownSink = U.uTownSink; u.uMidStride = { value: d.hpx ? Math.max(1, d.npx / 256 * 8) : 1 }; u.uTK = { value: new T.Vector2(tq ? tq.kx : 1, tq ? tq.kz : 1) }; u.uProj = U.uProj; }
       var m = new T.ShaderMaterial({ uniforms: u, vertexShader: TERR_VS, fragmentShader: TERR_FS, fog: true, side: T.FrontSide, extensions: { derivatives: true, fragDepth: ex }, defines: Object.assign(ex ? (cubic ? { EXACT: 1, CUBIC: 1 } : { EXACT: 1 }) : {}, DBG ? { FVDBG: DBG } : {}, ctx.query.get('fvflat') ? { FVFLAT: ctx.query.get('fvflat') } : {}),
@@ -457,7 +457,7 @@
         worker: { script: WURL, fn: 'fv-terrain' }, params: { N: L.N, G: L.G, cav1: 3, cav2: 10, exact: L.exact || 0, demZ: L.i === 0 ? NEAR_GZ : 0, depthGrid: L.i > 0 ? 1 : 0, devMask: L.i === 0 ? 1 : 0 },
         onTile: function (tile, d) {
           var tex = new T.DataTexture(d.tex, d.N, d.N, T.RGBAFormat, T.UnsignedByteType);
-          tex.magFilter = T.LinearFilter; tex.minFilter = T.LinearMipmapLinearFilter; tex.generateMipmaps = true; tex.anisotropy = 4; tex.needsUpdate = true;
+          tex.magFilter = T.LinearFilter; tex.minFilter = T.LinearMipmapLinearFilter; tex.generateMipmaps = true; tex.anisotropy = 4; tex.needsUpdate = true; if (VX && VX.freeTex) VX.freeTex(tex);
           var g = new T.BufferGeometry(), pa = new T.BufferAttribute(d.position, 3); pa.usage = T.DynamicDrawUsage;
           g.setAttribute('position', pa); g.setIndex(new T.BufferAttribute(d.index, 1));
           var G = d.G, orig = new Float32Array(G * G); for (var i = 0; i < G * G; i++) orig[i] = d.position[i * 3 + 1];
@@ -656,7 +656,7 @@
         var P = new Float32Array(np * 3), C = new Float32Array(np * 3), S = new Float32Array(np), A = new Float32Array(np * 4), M = new Float32Array(np * 4), BN = new Float32Array(np), o = 0;
         for (k in b.tiles) { r = b.tiles[k]; if (!r.pos) continue; var n = r.pos.length / 3; P.set(r.pos, o * 3); C.set(r.col, o * 3); S.set(r.size, o); A.set(r.aT, o * 4); M.set(r.aM, o * 4); BN.fill(r.born == null ? -100 : r.born, o, o + n); o += n; }
         var g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('color', new T.BufferAttribute(C, 3)); g.setAttribute('aSize', new T.BufferAttribute(S, 1));
-        g.setAttribute('aT', new T.BufferAttribute(A, 4)); g.setAttribute('aM', new T.BufferAttribute(M, 4)); g.setAttribute('aB', new T.BufferAttribute(BN, 1)); g.computeBoundingSphere();
+        g.setAttribute('aT', new T.BufferAttribute(A, 4)); g.setAttribute('aM', new T.BufferAttribute(M, 4)); g.setAttribute('aB', new T.BufferAttribute(BN, 1)); g.computeBoundingSphere(); if (VX && VX.freeGeo) VX.freeGeo(g);
         b.pts = new T.Points(g, ptMat); b.pts.renderOrder = 5; b.pts.frustumCulled = false; b.pts.name = 'farview-points'; b.group.add(b.pts);
       }
       if (ni) {
@@ -664,7 +664,7 @@
         for (k in b.tiles) { r = b.tiles[k]; if (!r.ri) continue; var nv = r.rpos.length / 3; RP.set(r.rpos, v * 3); RN.set(r.rn, v * 2); RS.set(r.rs, v * 4); RC.set(r.rc, v * 3); RB.fill(r.born == null ? -100 : r.born, v, v + nv);
           for (var q = 0; q < r.ri.length; q++) RI[ii + q] = r.ri[q] + v; ii += r.ri.length; v += nv; }
         var g2 = new T.BufferGeometry(); g2.setAttribute('position', new T.BufferAttribute(RP, 3)); g2.setAttribute('aN', new T.BufferAttribute(RN, 2)); g2.setAttribute('aS', new T.BufferAttribute(RS, 4));
-        g2.setAttribute('aC', new T.BufferAttribute(RC, 3)); g2.setAttribute('aB', new T.BufferAttribute(RB, 1)); g2.setIndex(new T.BufferAttribute(RI, 1));
+        g2.setAttribute('aC', new T.BufferAttribute(RC, 3)); g2.setAttribute('aB', new T.BufferAttribute(RB, 1)); g2.setIndex(new T.BufferAttribute(RI, 1)); if (VX && VX.freeGeo) VX.freeGeo(g2);
         b.rib = new T.Mesh(g2, rbMat); b.rib.renderOrder = 4; b.rib.frustumCulled = false; b.rib.name = 'farview-roadglow'; b.group.add(b.rib);
       }
       b.dirty = false; b.np = np; b.nr = nr;

@@ -14,17 +14,22 @@ VX.money=function(n){return '$'+Math.round(n).toLocaleString('en-US')};
 VX.esc=function(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})};
 VX.hash=function(s){var h=2166136261;s=String(s);for(var i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0};
 VX.onResize=[];
+/* phones and small touch screens get a lighter scene (fewer palms and trees, coarser far terrain, nearer LOD) and a lower pixel ratio */
+VX.LITE=window.innerWidth<768||!!(window.matchMedia&&matchMedia('(pointer:coarse)').matches);
+/* VDM: PHONE MEMORY (app/PERFORMANCE.md "Phones", 2026-12-22). A phone closes a page that takes too much memory, so on phones and small
+   touch screens only (never on a computer, whatever its level) what is not needed twice is let go. &phonecuts=0 turns it all off. */
+VX.SAVE=VX.LITE&&!/[?&]phonecuts=0(&|$)/.test(location.search);
 /* VDM: what each level changes while the page runs (the scene's build-time cuts of light come from VX.LITE). */
 VX.TIERS={full:{dprMax:2,dprFloor:1.5,midSun:true,sunEvery:500,arrivalMs:5},balanced:{dprMax:1.5,dprFloor:1.25,midSun:false,sunEvery:1500,arrivalMs:4},light:{dprMax:1.25,dprFloor:1,midSun:false,sunEvery:2500,arrivalMs:3}};
+/* VDM: phones run on light but keep the sharpness they had on balanced (up to 1.5): lowering it to 1.25 saves only about 20 MB of graphics memory; it still steps down to 1 when a phone is slow */
+if(VX.SAVE)VX.TIERS.light.dprMax=1.5;
 VX.tierSet=function(t){var o=VX.TIERS[t]||VX.TIERS.full;VX.TIER=t;VX.TIERO=o;if(!o.midSun)VX.noMidSun=true;else if(!/[?&]midsun=0/.test(location.search))VX.noMidSun=false;
   try{if(!VX.TEST)sessionStorage.setItem('vdm-tier',t)}catch(e){}if(VX.renderer&&VX.setDPR&&VX.mode==='strip')VX.setDPR(VX.stripDPR())};
 VX.TEST=/^#shot/.test(location.hash)||/[?&]shot=1(&|$)/.test(location.search); // VDM: our picture mode (?shot=1) counts as a test shot too
-/* phones and small touch screens get a lighter scene (fewer palms and trees, coarser far terrain, nearer LOD) and a lower pixel ratio */
-VX.LITE=window.innerWidth<768||!!(window.matchMedia&&matchMedia('(pointer:coarse)').matches);
 
 if(!window.THREE){return}
 var canvas=VX.canvas=VX.$('#gl'),renderer;
-try{renderer=new THREE.WebGLRenderer({canvas:canvas,antialias:true,powerPreference:'high-performance',preserveDrawingBuffer:VX.TEST})}
+try{renderer=new THREE.WebGLRenderer({canvas:canvas,antialias:!VX.SAVE/* VDM: phones: the screen itself only ever receives one flat picture (the final pass), already smoothed */,powerPreference:'high-performance',preserveDrawingBuffer:VX.TEST})}
 catch(e){return}
 if(!renderer.getContext()){return}
 VX.ok=true;VX.renderer=renderer;
@@ -38,6 +43,7 @@ VX.ok=true;VX.renderer=renderer;
   var weakGPU=/SwiftShader|llvmpipe|Software|Mali-[GT]?[2-7]\d|Mali-4|Adreno.{0,8}[3-5]\d\d|PowerVR|Intel.{0,20}(HD Graphics( [2-6]\d\d)?$|HD Graphics [2-5]\d{3})|GMA|Mesa Intel.{0,12}(HD|UHD Graphics 6)/i.test(gpu),
     strongGPU=/Apple M\d|NVIDIA|GeForce|RTX|Radeon (RX|Pro)|Apple GPU/i.test(gpu);
   if(q){t=q[1];why.push('forced by the address')}
+  else if(VX.SAVE){t='light';why.push('a phone or small touch screen')}
   else{var kept=null;try{kept=sessionStorage.getItem('vdm-tier')}catch(e){}
     if(/^(full|balanced|light)$/.test(kept||'')){t=kept;why.push('remembered for this visit')}
     else{
@@ -53,6 +59,30 @@ VX.ok=true;VX.renderer=renderer;
   VX.TIER=t;VX.TIER0=t;VX.tierWhy=why.join('; ');VX.gpuName=gpu;
   if(t==='light')VX.LITE=true;
   VX.tierSet(t)})();
+/* VDM: phones: once the graphics card has a shape or a picture, the page's own copy of it is dead weight (it was several hundred MB).
+   VX.freeGeo(geometry), VX.freeObj(object and all under it), VX.freeTex(data texture): let that copy go, now if it is already on
+   the card, else as soon as it gets there. Only fixed data of 8 KB and more (small shapes are shared between tiles); anything marked as
+   changing (DynamicDrawUsage) is left alone. All three do nothing when VX.SAVE is off. After this a lost graphics context
+   cannot be refilled from the page: app/engine/core-guide.js reloads instead. */
+var dropArr=function(a){if(a.array&&a.array.length)a.array=new a.array.constructor(0)};
+if(VX.SAVE){var onUp=function(){if(this._cb)this._cb();this._up=true;if(this._free)dropArr(this)}; // three.js calls attribute.onUploadCallback() once the data is on the card; it sets an empty one on every attribute it makes, kept here as _cb
+  Object.defineProperty(THREE.BufferAttribute.prototype,'onUploadCallback',{configurable:true,get:function(){return onUp},set:function(f){this._cb=f}})}
+VX.freeGeo=function(g){if(!VX.SAVE||!g||!g.attributes)return;if(!g.boundingSphere&&g.attributes.position)g.computeBoundingSphere();
+  Object.keys(g.attributes).map(function(k){return g.attributes[k]}).concat(g.index?[g.index]:[]).forEach(function(a){
+    if(!a.isBufferAttribute||a.usage!==THREE.StaticDrawUsage||!a.array||a.array.byteLength<8192)return;a._free=true;if(a._up)dropArr(a)})};
+VX.freeObj=function(o){if(VX.SAVE&&o&&o.traverse)o.traverse(function(x){if(x.geometry)VX.freeGeo(x.geometry)})};
+VX.freeTex=function(t){if(!VX.SAVE||!t||!t.isDataTexture)return;t.onUpdate=function(){t.onUpdate=null;t.image={data:null,width:t.image.width,height:t.image.height}}};
+/* one picture on the graphics card for one canvas: the Guide's materials each hold a copy of the same light map (three.js copies
+   a texture when it copies a material's settings), and every copy was sent to the card again */
+VX.shareTex=function(root){if(!VX.SAVE)return;var by=new Map();if(VX.ground)[VX.ground.lm,VX.ground.ao].forEach(function(t){if(t&&t.isTexture)by.set(t.image,[t])});root.traverse(function(o){(Array.isArray(o.material)?o.material:o.material?[o.material]:[]).forEach(function(m){if(!m.uniforms)return;
+  Object.keys(m.uniforms).forEach(function(k){var u=m.uniforms[k],t=u&&u.value;if(!t||!t.isCanvasTexture||!t.image)return;var L=by.get(t.image);if(!L)by.set(t.image,L=[]);
+    for(var i=0;i<L.length;i++){var s=L[i];if(s===t)return;if(s.wrapS===t.wrapS&&s.wrapT===t.wrapT&&s.minFilter===t.minFilter&&s.magFilter===t.magFilter&&s.anisotropy===t.anisotropy&&s.format===t.format&&s.type===t.type&&s.encoding===t.encoding&&s.flipY===t.flipY&&s.generateMipmaps===t.generateMipmaps){u.value=s;return}}
+    L.push(t)})})})};
+/* the Guide's painted pictures (sign atlas, window rows, light map, roofs) are finished when the scene is: once on the card, the
+   page's canvas goes (4 bytes a pixel, about 45 MB in all). A canvas that two different textures still read stays */
+VX.freeCanvases=function(root){if(!VX.SAVE)return;var by=new Map();function see(t){if(t&&t.isCanvasTexture&&t.image&&t.image.getContext){var S=by.get(t.image);if(!S)by.set(t.image,S=new Set());S.add(t)}}
+  root.traverse(function(o){(Array.isArray(o.material)?o.material:o.material?[o.material]:[]).forEach(function(m){for(var k in m)if(m[k]&&m[k].isTexture)see(m[k]);[m.uniforms,m.userData&&m.userData.u].forEach(function(u){if(u)for(var k in u)if(u[k])see(u[k].value)})})});
+  by.forEach(function(S,c){if(S.size!==1||c.width*c.height<65536)return;S.forEach(function(t){t.onUpdate=function(){t.onUpdate=null;t.image={width:c.width,height:c.height};c.width=c.height=1}})})};
 renderer.setClearColor(0x05060a,1);
 var camera=VX.camera=new THREE.PerspectiveCamera(34,1,10,90000);
 VX.W=window.innerWidth;VX.H=window.innerHeight;VX.mode='strip';
