@@ -587,7 +587,7 @@
     note.innerHTML = 'The 3D map needs a newer device or browser, so this is a still picture of it. <a href="' + new URL('../dashboard/', SRC_CG).href + '" style="color:#ffd9a8">Open the Project Dashboard</a>';
     document.body.appendChild(box); document.body.appendChild(note);
     if (flatUI(fr, TL, BR)) return;   // the interface runs on the picture: its own dots, menu, search and project panel
-    fetch(new URL('../data/projects.json?v=1223010053', SRC_CG).href).then(function (r) { return r.json(); }).then(function (d) {
+    fetch(new URL('../data/projects.json?v=1223014131', SRC_CG).href).then(function (r) { return r.json(); }).then(function (d) {
       (d.features || []).forEach(function (f) { var c = f.geometry && f.geometry.coordinates, p = f.properties || {}; if (!c) return;
         var x = (c[0] - TL[0]) / (BR[0] - TL[0]), y = (TL[1] - c[1]) / (TL[1] - BR[1]); if (x < 0 || x > 1 || y < 0 || y > 1) return;
         var a = document.createElement('a'); a.href = new URL('../dashboard/?q=' + encodeURIComponent(p.name || ''), SRC_CG).href; a.title = p.name || '';
@@ -617,7 +617,8 @@
     ['jumpTo', 'flyTo', 'easeTo', 'fitBounds', 'stop', 'resize', 'triggerRepaint', 'setPadding', 'on', 'off', 'once', 'addControl', 'removeControl'].forEach(function (k) { map[k] = noop; });
     map.getCenter = function () { return { lng: -115.1398, lat: 36.1699, toArray: function () { return [-115.1398, 36.1699]; } }; };
     map.getZoom = function () { return 10; }; map.getPitch = function () { return 0; }; map.getBearing = function () { return 0; };
-    map.getContainer = map.getCanvas = function () { return fr; }; map.isMoving = function () { return false; };
+    map.getContainer = map.getCanvas = function () { return fr.parentNode; };   // the window-sized box, which the camera above is fitted to; the picture itself is larger than the window, and gave dots stretched away from their places
+    map.isMoving = function () { return false; };
     map.cameraForBounds = function () { return null; }; map.unproject = function () { return null; };
     map.project = function (p) { var q = Array.isArray(p) ? p : [p.lng, p.lat], v = new T3.Vector3((q[0] - LON0) * KX, 0, -(q[1] - LAT0) * KY).project(cam);
       return { x: (v.x * 0.5 + 0.5) * window.innerWidth, y: (-v.y * 0.5 + 0.5) * window.innerHeight }; };

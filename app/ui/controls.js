@@ -509,7 +509,7 @@
     if (on || !VS.dev()) return;
     var dash = document.querySelector('#vdm-ui .vdm-dash'); if (!dash) return;
     on = true; ctx = S.ctx;
-    if (!link) { link = document.createElement('link'); link.rel = 'stylesheet'; link.href = new URL('controls.css?v=1223010053', HERE).href; }
+    if (!link) { link = document.createElement('link'); link.rel = 'stylesheet'; link.href = new URL('controls.css?v=1223014131', HERE).href; }
     document.head.appendChild(link);
     btn = document.createElement('button'); btn.type = 'button'; btn.className = 'vdm-appr sc-open-b'; btn.setAttribute('aria-expanded', 'false'); btn.innerHTML = '<span>Site controls</span><span class="vdm-appr-n" aria-hidden="true" hidden></span>';
     btn.addEventListener('click', function () { if (open) hide(); else show(); });
