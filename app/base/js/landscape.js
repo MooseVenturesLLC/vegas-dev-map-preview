@@ -786,7 +786,11 @@ function* steps(data,opts){
     stats.airportBlocks=BLK.filter(function(b){return !b.gone}).length})();}
   // concourse glazing: a lit band of curtain wall round every terminal and pier in the box (one draw)
   if(ON('airport')){(function(){var P=[],Q=[],I=[];
-    (data.buildings||[]).forEach(function(b){if(!b||!b.p||b.p.length<3)return;if(b.place&&b.place!=='airport')return;var c=b.p[0];if(!(b.place==='airport'||inRing(c[0],c[1],AIRPORT)))return;var h=+b.h||10;if(h<7||Math.abs(ringArea(b.p))<1200)return;
+    (data.buildings||[]).forEach(function(b){if(!b||!b.p||b.p.length<3)return;if(b.place&&b.place!=='airport')return;var c=b.p[0];if(!(b.place==='airport'||inRing(c[0],c[1],AIRPORT)))return;
+      // VDM (2026-12-24): the ring is far wider than the airport. Not airport buildings, so no glass, unless the data marks them airport: the hotels, motels
+      // and shops between Tropicana Avenue and the airfield, those along Paradise Road, and those along the Boulevard (the Pinball Hall of Fame among them)
+      if(b.place!=='airport'&&((c[0]<800&&c[1]>-2200)||(c[0]>1900&&c[1]>-2000)||c[0]<130))return;
+      var h=+b.h||10;if(h<7||Math.abs(ringArea(b.p))<1200)return;
       var ccw=ringArea(b.p)>0,y0=Math.min(3.4,h*.32),y1=Math.min(h-2.2,y0+2.8),u=0;
       edges(b.p,true,function(A,tx,ty,l){var nx=(ccw?ty:-ty)*.3,ny=(ccw?-tx:tx)*.3,o=P.length/3,B=[A[0]+tx*l,A[1]+ty*l];
         [[A,y0,u,0],[B,y0,u+l,0],[B,y1,u+l,1],[A,y1,u,1]].forEach(function(v){P.push(v[0][0]+nx,v[1],-(v[0][1]+ny));Q.push(v[2],v[3])});I.push(o,o+1,o+2,o,o+2,o+3);u+=l})});

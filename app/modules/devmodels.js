@@ -14,7 +14,7 @@
   var LON0 = -115.1725, LAT0 = 36.115, KX = 89900, KY = 111000;
   var REPLACES = { '1483': 'hard-rock-site', '1979': 'ballpark-site' };   // the Guide's plain site models that a development model stands in for
   var MAN = [];
-  try { var x = new XMLHttpRequest(); x.open('GET', HERE + 'models/manifest.json?v=1224004621', false); x.send(); MAN = JSON.parse(x.responseText); }
+  try { var x = new XMLHttpRequest(); x.open('GET', HERE + 'models/manifest.json?v=1224102907', false); x.send(); MAN = JSON.parse(x.responseText); }
   catch (e) { console.error('devmodels: no manifest: ' + e.message); }
   var BY = {}; MAN.forEach(function (m) { BY[m.id] = m; var o = m.offset || [0, 0]; m.clng = m.lng + o[0] / 89900; m.clat = m.lat + o[1] / 111000;   /* where the model really stands: the clearing follows it */
     m.gx = (m.clng - LON0) * KX; m.gy = (m.clat - LAT0) * KY; });
@@ -63,7 +63,8 @@
      but each light was put down by a fixed rule from one wall: so far out from it, so high over the block's foot, at such a step along it.
      A light is the block's own only when it answers to that rule on one of the block's own walls, to the centimetre across and up; a
      neighbour's light on a shared wall lies on the other side of it, a street or car park lamp answers to none. The shop's sign on a post
-     at the kerb belongs to the street and stays. The pools of light on the ground are painted into the ground's map and stay too.
+     at the kerb goes only for a landmark (take's more.kerb): strip.js writes on it the wall it was made for (wx, wy) and the block's number
+     (ws), and its thin post is left out while the lamp is marked off. For a project's block it stays. The pools of light on the ground are painted into the ground's map and stay too.
      If strip.js ever changes these rules, a light that no longer answers simply stays. */
   function wallsOf(m, tri) {   // the walls as drawn, one for each pair of triangles: the first of the pair has two corners at the foot
     var A = m.geometry.attributes, P = A.position.array, N = A.normal.array, I = A.aInfo.array, M = A.aMisc.array, out = [];
@@ -72,9 +73,10 @@
       foot.sort(function (a, b) { return M[a * 3] - M[b * 3]; }); var a = foot[0], c = foot[1], x = P[a * 3], y = -P[a * 3 + 2], dx = P[c * 3] - x, dy = -P[c * 3 + 2] - y, l = Math.hypot(dx, dy); if (l < 0.05) return;
       out.push({ x: x, y: y, tx: dx / l, ty: dy / l, nx: N[v * 3], ny: -N[v * 3 + 2], l: l, u: M[a * 3], kind: I[v * 4 + 1] }); });   // u: metres round the block to the wall's start
     return out; }
-  function lightOf(p, b, walls) {
+  function lightOf(p, b, walls, kerb) {
     var H = b.top - b.base, up = p.z - b.base; function at(a, c, e) { return Math.abs(a - c) < (e || 0.01); }
-    for (var i = 0; i < walls.length; i++) { var w = walls[i], rx = p.x - w.x, ry = p.y - w.y, s = rx * w.tx + ry * w.ty, d = rx * w.nx + ry * w.ny, q, r;
+    for (var i = 0; i < walls.length; i++) { var w = walls[i]; if (kerb && at(p.wx, w.x + w.tx * w.l / 2, 0.05) && at(p.wy, w.y + w.ty * w.l / 2, 0.05)) return 'kerb sign';
+      var rx = p.x - w.x, ry = p.y - w.y, s = rx * w.tx + ry * w.ty, d = rx * w.nx + ry * w.ny, q, r;
       if (d < 0 || d > 18 || s < -7 || s > w.l + 7) continue;
       if (p.k === 7 && at(d, 0.35) && s > 1.9 && s < w.l - 1.9 && at(up, Math.min(H - 0.8, w.kind === 5 ? 6 : 4.2))) {   // a lamp on the wall, one every 24 or 30 m round the block
         q = w.kind === 5 ? 24 : 30; r = (b.seed * q + w.u + s) % q; if (Math.min(r, q - r) < 0.3) return 'wall lamp'; }
@@ -85,13 +87,33 @@
       if (p.k === 10 && at(p.z, 5) && (at(d, 11) || at(d, 17)) && at((s - w.l / 2) / 6, Math.max(-1, Math.min(1, Math.round((s - w.l / 2) / 6))), 0.005)) return 'fuel canopy lamp'; }
     return null; }
 
-  VDM.box = { by: {}, all: [],
-    take: function (ctx, name, drop, drawn) {
+  /* A street palm or tree of the Strip that hides a landmark's real sign: only one its entry names outright ("palms": [[lng, lat], ...],
+     the nearest plant within 3 m of each point), gone while the landmark is drawn. A phone plants fewer, at other places: a point may find none there. js/landscape.js draws a plant four ways: its
+     shadow, its far picture and its cast shadow from one fixed list, and its near shape from a short list it fills again only when the
+     camera has moved. A plant of height and width 0 is drawn by none of them. */
+  function plantsOf(ctx, name, palms) {
+    var S = window.VX.strip.scene, land = S.getObjectByName('landscape'), V = land ? land.children.filter(function (m) { return m.isMesh && /^veg-/.test(m.name) && m.geometry.attributes.iA; }) : [];
+    var still = V.filter(function (m) { return /^veg-(shadows|sprites|casters)$/.test(m.name); }), near = V.filter(function (m) { return /^veg-(fan|date|tree|pine)$/.test(m.name); }), found = [];
+    if (!still.length) throw new Error('the Strip\'s plants were not found');
+    var A = still[0].geometry.attributes.iA.array, n = A.length / 4;
+    palms.slice(0, 40).forEach(function (q) { if (!q || !isFinite(+q[0]) || !isFinite(+q[1])) return; var w = ctx.geo.toWorld(+q[0], +q[1]), best = -1, bd = 3;
+      for (var i = 0; i < n; i++) { var d = Math.hypot(A[i * 4] - w.x, A[i * 4 + 1] + w.z); if (d < bd) { bd = d; best = i; } }
+      if (best < 0) { if (!window.VX.LITE) console.warn('box: ' + name + ': no palm or tree of the Strip at ' + JSON.stringify(q)); return; }
+      found.push({ i: best, x: A[best * 4], y: A[best * 4 + 1], h: A[best * 4 + 2], r: A[best * 4 + 3], off: false }); });
+    function dress(at) { var a = at.array, c = a.length / 4; for (var j = 0; j < c; j++) for (var f = 0; f < found.length; f++) { var p = found[f]; if (a[j * 4] !== p.x || a[j * 4 + 1] !== p.y) continue; a[j * 4 + 2] = p.off ? 0 : p.h; a[j * 4 + 3] = p.off ? 0 : p.r; } }
+    if (found.length) near.forEach(function (m) { var at = m.geometry.attributes.iA, up = Object.getOwnPropertyDescriptor(at, 'needsUpdate');   // each time the short list is filled, before it is sent
+      Object.defineProperty(at, 'needsUpdate', { configurable: true, set: function (v) { if (v !== true) return; dress(this); if (up && up.set) up.set.call(this, v); else this.version++; } }); });
+    return { n: found.length, set: function (off) { found.forEach(function (p) { p.off = off; A[p.i * 4 + 2] = off ? 0 : p.h; A[p.i * 4 + 3] = off ? 0 : p.r; }); still.concat(near).forEach(function (m) { m.geometry.attributes.iA.needsUpdate = true; }); } }; }
+
+  VDM.box = { by: {}, all: [], plants: [],
+    /* more (landmarks only): kerb: the made-up signs at the kerb go with the blocks too; palms: see plantsOf */
+    take: function (ctx, name, drop, drawn, more) {
       var B = this; if (!VDM.boxBlocks) throw new Error('the Strip\'s data was not seen');
       (Array.isArray(drop) ? drop : []).forEach(function (q) {
         var w = q && isFinite(+q[0]) && isFinite(+q[1]) ? ctx.geo.toWorld(+q[0], +q[1]) : null, L = w ? VDM.boxBlocks(w.x, -w.z) : [];
         if (!L.length) console.warn('box: ' + name + ': no plain block to replace at ' + JSON.stringify(q));
-        L.forEach(function (b) { var k = B.by[b.i]; if (!k) { k = B.by[b.i] = { b: b, name: name, owners: [], meshes: [], cut: false, show: true }; B.all.push(k); } k.owners.push(drawn); }); }); },
+        L.forEach(function (b) { var k = B.by[b.i]; if (!k) { k = B.by[b.i] = { b: b, name: name, owners: [], meshes: [], cut: false, show: true }; B.all.push(k); } k.owners.push(drawn); if (more && more.kerb) k.kerb = true; }); });
+      if (more && more.palms && more.palms.length) { try { var P = plantsOf(ctx, name, more.palms); if (P.n) B.plants.push({ name: name, drawn: drawn, off: false, set: P.set }); } catch (e) { console.warn('box: ' + name + ': the palms it names stay: ' + (e && e.message || e)); } } },
     cut: function (ctx, save) {
       var B = this, T = ctx.THREE, S = window.VX.strip.scene, todo = B.all.filter(function (k) { return !k.cut; }), cuts = []; if (!todo.length) return;
       var src = S.children.filter(function (m) { var A = m.isMesh && m.name === 'context' && m.geometry.attributes; return A && A.position && A.aInfo && A.aMisc; });
@@ -127,10 +149,10 @@
       if (n !== L.length || names.some(function (k) { return A[k].array.length !== n * A[k].itemSize; })) throw new Error('the list of lamps and the lamps drawn do not agree');
       var gone = new Uint8Array(n);
       blocks.forEach(function (k) { var b = k.b, W = walls[b.i], ix = []; k.lights = []; if (!W || !W.length) return;
-        for (var i = 0; i < n; i++) { var p = L[i]; if (gone[i] || p.k < 7 || p.x < b.x0 - 18 || p.x > b.x1 + 18 || p.y < b.y0 - 18 || p.y > b.y1 + 18) continue;
-          var what = lightOf(p, b, W); if (!what) continue;
+        for (var i = 0; i < n; i++) { var p = L[i], kerb = !!k.kerb && p.ws === b.seed; if (gone[i] || p.k < 7 || !kerb && (p.x < b.x0 - 18 || p.x > b.x1 + 18 || p.y < b.y0 - 18 || p.y > b.y1 + 18)) continue;
+          var what = lightOf(p, b, W, kerb); if (!what) continue;
           if (P[i * 3] !== Math.fround(p.x) || P[i * 3 + 1] !== Math.fround(p.z) || P[i * 3 + 2] !== Math.fround(-p.y)) throw new Error('the list of lamps and the lamps drawn do not agree');
-          gone[i] = 1; ix.push(i); k.lights.push([what, +p.x.toFixed(1), +p.y.toFixed(1), +p.z.toFixed(1)]); }
+          gone[i] = 1; ix.push(i); if (what === 'kerb sign') (k.posts = k.posts || []).push(p); k.lights.push([what, +p.x.toFixed(1), +p.y.toFixed(1), +p.z.toFixed(1)]); }
         if (ix.length) { own[b.i] = ix; some = true; } });
       if (!some) return;
       if (!g0.boundingSphere) g0.computeBoundingSphere();
@@ -143,7 +165,10 @@
       pts.forEach(function (q) { S.add(q[1]); q[0].meshes.push(q[1]); }); },
     swap: function (ctx) {
       for (var i = 0; i < this.all.length; i++) { var k = this.all[i], show = !k.owners.some(function (f) { return f(); });
-        if (k.show === show) continue; k.show = show; k.meshes.forEach(function (m) { m.visible = show; }); if (ctx.sunDirty) ctx.sunDirty(); ctx.requestFrame(); } } };
+        if (k.show === show) continue; k.show = show; k.meshes.forEach(function (m) { m.visible = show; });
+        if (k.posts) { k.posts.forEach(function (p) { p.off = !show; }); if (window.VX.strip.polesAgain) window.VX.strip.polesAgain(); }
+        if (ctx.sunDirty) ctx.sunDirty(); ctx.requestFrame(); }
+      for (var j = 0; j < this.plants.length; j++) { var e = this.plants[j], off = !!e.drawn(); if (e.off === off) continue; e.off = off; e.set(off); if (ctx.sunDirty) ctx.sunDirty(); ctx.requestFrame(); } } };
 
   /* phones: the model stands: the names layer reads its outline from its shape, then the page's own copy of the shape can go */
   function slim(it, r) { if (VDM.modelOutline) { try { VDM.modelOutline(it.m.id); } catch (e) { console.warn('devmodels: outline of ' + it.m.id + ': ' + e.message); } } window.VX.freeObj(r.group); }
@@ -173,7 +198,7 @@
       var self = this, VM = window.VDMModels, id = it.m.id; it.state = 2; this.loading++;
       function done() { self.loading--; self.build(it); }
       if (VM.has(id)) { done(); return; }
-      var s = document.createElement('script'); s.src = HERE + 'models/' + VM.file(id) + '?v=1224004621'; s.onload = done; s.onerror = function () { self.loading--; it.state = 9; console.warn('devmodels: no file for ' + id); }; document.head.appendChild(s);
+      var s = document.createElement('script'); s.src = HERE + 'models/' + VM.file(id) + '?v=1224102907'; s.onload = done; s.onerror = function () { self.loading--; it.state = 9; console.warn('devmodels: no file for ' + id); }; document.head.appendChild(s);
     },
     build: function (it) {
       var ctx = this.ctx, m = it.m, again = !!it.masked, r = window.VDMModels.build(m.id, { id: m.id, name: m.name, category: m.category, status: m.status, description: m.description });

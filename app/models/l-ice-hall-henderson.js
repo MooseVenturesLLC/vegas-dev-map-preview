@@ -12,7 +12,7 @@ VDMModels.define('L-ice-hall-henderson', {
   lng: -114.982303, lat: 36.031778,
   clear: 0, rot: 0, drape: false,
   note: 'The Water Street front, the corner with its copper band and stairs, the first part of the Atlantic Avenue side and the south entrance after pictures by the makers of its metal panels, measured by us. The two back sides are plain and the machines on the roof are assumed: no picture shows them. ' +
-    'The team crests and house numbers are left off. Outline is open map data.',
+    'The signs are drawn larger than life so that they can be read; the house numbers are left off. Outline is open map data.',
   build: function (K, info) {
     var R = K.begin(info, { color: '#ffe9cc', material: { stone: '#8f8a82', glass: '#222a30', coat: .2, light: '#ffe2b8' } });
     var P = R.L.paint, i, j, k;
@@ -170,7 +170,62 @@ for (m = 1; m < 4; m++) bar([a[0], a[1], a[2] + h * m / 4], [b[0], b[1], b[2] + 
     /* 9. machines on the roof: assumed, no picture shows the roof */
     [[14, 14, 5, 2.4, 1.9], [24, 16, 3, 2.2, 1.6], [38, 12, 5.5, 2.4, 2], [50, 15, 3, 2.2, 1.5], [64, 13, 5.5, 2.4, 2], [80, 17, 4, 2.4, 1.7], [30, 41, 3, 2.2, 1.5], [62, 43, 3, 2.2, 1.5], [18, 62, 5, 2.4, 1.9], [44, 66, 7.5, 3, 2.3], [56, 66, 7.5, 3, 2.3], [78, 63, 4, 2.4, 1.7]].forEach(function (q) { var p = T(q[0], q[1]); R.asRoof(function () { R.box(p[0], p[1], ROOF + B, q[2], q[3], q[4], Math.atan2(EU[1], EU[0]), UNIT, UNITT); }); });
 
-    /* 10. the name on the copper (AMERICA FIRST CENTER / IN HENDERSON) is left off: on the map it is only specks */
+    /* 10. the signs with the new name, all after mb1 (August 2023), those on the copper seen the same in a free picture of 3 September 2026: on the copper toward Water Street, on the concrete toward Atlantic Avenue, and the crest on the tower */
+    /* ---- sign letters: even bands along lines, in a box one wide and one high, drawn as shapes so that they stay sharp close up. A glyph is [width in cap heights (0: one stroke), line, line ...]; a line that ends on the edge of its box is made half a stroke longer; ['f', x] is an upright with spread ends, ['p', points] a filled shape */
+    function aq(cx, cy, rx, ry, a0, a1, n) { var o = [], q, w; for (q = 0; q <= n; q++) { w = (a0 + (a1 - a0) * q / n) * Math.PI / 180; o.push([cx + rx * Math.cos(w), cy + ry * Math.sin(w)]); } return o; }
+    function band(f, l, t, n, L, x0, x1) { l = l.filter(function (p, q) { return !q || Math.hypot(p[0] - l[q - 1][0], p[1] - l[q - 1][1]) > .004; }); var N = l.length - 1, cl = N > 2 && Math.hypot(l[0][0] - l[N][0], l[0][1] - l[N][1]) < 1e-6, e = [], q; function d(a, b) { var h = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / h, (b[1] - a[1]) / h]; }
+      for (q = 0; q <= N; q++) { var p = l[q], a = q ? d(l[q - 1], p) : cl ? d(l[N - 1], p) : null, b = q < N ? d(p, l[q + 1]) : cl ? d(p, l[1]) : null, s = 0; if (!a) { a = b; s = x0 ? -t / 2 : 0; } if (!b) { b = a; s = x1 ? t / 2 : 0; } var x = -a[1] - b[1], y = a[0] + b[0], h = Math.hypot(x, y); if (h < .01) { x = -a[1]; y = a[0]; h = 1; } x /= h; y /= h; var w = t / 2 / Math.max(.5, y * a[0] - x * a[1]), P0 = [p[0] + a[0] * s, p[1] + a[1] * s]; e.push([[P0[0] + x * w, P0[1] + y * w], [P0[0] - x * w, P0[1] - y * w]]); }
+      for (q = 0; q < N; q++) poly(f, [e[q][0], e[q][1], e[q + 1][1], e[q + 1][0]], n, L); }
+    // one word (or two) with its middle at c, its foot at z, letters H high, strokes t thick; o.w: the whole width, o.gap: space between letters in cap heights, o.rim: paint of a thicker copy behind, o.small: height of all but the first letter of a word
+    function word(f, tx, c, z, H, t, n, L, G, o) { o = o || {}; var h = H, g = o.gap == null ? .16 : o.gap, W = 0, k, ch = tx.split(''), sm = ch.map(function (a, i) { return o.small && i && ch[i - 1] !== ' ' ? o.small : 1; }), wd = ch.map(function (a, i) { return a === ' ' ? .3 : (G[a][0] * sm[i] || t / h); }); wd.forEach(function (a) { W += a + g; }); W = (W - g) * h; k = o.w ? o.w / W : 1; var x = c - W * k / 2;
+      ch.forEach(function (a, i) { var w = wd[i] * H * k, h = H * sm[i]; if (a !== ' ') { if (!G[a][0]) { x += (w - t) / 2; } G[a].slice(1).forEach(function (s) { var m = function (p) { return [x + t / 2 + p[0] * (Math.max(w, t) - t), z + t / 2 + p[1] * (h - t)]; }, r = t / 2;
+          if (s[0] === 'f') { var u = m([s[1], 0])[0], v = [[0, 1.45], [.13, 1], [.87, 1], [1, 1.45]], j; for (j = 0; j < 3; j++) poly(f, [[u - r * v[j][1], z + h * v[j][0]], [u + r * v[j][1], z + h * v[j][0]], [u + r * v[j + 1][1], z + h * v[j + 1][0]], [u - r * v[j + 1][1], z + h * v[j + 1][0]]], n, L); }
+          else if (s[0] === 'p') poly(f, s[1].map(m), n, L);
+          else { var E = function (p) { return p[0] === 0 || p[0] === 1 || p[1] === 0 || p[1] === 1 || p[1] === .72; }; var e0 = E(s[0]), e1 = E(s[s.length - 1]); if (o.rim) band(f, s.map(m), t + .16, n - .1, o.rim, e0, e1); band(f, s.map(m), t, n, L, e0, e1); } }); if (!G[a][0]) x -= (w - t) / 2; } x += w + g * H * k; }); }
+    var SANS = { A: [.92, [[0, 0], [.45, 1], [.55, 1], [1, 0]], [[.17, .3], [.83, .3]]],
+      M: [1.04, [[0, 0], [0, 1]], [[1, 0], [1, 1]], [[.03, .97], [.47, .28], [.53, .28], [.97, .97]]],
+      E: [.66, [[1, 1], [0, 1], [0, 0], [1, 0]], [[0, .5], [.86, .5]]],
+      R: [.74, [[0, 0], [0, 1], [.5, 1]].concat(aq(.5, .73, .5, .27, 90, -90, 7), [[0, .46]]), [[.48, .46], [1, 0]]],
+      I: [0, [[.5, 0], [.5, 1]]],
+      C: [.78, aq(.6, .5, .6, .5, 48, 312, 12)],
+      F: [.62, [[1, 1], [0, 1], [0, 0]], [[0, .48], [.84, .48]]],
+      S: [.66, aq(.5, .745, .46, .255, 38, 270, 8).concat(aq(.5, .245, .5, .245, 90, -142, 8))],
+      T: [.74, [[0, 1], [1, 1]], [[.5, 0], [.5, 1]]],
+      N: [.82, [[0, 0], [0, 1]], [[1, 0], [1, 1]], [[.02, .97], [.98, .03]]],
+      H: [.8, [[0, 0], [0, 1]], [[1, 0], [1, 1]], [[0, .5], [1, .5]]],
+      D: [.84, [[0, 1], [0, 0], [.4, 0]].concat(aq(.4, .5, .6, .5, -90, 90, 8), [[0, 1]])],
+      O: [1, aq(.5, .5, .5, .5, 0, 360, 16)],
+      K: [.84, [[0, 0], [0, 1]], [[1, 1], [.06, .42]], [[.32, .58], [1, 0]]],
+      Z: [.74, [[0, 1], [1, 1], [0, 0], [1, 0]]],
+      V: [.92, [[0, 1], [.46, 0], [.54, 0], [1, 1]]],
+      w: [3.7, [[0, .6], [.3, .58], [.34, .02], [.48, 1], [.58, .9], [.565, .15], [.6, .02], [.635, .05], [.655, .57], [1, .62]], [[.68, .25], [.965, .28]], [[.03, .3], [.27, .3]]] };
+    var SW = P('#d2cfc7', .28, '#fff4e4'), SB = P('#1b1c1f', .01), NAVY = P('#1a2438', .02), SLV = P('#a4a8ac', .06), PLATE = P('#2b2e34', .02), GOLD = P('#8d7a4c', .06), GOLDP = P('#a39a76', .06);
+    // fw: Water Street with a running to the viewer's right from the tower's edge
+    function fw(a, m) { return FW(U1 - a, m); }
+    function shield(f, c, z, w, h, g, m, L) { poly(f, [[-.5, 1], [-.5, .25], [-.3, .115], [0, 0], [.3, .115], [.5, .25], [.5, 1]].map(function (p) { return [c + p[0] * (w - 2 * g), z + g + p[1] * (h - 2 * g)]; }), m, L); }
+    // a crest c: middle, z: its point, w wide, h high to the shoulders; kind 0 the horse head on a shield, kind 1 the gold helmet with the dark V
+    function crest(f, c, z, w, h, m, kind, back) {
+      function put(l, d, L) { l.forEach(function (p) { poly(f, p.map(function (q) { return [c + (q[0] - .5) * w, z + q[1] * h]; }), m + d, L); }); }
+      function both(l) { return l.concat(l.map(function (p) { return p.map(function (q) { return [1 - q[0], q[1]]; }); })); }
+      shield(f, c, z, w, h, 0, m, kind ? GOLDP : SLV); shield(f, c, z, w, h, w * .06, m + .05, back);
+      if (kind) { put([[[.5, .95], [.24, .84], [.16, .6], [.5, .52]], [[.16, .62], [.5, .54], [.24, .56]], [[.16, .6], [.24, .56], [.45, .14], [.36, .2], [.18, .34]], [[.76, .56], [.84, .6], [.82, .34], [.64, .2], [.55, .14]], [[.35, .555], [.65, .555], [.5, .3]]], .1, GOLD); put([[[.5, .95], [.76, .84], [.84, .6], [.5, .52]]], .1, SLV); return; }
+      // ears over the shield's edge, brow, cheeks and nose in halves, the dark forelock between, the chin below
+      put(both([[[.3, .82], [.17, 1.06], [.4, .99]]]), .1, SLV); put([[[.79, 1.0], [.8, 1.15], [.58, 1.0]]], .1, SLV);
+      put(both([[[.5, .92], [.36, .92], [.27, .8], [.24, .68], [.5, .66]], [[.5, .67], [.24, .68], [.29, .5], [.35, .4], [.5, .4]], [[.35, .4], [.37, .24], [.44, .24], [.44, .55]], [[.5, .24], [.4, .22], [.4, .17], [.5, .11]]]), .1, SLV);
+      put([[[.43, .66], [.57, .66], [.57, 1], [.5, 1.08], [.43, 1]], [[.44, .52], [.56, .52], [.55, .24], [.45, .24]]], .14, back); }
+    // on the copper: name 13.4 m wide and 1.12 high (real 11.1 by .56), crests 1.5 times life
+    word(fw, 'AMERICA FIRST CENTER', 9.45, 11.3, 1.12, .23, n + .22, SW, SANS, { w: 13.4, gap: .13, rim: SB }); word(fw, 'IN HENDERSON', 9.45, 10.62, .5, .1, n + .16, SW, SANS, { w: 8.4, gap: .4 }); word(fw, 'w', 9.45, 12.58, .72, .13, n + .16, SW, SANS, { w: 4.6 });
+    crest(fw, 1.4, 10.62, 2.1, 2.62, n + .1, 1, SB); crest(fw, 17.5, 10.62, 2.1, 2.4, n + .1, 0, NAVY);
+    // on the concrete: 1.4 times life
+    word(FA, 'AMERICA FIRST CENTER', 41.2, 9.75, 1.42, .28, .22, SW, SANS, { w: 21, gap: .13, rim: SB }); word(FA, 'IN HENDERSON', 41.2, 8.74, .66, .13, .16, SW, SANS, { w: 13, gap: .4 }); word(FA, 'w', 41.2, 11.5, .95, .16, .16, SW, SANS, { w: 6.2 });
+    crest(FA, 28.8, 8.9, 2.8, 3.4, .05, 1, SB); crest(FA, 53.6, 8.9, 2.8, 3.3, .05, 0, NAVY);
+    // the large crest on the tower, life size
+    crest(fw, -5.05, 3.8, 5.5, 6.4, W + .12, 0, PLATE);
+
+    // the restaurant over the balcony, after the free picture of 3 September 2026: real name 9.3 m wide, drawn 1.35 times life; its small second line (Pizza Grill Pub) is left off
+    var RED = P('#7d241c', .14, '#c04030'), YEL = P('#a8832c', .08);
+    word(fw, 'MAC', -26.55, 8.35, 1.4, .26, .16, RED, SANS, { w: 3.1, small: .8, gap: .14 }); word(fw, 'KENZIE', -22.4, 8.35, 1.4, .26, .16, RED, SANS, { w: 4.9, small: .8, gap: .14 }); word(fw, 'RIVER', -17.35, 8.35, 1.4, .26, .16, RED, SANS, { w: 4.3, small: .8, gap: .14 });
+    on(fw, -30.6, -28.5, 8.05, 10.1, .1, SB); on(fw, -30.5, -28.6, 8.15, 10, .14, YEL); poly(fw, aq(-29.55, 9.05, .78, .5, 0, 330, 11), .18, P('#26352c', .02)); poly(fw, aq(-29.5, 8.95, .3, .34, 0, 315, 7), .22, P('#8c2018', .04));
 
     var res = R.finish();
     // small boxes on the middles of the map's own two blocks and of a sliver at the edge of a map sheet: they go, the ground stays

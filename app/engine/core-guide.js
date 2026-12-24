@@ -333,11 +333,19 @@
     function LngLat(lng, lat) { return { lng: lng, lat: lat, toArray: function () { return [lng, lat]; } }; }
     function pad(p) { p = p == null ? 0 : p; return typeof p === 'number' ? { top: p, bottom: p, left: p, right: p } : { top: p.top || 0, bottom: p.bottom || 0, left: p.left || 0, right: p.right || 0 }; }
     function curBearing() { return wrap((C.AZ + C.curYaw()) / D2R); }
+    /* the closest a move may end. Today's rig.minD, always, without the switch &near= (app/base/js/app.js). With it, closer only when the
+       visitor's own zoom asks: the + button (`own`), a #v= address, a turn or a pan that keeps the distance, and the way back to where
+       the visitor was. A project, a place button or a searched place never comes closer than today. */
+    function least(o, w, own) {
+      if (!C.near) return rig.minD;
+      var U = window.VDMUI, open = !!(U && U.selected && U.selected());
+      return own || o.near || o.zoom == null || (o.pitch != null && !open) ? Math.min(C.minAt(w.x, w.z), rig.tdist || rig.dist) : rig.minD;
+    }
     /* the rig state {tx, tz, dist, yaw, tilt} for a MapLibre camera (center, zoom, pitch, bearing, padding) */
-    function dest(o) {
+    function dest(o, own) {
       var c = ll(o.center) || map.getCenter(), w = geo.toWorld(c.lng, c.lat);
       var dist = o.zoom != null ? zoomToDist(+o.zoom, c.lat) : rig.tdist || rig.dist;
-      dist = Math.max(rig.minD, Math.min(rig.maxD, dist));
+      dist = Math.max(least(o, w, own), Math.min(rig.maxD, dist));
       var yaw = C.curYaw();
       if (o.bearing != null) { var cur = C.curYaw() / D2R, want = +o.bearing - C.AZ / D2R; want = cur + wrap(want - cur); yaw = want * D2R;
         if (VX.TURN !== 'free') { var hy = C.hy(), L = C.yawLim(); yaw = Math.max(hy - L, Math.min(hy + L, yaw)); } }
@@ -363,7 +371,7 @@
     var map = ctx.map = {
       jumpTo: function (o) { camCalls++; C.flyTo(dest(o || {}), 0); ctx.requestFrame(); return map; },
       flyTo: function (o) { camCalls++; o = o || {}; var d = dest(o); C.flyTo(d, SHOT || o.animate === false ? 0 : o.duration != null ? o.duration / 1000 : null); ctx.requestFrame(); return map; },
-      easeTo: function (o) { camCalls++; o = o || {}; var d = dest(o); C.flyTo(d, SHOT || o.animate === false ? 0 : o.duration != null ? Math.max(0, o.duration / 1000) : 0.3); ctx.requestFrame(); return map; },
+      easeTo: function (o) { camCalls++; o = o || {}; var d = dest(o, o.zoom != null && o.pitch == null); C.flyTo(d, SHOT || o.animate === false ? 0 : o.duration != null ? Math.max(0, o.duration / 1000) : 0.3); ctx.requestFrame(); return map; },
       cameraForBounds: function (b, o) { o = o || {}; var bb = boundsOf(b); if (!bb) return null; var P = pad(o.padding), pts = [];
         [[bb[0], bb[1]], [bb[2], bb[1]], [bb[2], bb[3]], [bb[0], bb[3]]].forEach(function (q) { var w = geo.toWorld(q[0], q[1]); pts.push(new T.Vector3(w.x, 0, w.z)); });
         var r = C.fit(pts, { l: P.left, r: P.right, t: P.top, b: P.bottom }), c = geo.toLngLat(r.tx, r.tz);
@@ -393,7 +401,7 @@
       stop: function () { rig.tween = null; return map; }, isMoving: function () { return C.moving(); },
       loaded: function () { return true; }, isStyleLoaded: function () { return true; },
       addControl: function () { return map; }, removeControl: function () { return map; }, setPadding: function () { return map; },
-      getMinZoom: function () { return distToZoom(rig.maxD, LAT0); }, getMaxZoom: function () { return distToZoom(rig.minD, LAT0); }
+      getMinZoom: function () { return distToZoom(rig.maxD, LAT0); }, getMaxZoom: function () { return distToZoom(C.minNow(rig.tdist || rig.dist), LAT0); }
     };
     function boundsOf(b) { if (!b) return null; if (b.toArray) b = b.toArray(); if (Array.isArray(b) && Array.isArray(b[0])) return [Math.min(b[0][0], b[1][0]), Math.min(b[0][1], b[1][1]), Math.max(b[0][0], b[1][0]), Math.max(b[0][1], b[1][1])];
       if (Array.isArray(b) && b.length === 4) return b; if (b._sw) return [b._sw.lng, b._sw.lat, b._ne.lng, b._ne.lat]; return null; }
@@ -426,7 +434,7 @@
       // (top view: pitch and bearing may be left out or empty, #v=lng,lat,zoom or #v=lng,lat,zoom,,90: the rig's own tilt at that zoom, north up)
       var hv = /[#&]v=([-\d.]+),([-\d.]+),([-\d.]+)(?:,([-\d.]*))?(?:,([-\d.]*))?/.exec(location.hash);
       if (hv) { if (hv[4] === '') hv[4] = null; if (hv[5] === '') hv[5] = null; if (!TOPV && (hv[4] == null || hv[5] == null)) hv = null; }
-      var v0 = hv ? { center: [+hv[1], +hv[2]], zoom: +hv[3], pitch: hv[4] != null ? +hv[4] : null, bearing: hv[5] != null ? +hv[5] : 0, autoPitch: hv[4] == null } : opts.view || null;
+      var v0 = hv ? { center: [+hv[1], +hv[2]], zoom: +hv[3], pitch: hv[4] != null ? +hv[4] : null, bearing: hv[5] != null ? +hv[5] : 0, autoPitch: hv[4] == null, near: true } : opts.view || null;
       if (!v0 && TOPV && !modView) v0 = topHome();   // the interface's own opening (padded for its menu) wins over topHome
       if (v0 && !/^#shot/.test(location.hash)) map.jumpTo(v0);
       VDM.home = v0; VX.onHome = function () { if (VDM.home) map.flyTo(VDM.home); else VX.cam.flyTo(VX.cam.state.home); };
@@ -612,7 +620,7 @@
     note.innerHTML = 'The 3D map needs a newer device or browser, so this is a still picture of it. <a href="' + new URL('../dashboard/', SRC_CG).href + '" style="color:#ffd9a8">Open the Project Dashboard</a>';
     document.body.appendChild(box); document.body.appendChild(note);
     if (flatUI(fr, TL, BR)) return;   // the interface runs on the picture: its own dots, menu, search and project panel
-    fetch(new URL('../data/projects.json?v=1224004621', SRC_CG).href).then(function (r) { return r.json(); }).then(function (d) {
+    fetch(new URL('../data/projects.json?v=1224102907', SRC_CG).href).then(function (r) { return r.json(); }).then(function (d) {
       (d.features || []).forEach(function (f) { var c = f.geometry && f.geometry.coordinates, p = f.properties || {}; if (!c) return;
         var x = (c[0] - TL[0]) / (BR[0] - TL[0]), y = (TL[1] - c[1]) / (TL[1] - BR[1]); if (x < 0 || x > 1 || y < 0 || y > 1) return;
         var a = document.createElement('a'); a.href = new URL('../dashboard/?q=' + encodeURIComponent(p.name || ''), SRC_CG).href; a.title = p.name || '';

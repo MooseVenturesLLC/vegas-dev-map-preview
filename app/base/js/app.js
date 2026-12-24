@@ -39,6 +39,15 @@ var rig={tx:0,tz:0,dist:6000,tdist:6000,minD:260,maxD:16000,homeD:6000,vx:0,vz:0
 function rubber(v,lo,hi){if(v>hi)return hi+RB*(1-Math.exp(-(v-hi)/RB));if(v<lo)return lo-RB*(1-Math.exp(-(lo-v)/RB));return v}
 function tiltFor(d){var k=clamp(Math.log(d/rig.minD)/Math.log(Math.max(1.01,rig.homeD/rig.minD)),0,1);if(TOP)return TOP_TILT*topK(d);return lerp(TILT_NEAR,TILT,VX.smooth(0,1,k))}
 function curTilt(){var t=rubber(tiltFor(rig.dist)+rig.tilt,TILT_MIN,tiltMax());return TOP?Math.max(0,t):t} // VDM: in top view never past straight down
+/* VDM: &near=<120 to 400>: a switch to TRY a closer camera (2026-12-24, brief NEAR-41). Without it NEAR is 0 and minAt is rig.minD, as ever.
+   rig.minD itself never changes: the framing of a place or project goes on reading it. Only the visitor's own zoom asks minAt: NEAR metres
+   away from the Strip, today's rig.minD inside the hand-built Strip's box, and an even ease between the two over the NEAR_EASE metres
+   outside the box. nearHold eases a visitor out who drags from outside into the box. */
+var NEAR=+((/[?&]near=(\d+(?:\.\d+)?)(?:&|$)/.exec(location.search)||[])[1]||0),NEAR_EASE=400;if(!(NEAR>=120&&NEAR<=400))NEAR=0;
+function minAt(x,z){if(!NEAR||!S)return rig.minD;var b=S.bbox,k=VX.smooth(0,NEAR_EASE,Math.hypot(Math.max(b.x0-x,0,x-b.x1),Math.max(-b.y1-z,0,z+b.y0)));
+  return k<=0?rig.minD:k>=1?NEAR:Math.exp(lerp(Math.log(rig.minD),Math.log(NEAR),k))}
+function minNow(d){return NEAR?Math.min(minAt(rig.tx,rig.tz),d):rig.minD} // never pushes out a camera (at d) that already stands closer: nearHold does that, gently
+function nearHold(){var m=Math.min(minAt(rig.tx,rig.tz),rig.minD);if(rig.tdist<m-.01)rig.tdist=m}
 function curYaw(){return rubber(rig.yaw,HY-YAW_LIM,HY+YAW_LIM)}
 function fovFor(){var a=VX.W/VX.H;return a>=1?40:lerp(40,56,clamp((1-a)/.55,0,1))}
 /* PORTRAIT: a place seen from the Boulevard side, low and near, for its page (camera [x,y north,h], aim [x,y,h], fov):
@@ -109,6 +118,7 @@ var e=tw.out?1-Math.pow(1-clamp(tw.t,0,1),3.2):ease(clamp(tw.t,0,1));
   // keyboard pan
   if(keys.l||keys.r||keys.u||keys.d){var sp=rig.dist*.75*dt,kx=(keys.r?1:0)-(keys.l?1:0),ky=(keys.u?1:0)-(keys.d?1:0);
     rig.tx+=(RIGHT.x*kx+FWD.x*ky)*sp;rig.tz+=(RIGHT.z*kx+FWD.z*ky)*sp}
+  if(NEAR)nearHold(); // VDM: &near=
   // zoom with anchor under the cursor
   if(Math.abs(rig.tdist-rig.dist)>.01){var k=REDUCED?1:1-Math.exp(-dt*10);rig.dist+=(rig.tdist-rig.dist)*k;if(Math.abs(rig.tdist-rig.dist)<.3)rig.dist=rig.tdist;
     apply();if(rig.anchor){var g=groundAt(rig.anchor.sx,rig.anchor.sy,_g);if(g){rig.tx+=rig.anchor.w.x-g.x;rig.tz+=rig.anchor.w.z-g.z}}}
@@ -126,13 +136,14 @@ VX.turnBy=turnBy;VX.rig=rig;VX.pickAt=function(x,y){return pickAt(x,y)};
 /* VDM: the rig's own functions, for app/engine/core-guide.js (ctx.map is built on these) */
 VX.cam={apply:function(){apply()},curTilt:function(){return curTilt()},curYaw:function(){return curYaw()},tiltFor:function(d){return tiltFor(d)},tiltMax:function(){return tiltMax()},
   fov:function(){return fovFor()},groundAt:function(x,y,o){return groundAt(x,y,o)},flyTo:function(d,t){flyTo(d,t)},zoomBy:function(f,x,y){zoomBy(f,x,y)},clampTarget:function(){clampTarget()},
+  near:NEAR,minAt:function(x,z){return minAt(x,z)},minNow:function(d){return minNow(d)}, // VDM: &near=
   AZ:AZ,hy:function(){return HY},yawLim:function(){return YAW_LIM},tiltMin:TILT_MIN,moving:function(){return !!(rig.tween||drag||pinch||rig.ptween)},state:state,fit:function(p,m){return fit(p,m)},project:function(p,o){return project(p,o)}};
 /* VDM: the page's switches (VX.TURN 'free': any heading; VX.TOPVIEW: see topK; VX.MAXD). Read when the model is built AND again
    by VDM.boot (VX.cam.modes), because a page that loads more scripts first (the interface) may call VDM.boot after the model is built */
 function modes(){YAW_LIM=VX.TURN==='free'||VX.TOPVIEW?1e9:40*DEG;TOP=!!VX.TOPVIEW;TILT_MIN=TOP?0:20*DEG;VX.cam.tiltMin=TILT_MIN;if(VX.MAXD&&state.home)rig.maxD=VX.MAXD}
 VX.cam.modes=function(){modes();if(S)apply()};
 function zoomBy(f,sx,sy){
-  rig.tween=null;var nd=clamp(rig.tdist*f,rig.minD,rig.maxD);if(nd===rig.tdist)return;rig.tdist=nd;
+  rig.tween=null;var nd=clamp(rig.tdist*f,minNow(rig.tdist),rig.maxD);if(nd===rig.tdist)return;rig.tdist=nd;
   if(sx==null){sx=VX.W/2;sy=VX.H/2}var w=groundAt(sx,sy,new V3());rig.anchor=w?{sx:sx,sy:sy,w:w}:null}
 
 /* ================================================================
@@ -712,7 +723,7 @@ canvas.addEventListener('pointermove',function(e){
     else if(pinch.mode==='map'){
       // pinch + twist + pan in one continuous gesture, all about the finger midpoint
       var g0=groundAt(pinch.mx,pinch.my,new V3());
-      rig.dist=rig.tdist=clamp(rig.dist*pinch.d/Math.max(t.d,1),rig.minD,rig.maxD);
+      rig.dist=rig.tdist=clamp(rig.dist*pinch.d/Math.max(t.d,1),minNow(rig.dist),rig.maxD);
       var twist=Math.abs(pinch.acc.rot)>.1?dAng:0;if(twist){var yr=rig.yaw-HY;rig.yaw-=twist*(Math.abs(yr)>YAW_LIM&&Math.sign(-twist)===Math.sign(yr)?Math.exp(-(Math.abs(yr)-YAW_LIM)/RB):1);rig.vyaw=lerp(rig.vyaw,-twist/dt,.3)}
       apply();var g1=groundAt(t.mx,t.my,new V3());if(g0&&g1){rig.tx+=g0.x-g1.x;rig.tz+=g0.z-g1.z}clampTarget();apply()}
     pinch.d=t.d;pinch.ang=t.ang;pinch.mx=t.mx;pinch.my=t.my;pinch.ay=t.ay;pinch.by=t.by;pinch.lt=now;return}

@@ -39,13 +39,6 @@ VDMModels.define('L-pass-henderson', {
     function bar(f, a, na, za, b, nb, zb, w, L) { var p = f(a, na), q = f(b, nb); R.member([p[0], p[1], Z(za)], [q[0], q[1], Z(zb)], w, w, L); }
     // the inner side of a parapet, so that it shows from behind and above: roof at zr, wall top at zt
     function para(r, zr, zt, L) { var k; for (k = 0; k < r.length; k++) { var a = r[k], b = r[(k + 1) % r.length], f = F([a[0] + X0, a[1] + Y0], [b[0] + X0, b[1] + Y0]); strip([f(f.L, -.3), f(0, -.3)], zr - .1, zt, L); flat(rect(f, 0, f.L, -.3, 0), zt, L); } }
-    // letters of straight and slanting strokes: [x0, y0, x1, y1] in a box one wide and one high
-    var ABC = { A: [[.05, 0, .5, 1], [.5, 1, .95, 0], [.22, .32, .78, .32]],
-      S: [[.88, .78, .68, .93], [.68, .93, .3, .93], [.3, .93, .13, .74], [.13, .74, .3, .55], [.3, .55, .7, .45], [.7, .45, .87, .26], [.87, .26, .7, .07], [.7, .07, .3, .07], [.3, .07, .12, .22]],
-      T: [[.02, .93, .98, .93], [.5, 0, .5, .93]], W: [[.02, 1, .27, 0], [.27, 0, .5, .8], [.5, .8, .73, 0], [.73, 0, .98, 1]], E: [[.14, 0, .14, 1], [.14, .93, .88, .93], [.14, .5, .8, .5], [.14, .07, .88, .07]], L: [[.14, 0, .14, 1], [.14, .07, .86, .07]], U: [[.12, 1, .12, .25], [.12, .25, .32, .07], [.32, .07, .68, .07], [.68, .07, .88, .25], [.88, .25, .88, 1]], I: [[.5, 0, .5, 1]] };
-    function stroke(f, u0, z0, u1, z1, t, n, L) { var l = Math.hypot(u1 - u0, z1 - z0), a = (u1 - u0) / l, b = (z1 - z0) / l, e = t * .3, x = -b * t / 2, y = a * t / 2; if (l < .9 * t) e = 0;
-      R.facePoly([[u0 - a * e + x, z0 - b * e + y], [u0 - a * e - x, z0 - b * e - y], [u1 + a * e - x, z1 + b * e - y], [u1 + a * e + x, z1 + b * e + y]].map(function (p) { return [f(p[0], n), Z(p[1])]; }), L, { toward: f.o }); }
-    function letter(f, c, u, z, w, h, t, n, L) { ABC[c].forEach(function (s, k) { stroke(f, u + s[0] * w, z + s[1] * h, u + s[2] * w, z + s[3] * h, t, n + k * .003, L); }); }
 
     /* ---------------- the casino: one low white house on its whole outline, its north corner cut off slanting */
     var N = [4.8, 122.9], SE = [49.2, 69], W = [-63.6, 62.7], C = 2.48;
@@ -121,13 +114,44 @@ VDMModels.define('L-pass-henderson', {
     [23.5, 27.7, 33.9, 38.1, 44.3, 48.5].forEach(function (a, k) { room(nw, a, k % 2 ? 0 : 1, .05, 1); });
     [4, 8.2, 14.4, 18.6, 24.8, 29, 35.2, 39.4, 45.6, 49.8].forEach(function (a, k) { room(se, a, k % 2 ? 0 : 1, .05, 1); });
     [15.83, 13.32, 10.33, 7.31, 4.3].forEach(function (z) { on(se, 0, se.L, z, z + .05, .03, PALE2); on(sw, 0, sw.L, z, z + .05, .03, PALE2); });
-    // the hotel's name (letters of 0.64 m) is left off: on the map it is only specks
+    // the hotel's name in white on the red block and on the hanging sign, after the one picture (28 March 2025), softly lit
+    (function () {
+      function poly(f, p, n, L) { R.facePoly(p.map(function (q) { return [f(q[0], n), Z(q[1])]; }), L, { toward: f.o }); }
+    /* ---- sign letters: even bands along lines, in a box one wide and one high, drawn as shapes so that they stay sharp close up. A glyph is [width in cap heights (0: one stroke), line, line ...]; a line that ends on the edge of its box is made half a stroke longer; ['f', x] is an upright with spread ends, ['p', points] a filled shape */
+    function aq(cx, cy, rx, ry, a0, a1, n) { var o = [], q, w; for (q = 0; q <= n; q++) { w = (a0 + (a1 - a0) * q / n) * Math.PI / 180; o.push([cx + rx * Math.cos(w), cy + ry * Math.sin(w)]); } return o; }
+    function band(f, l, t, n, L, x0, x1) { l = l.filter(function (p, q) { return !q || Math.hypot(p[0] - l[q - 1][0], p[1] - l[q - 1][1]) > .004; }); var N = l.length - 1, cl = N > 2 && Math.hypot(l[0][0] - l[N][0], l[0][1] - l[N][1]) < 1e-6, e = [], q; function d(a, b) { var h = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / h, (b[1] - a[1]) / h]; }
+      for (q = 0; q <= N; q++) { var p = l[q], a = q ? d(l[q - 1], p) : cl ? d(l[N - 1], p) : null, b = q < N ? d(p, l[q + 1]) : cl ? d(p, l[1]) : null, s = 0; if (!a) { a = b; s = x0 ? -t / 2 : 0; } if (!b) { b = a; s = x1 ? t / 2 : 0; } var x = -a[1] - b[1], y = a[0] + b[0], h = Math.hypot(x, y); if (h < .01) { x = -a[1]; y = a[0]; h = 1; } x /= h; y /= h; var w = t / 2 / Math.max(.5, y * a[0] - x * a[1]), P0 = [p[0] + a[0] * s, p[1] + a[1] * s]; e.push([[P0[0] + x * w, P0[1] + y * w], [P0[0] - x * w, P0[1] - y * w]]); }
+      for (q = 0; q < N; q++) poly(f, [e[q][0], e[q][1], e[q + 1][1], e[q + 1][0]], n, L); }
+    // one word (or two) with its middle at c, its foot at z, letters H high, strokes t thick; o.w: the whole width, o.gap: space between letters in cap heights, o.rim: paint of a thicker copy behind, o.small: height of all but the first letter of a word
+    function word(f, tx, c, z, H, t, n, L, G, o) { o = o || {}; var h = H, g = o.gap == null ? .16 : o.gap, W = 0, k, ch = tx.split(''), sm = ch.map(function (a, i) { return o.small && i && ch[i - 1] !== ' ' ? o.small : 1; }), wd = ch.map(function (a, i) { return a === ' ' ? .3 : (G[a][0] * sm[i] || t / h); }); wd.forEach(function (a) { W += a + g; }); W = (W - g) * h; k = o.w ? o.w / W : 1; var x = c - W * k / 2;
+      ch.forEach(function (a, i) { var w = wd[i] * H * k, h = H * sm[i]; if (a !== ' ') { if (!G[a][0]) { x += (w - t) / 2; } G[a].slice(1).forEach(function (s) { var m = function (p) { return [x + t / 2 + p[0] * (Math.max(w, t) - t), z + t / 2 + p[1] * (h - t)]; }, r = t / 2;
+          if (s[0] === 'f') { var u = m([s[1], 0])[0], v = [[0, 1.45], [.13, 1], [.87, 1], [1, 1.45]], j; for (j = 0; j < 3; j++) poly(f, [[u - r * v[j][1], z + h * v[j][0]], [u + r * v[j][1], z + h * v[j][0]], [u + r * v[j + 1][1], z + h * v[j + 1][0]], [u - r * v[j + 1][1], z + h * v[j + 1][0]]], n, L); }
+          else if (s[0] === 'p') poly(f, s[1].map(m), n, L);
+          else { var E = function (p) { return p[0] === 0 || p[0] === 1 || p[1] === 0 || p[1] === 1 || p[1] === .72; }; var e0 = E(s[0]), e1 = E(s[s.length - 1]); if (o.rim) band(f, s.map(m), t + .16, n - .1, o.rim, e0, e1); band(f, s.map(m), t, n, L, e0, e1); } }); if (!G[a][0]) x -= (w - t) / 2; } x += w + g * H * k; }); }
+    var SANS = { A: [.92, [[0, 0], [.45, 1], [.55, 1], [1, 0]], [[.17, .3], [.83, .3]]],
+      T: [.74, [[0, 1], [1, 1]], [[.5, 0], [.5, 1]]],
+      W: [1.34, [[0, 1], [.24, 0], [.29, 0], [.47, 1], [.53, 1], [.71, 0], [.76, 0], [1, 1]]],
+      E: [.66, [[1, 1], [0, 1], [0, 0], [1, 0]], [[0, .5], [.86, .5]]],
+      L: [.6, [[0, 1], [0, 0], [1, 0]]],
+      S: [.66, aq(.5, .745, .46, .255, 38, 270, 8).concat(aq(.5, .245, .5, .245, 90, -142, 8))],
+      U: [.8, [[0, 1]].concat(aq(.5, .4, .5, .4, 180, 360, 9), [[1, 1]])],
+      I: [0, [[.5, 0], [.5, 1]]],
+      N: [.82, [[0, 0], [0, 1]], [[1, 0], [1, 1]], [[.02, .97], [.98, .03]]],
+      H: [.8, [[0, 0], [0, 1]], [[1, 0], [1, 1]], [[0, .5], [1, .5]]],
+      G: [.92, aq(.5, .5, .5, .5, 48, 338, 12).concat([[1, .46], [.6, .46]])],
+      O: [1, aq(.5, .5, .5, .5, 0, 360, 16)] };
+      var SIGNW = P('#d6d2c8', .45, '#fff0dc');
+      // 1.5 and 1.3 times life, inside the block's 10.7 m
+      word(nw, 'ATWELL SUITES', 10.62, 17.5, 1, .2, 1.42, SIGNW, SANS, { w: 9.9 }); word(nw, 'AN IHG HOTEL', 10.62, 16.42, .62, .13, 1.42, SIGNW, SANS, { w: 5.5, gap: .2 });
+      // the hanging sign: one letter under the other on the side toward the casino, the only side the picture shows; 1.3 times life
+      var ub = st.L - 15.7, p0 = st(0, 0), p1 = st(1, 0), hs = function (u, n) { return st(ub + n, 1.4 - u); }; hs.o = [p1[0] - p0[0], p1[1] - p0[1], 0];
+      'ATWELL SUITES'.split('').forEach(function (c, q) { if (c !== ' ') word(hs, c, .525, 13.7 - q * .7 + (q > 6 ? .25 : 0), .58, .11, .05, SIGNW, SANS); });
+    })();
     // the Water Street front: a dark steel ledge over the windows of every floor, seen from its narrow end only; the windows under them are assumed
     (function () { var v = function (x) { return st.L - x; }, k, z; [5, 8.6, 12.2].forEach(function (a, n) { room(st, v(a + 2.27), n % 2, .06, 1); });
       for (k = 0; k < 5; k++) { z = 15.28 - FLOOR * k; out(st, v(15.2), v(4.2), z, z + .16, .03, .5, STEEL, 1); } on(st, v(4.32), v(4.2), 1.4, 15.4, .5, STEEL); strip([st(v(4.2), .5), st(v(4.2), .38)], 1.4, 15.4, STEEL); strip([st(v(4.32), .38), st(v(4.32), .5)], 1.4, 15.4, STEEL);
       // the hanging sign, read from both ways along the street
       var a = v(15.95), b = v(15.7); out(st, a, b, 5.4, 14.55, .35, 1.4, COAL, 1, 1); [13.6, 10.2, 6.1].forEach(function (z) { out(st, a + .07, b - .07, z, z + .14, .03, .35, STEEL, 1); });
-      // the small name on this hanging sign is left off: it does not read at the map's distance
       // the ground floor: glass in black frames (the wine bar is inside), softly lit
       on(st, .4, st.L - .4, G, .4, .04, STEEL); for (k = 0; k < 10; k++) { var c = .6 + k * 1.565; on(st, c, c + 1.42, -3.1, -.75, .07, k % 3 === 1 ? PANE : SHOP); on(st, c, c + 1.42, -.6, .2, .07, PANE); } })();
     [[42, 52, 4, 3], [32, 44, 5, 3], [23, 36, 4, 3], [15, 27.5, 3, 3]].forEach(function (u) { var p = T(u); R.box(p[0], p[1], Z(HR), u[2], u[3], 1.5, .69, UNIT); });

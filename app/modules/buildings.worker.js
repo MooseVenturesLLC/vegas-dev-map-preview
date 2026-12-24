@@ -8,8 +8,13 @@
  *   aP        f32 x4   walls: (u along the wall from its start, wall length, ground height, wall height above ground)
  *                      hip / gable roof faces: (u along the eave, w plan distance up the slope, eave length, run)
  *                      flat roofs: (frame angle, 0, ground height, height above ground)
- *   aQ        u8 x4    (kind, part, seed low byte, flag: 1 = the front wall, 2 = another open side)
+ *   aQ        u8 x4    (kind, part, seed low byte, flag: 1 = the front wall, 2 = another open side, 3 = a front wall that carries a real name)
  *   aC        u8 x4    (wall colour sRGB, seed high byte)
+ * places: the map data's named places (its `poi` layer) say what a building is before the dice do ("named places" below).
+ *   The near form also returns `places`, one record for each place that stands in a building this tile draws (see placeRecord).
+ *   params.places === false: the old rules, to compare.
+ * params.leave (near and middle form): points [lng, lat, ...]; a footprint under 3,000 m2 round one is worked out like any other but not
+ *   drawn, and its places are not handed over (a chain's own model stands there, modules/chains.js).
  * params: { lod: 0 near (pitched roofs, parapets, full footprints) | 1 middle distance (simple volumes), cells: false for the old whole-tile layout }
  * The buildings are written cell by cell (CELLS x CELLS a tile, neighbouring cells one after the other), and each mesh carries `cells`:
  * nine numbers a cell (first index, how many indices, a spare 0, then its box x0 y0 z0 x1 y1 z1),
@@ -107,6 +112,12 @@
       var hit = byRing.get(t.r); if (!hit) continue;   // a footprint this tile does not draw (another tile owns it)
       for (var h1 = 0; h1 < hit.length; h1++) { hit[h1].h = pts[k][2]; hit[h1].hasH = true; hit[h1].fx = pts[k][3]; }
     }
+  }
+  /* params.leave: mark the footprints a model replaces. They stay in the list, so every neighbour is worked out exactly as before */
+  function markGone(list, P, tile, env) {
+    if (!P) return; var reach = tile.size / 2 + tile.size / 64;
+    for (var i = 0; i + 1 < P.length; i += 2) { var p = env.toLocal(P[i], P[i + 1]); if (!(Math.abs(p[0]) <= reach && Math.abs(p[1]) <= reach)) continue;
+      for (var j = 0; j < list.length; j++) if (list[j].A < 3000 && inRing(p[0], p[1], list[j].raw)) list[j].gone = true; }
   }
   /* drop repeated points, tiny edges and nearly straight corners (tol metres) */
   function simplify(r, tol) {
@@ -321,10 +332,119 @@
     return K.APT;
   }
 
+  /* ---------- named places: what stands in a building decides what it is (2026-12-24) ----------
+     The data gives each place as ONE point with a class, a subclass, often a name, never an outline. A place belongs to the
+     smallest ground-level footprint its point lies in; failing that, to the nearest one (40 m2 or more) whose wall is within
+     PLACE_NEAR metres, but such a near miss never turns a house on land mapped as residential into something else.
+     Everything here is worked out from the data's own whole outline, the land use at its middle and dice seeded by the place's
+     position on the whole map, never from a simplified or clipped outline or from the order things arrive in: so the near, middle
+     and far forms of a building, and two loads, give the same kind and height. A big building cut by a tile edge is drawn in
+     two halves by two tiles, and each sees the data only a little way (tile.size / 64) past the edge: there only places inside
+     it and in the strip both tiles see may decide, so the halves cannot disagree. Where the places do not settle it, today's rules stand (pl is not set). */
+  var PLACE_NEAR = 6;
+  var PLACE_CAT = { restaurant: 'food', fast_food: 'food', cafe: 'food', bar: 'food', beer: 'food', ice_cream: 'food', bakery: 'food', fuel: 'shop', shop: 'shop', grocery: 'big', clothing_store: 'shop', alcohol_shop: 'shop',
+    bank: 'shop', laundry: 'shop', hairdresser: 'shop', pharmacy: 'shop', butcher: 'shop', car: 'shop', music: 'shop', yoga: 'shop', billiards: 'shop', escape_game: 'shop', post: 'shop', art_gallery: 'shop', cinema: 'hall', theatre: 'hall', sports_centre: 'hall',
+    lodging: 'hotel', hospital: 'hospital', doctors: 'clinic', dentist: 'clinic', veterinary: 'clinic', school: 'school', college: 'school', place_of_worship: 'worship', library: 'public', town_hall: 'public', fire_station: 'public', police: 'public', museum: 'public',
+    office: 'office', shelter: 'small', toilets: 'small' };
+  var PLACE_SUB = { clinic: 'clinic', motel: 'motel', books: 'shop', wholesale: 'big', doityourself: 'big', charging_station: '', artwork: '', post_box: '', taxi: '' };   // where the subclass says more than the class ('' = no building)
+  function placeCat(p) { var c = p['class'], b = p.subclass; return Object.prototype.hasOwnProperty.call(PLACE_SUB, b) ? PLACE_SUB[b] : Object.prototype.hasOwnProperty.call(PLACE_CAT, c) ? PLACE_CAT[c] : ''; }
+  /* the kind a building's places give it, or -1: they do not settle it. n: how many of each sort; H: its height where
+     the data has one, else 0; cut: a building cut by a tile edge; was: what today's rules say */
+  function placeKind(n, cl, A, H, aspect, cut, was) {
+    var shops = (n.food || 0) + (n.shop || 0) + (n.big || 0) + (n.hall || 0), care = n.clinic || 0, all = shops + care + (n.office || 0) + (n.school || 0) + (n.worship || 0) + (n.public || 0), works = (cl === 'industrial' || cl === 'railway') && A > 700,
+      trade = cl === 'retail' || cl === 'commercial', campus = cl === 'school' || cl === 'university' || cl === 'college' || cl === 'education' || cl === 'hospital';
+    if (n.hotel || n.motel) return A > 7000 && H < 12 ? K.BIGBOX : H > 0 && H < 5 ? K.APT : K.HOTEL;   // a very large low one is a resort's casino floor: plain walls, one wide entrance; a known single storey is a motel row (the hotel wall has no windows that low)
+    if (n.hospital) return A < 120 ? K.CIVIC : K.HOSPITAL;
+    if (H >= 12) return shops ? -1 : n.school ? (H > 22 ? K.OFFICE : K.SCHOOL) : n.office ? K.OFFICE : care ? K.HOSPITAL : -1;   // a shop at the foot of a tower does not make the tower a shop
+    if (shops && !trade && (n.school || ((n.worship || n.public) && shops < 2))) return K.SCHOOL;   // a school with its canteen, a church with its book shop
+    if (shops) {
+      if (campus) return -1;   // a cafe in a college building
+      if (cut && trade && all === 1 && !n.big) return -1;   // its size is not known here, and shop land already gives it a shop's form
+      if (works && all < 3) return -1;   // a workshop or a brewery in a warehouse: still a warehouse
+      if ((n.big || n.hall) && A > 2500 && all <= 4) return K.BIGBOX;
+      if (all === 1 && A > 7000) return was === K.APT ? K.SHOP : -1;   // one mapped tenant does not say what a very large building is
+      return A < 320 ? K.PAD : K.SHOP;
+    }
+    if (works || (trade && aspect > 2.2 && A > 1500)) return -1;   // one practice or chapel in a long row of shops
+    if (n.school || n.worship || n.public) return K.SCHOOL;   // low, punched windows, no shop signs
+    if (n.office) return cl === 'residential' || A > 7000 ? -1 : K.OFFICE;   // (an office on mapped residential land: a business in a home, or in a block of flats)
+    if (care) return K.HOSPITAL;
+    return n.small && (was === K.HOUSE || was === K.APT) ? K.CIVIC : -1;   // a park shelter is not a house
+  }
+  /* wall height of a building whose places decided its kind: the data's own height where there is one, else a plain guess by kind and size */
+  function placeHeight(pl, bd, r2) {
+    var k = pl.kind, A = pl.A, H = bd.h, has = bd.hasH;
+    if (k === K.HOTEL) return has ? Math.max(H, 6) : 1 + 3.2 * (pl.n.motel || A < 600 ? 2 : r2 < 0.5 ? 3 : 4);
+    if (k === K.APT) return Math.max(H, 3);
+    if (k === K.OFFICE) return has ? Math.max(H, 4) : 1 + 3.9 * (A < 700 ? 1 : A > 2500 && r2 < 0.5 ? 3 : 2);
+    if (k === K.HOSPITAL) return has ? Math.max(H, 4) : pl.n.hospital ? 6 : 4.6 + r2;
+    if (k === K.BIGBOX) return has && H > 6 ? H : 8 + r2 * 4;
+    if (k === K.SCHOOL) return has ? H : 5.2 + r2 * 2.5;
+    if (k === K.CIVIC || A < 40) return has ? H : 2.6 + r2 * 0.5;
+    return has ? H : A > 7000 ? 8 + r2 * 4 : A > 1500 ? 6.2 + r2 * 1.6 : 5.0 + r2 * 1.4;
+  }
+  /* foot: every ground-level footprint of the tile's data, owned by this tile or not, [ring, box, area, ...]. Sets bd.pl = { kind, seed, A, n }
+     where the places decide, and bd.who = the places themselves (for the record) */
+  function matchPlaces(list, foot, tile, env, lu) {
+    var feats = tile.layers.poi || [], e = tile.size / 2, buf = tile.size / 64, seen = buf - 0.25, G = 64, grid = {}, pts = [], N = Math.pow(2, tile.z) * 4096, i, k;
+    for (i = 0; i < feats.length; i++) { var r0 = feats[i].rings[0], cat = placeCat(feats[i].props); if (!cat || !r0 || Math.abs(r0[0]) > e + buf || Math.abs(r0[1]) > e + buf) continue;
+      var key = Math.floor(r0[0] / G) + ',' + Math.floor(r0[1] / G); (grid[key] = grid[key] || []).push(pts.length); pts.push({ x: r0[0], z: r0[1], cat: cat, p: feats[i].props, best: -1, bA: 1e18, near: -1, nd: PLACE_NEAR * PLACE_NEAR }); }
+    if (!pts.length) return;
+    for (k = 0; k < foot.length; k += 3) { var R = foot[k], b = foot[k + 1], A = foot[k + 2], L = PLACE_NEAR;
+      for (var gz = Math.floor((b[1] - L) / G); gz <= Math.floor((b[3] + L) / G); gz++) for (var gx = Math.floor((b[0] - L) / G); gx <= Math.floor((b[2] + L) / G); gx++) { var g = grid[gx + ',' + gz]; if (!g) continue;
+        for (i = 0; i < g.length; i++) { var q = pts[g[i]]; if (q.x < b[0] - L || q.x > b[2] + L || q.z < b[1] - L || q.z > b[3] + L) continue;
+          if (inRing(q.x, q.z, R)) { if (A < q.bA) { q.bA = A; q.best = k; } }
+          else if (A >= 40 && q.cat !== 'small') { var d = ringD2(q.x, q.z, R); if (d < q.nd) { q.nd = d; q.near = k; } } } } }
+    var byRing = new Map(); for (i = 0; i < list.length; i++) byRing.set(list[i].raw || list[i].o, list[i]);
+    for (i = 0; i < pts.length; i++) { var q2 = pts[i], f = q2.best >= 0 ? q2.best : q2.near, bd = f >= 0 ? byRing.get(foot[f]) : null; if (!bd) continue; q2.miss = q2.best < 0; (bd.who = bd.who || []).push(q2); }
+    for (i = 0; i < list.length; i++) { var B1 = list[i], at = B1.who; if (!at) continue;
+      var raw = B1.raw || B1.o, bb = bbox(raw), cut = Math.max(bb[2] - bb[0], bb[3] - bb[1]) > 30 && (bb[0] < -e || bb[2] > e || bb[1] < -e || bb[3] > e), n = {}, first = null, full = Math.abs(sArea(raw));
+      for (k = 0; k < at.length; k++) { var t = at[k], LL = env.toLngLat(t.x, t.z), sy = Math.sin(LL[1] * Math.PI / 180);
+        t.gx = Math.round((LL[0] + 180) / 360 * N); t.gy = Math.round((0.5 - Math.log((1 + sy) / (1 - sy)) / (4 * Math.PI)) * N); t.cut = cut;
+        if (cut && (t.miss || (bb[0] < -e && Math.abs(t.x + e) > seen) || (bb[2] > e && Math.abs(t.x - e) > seen) || (bb[1] < -e && Math.abs(t.z + e) > seen) || (bb[3] > e && Math.abs(t.z - e) > seen))) continue;
+        n[t.cat] = (n[t.cat] || 0) + 1; if (!t.miss) n.inside = 1; if (!first || t.gx < first.gx || (t.gx === first.gx && t.gy < first.gy)) first = t; }
+      if (!first) continue;
+      var c = env.centroid(raw), Ar = cut ? 2000 : full, cl = cut ? lu(first.x, first.z) : lu(c[0], c[1]), asp = 1;   // a cut one: neither tile knows its true size
+      if (!cut) { var F = frame(raw), lb = bbox(toLocal(raw, c[0], c[1], F)), w = lb[2] - lb[0], h = lb[3] - lb[1]; asp = Math.max(w, h) / Math.max(1, Math.min(w, h)); }
+      var sd = hash2(first.gx, first.gy), was = classify(cl, Ar, B1.h, null, asp, B1.hasH, env.rand(sd)());
+      if (!n.inside && cl === 'residential' && was === K.HOUSE) continue;
+      var kind = placeKind(n, cl, Ar, B1.hasH ? B1.h : 0, asp, cut, was); if (kind >= 0) B1.pl = { kind: kind, seed: sd, A: Ar, n: n };
+    }
+  }
+  /* what the near form hands over for each place in a building it draws, for whoever puts the real signs up. x, z: the place's own point; name may be '';
+     cat: the sort it counts as here; kind: how the building is drawn (K); decided: 1 when the places chose that kind; miss: 1 when the point lies beside
+     the building, not in it; cut: 1 when the building is cut by the tile's edge (only the tile that holds the point lists it).
+     front: the wall the shader draws as the front, [x0, z0, x1, z1, nx, nz], nx, nz pointing outward (null: too short a wall everywhere);
+     u: metres along it from x0, z0 to the spot nearest the place; y: the ground at its foot, h: the wall's height above that.
+     All in the tile's own metres, like the mesh. */
+  function placeRecord(t, bd, kind, front, y, h) {
+    var u = 0; if (front) { var dx = front[2] - front[0], dz = front[3] - front[1], L = Math.sqrt(dx * dx + dz * dz) || 1; u = Math.max(0, Math.min(L, ((t.x - front[0]) * dx + (t.z - front[1]) * dz) / L)); }
+    return { name: t.p.name || '', 'class': t.p['class'], subclass: t.p.subclass || '', cat: t.cat, x: t.x, z: t.z, bx: bd.cx, bz: bd.cz, kind: kind, decided: bd.pl ? 1 : 0, miss: t.miss ? 1 : 0, cut: t.cut ? 1 : 0, front: front, u: u, y: y, h: h };
+  }
+  /* true when modules/signs.js will hang at least one real name on this front: the same tests as its plan() makes (keep the two in step). Only for the
+     kinds that carry made-up signs. recs: the places records, this building's own from number `from` on; e: half a tile. The near form marks such a front
+     with flag 3, and the shader takes its made-up signs away as the real ones come in. */
+  var SIGNED = { food: 1, shop: 1, big: 1, hall: 1, hotel: 1, motel: 1 };
+  function named(recs, from, f, e) {
+    var dx = f[2] - f[0], dz = f[3] - f[1], L = Math.sqrt(dx * dx + dz * dz), at = 0, off = 0; e -= 0.6; if (!(L > 3)) return false;
+    var edge = (Math.abs(f[0]) > e && Math.abs(f[2]) > e && f[0] * f[2] > 0) || (Math.abs(f[1]) > e && Math.abs(f[3]) > e && f[1] * f[3] > 0);
+    for (var i = from; i < recs.length; i++) { var r = recs[i], s = String(r.name).replace(/\s+/g, ' ').trim(); if (!SIGNED[r.cat] || r.miss || (r.cut && edge)) continue;
+      if (s.length > 28) { var k = s.lastIndexOf(' ', 28); s = k > 2 ? s.slice(0, k) : ''; } if (s.replace(/[\d\s.,#&()\/\-]+/g, '').length < 2) continue;
+      var u = ((r.x - f[0]) * dx + (r.z - f[1]) * dz) / L; if (u < -8 || u > L + 8) off++; else at++; }
+    return at > 0 || off === 1;
+  }
+  /* a building's `colour` in the data (few carry one): #rgb, #rrggbb or a plain colour word; null when it is neither */
+  var WORDS = { white: 0xf2f0ea, black: 0x202020, grey: 0x808080, gray: 0x808080, lightgrey: 0xd3d3d3, lightgray: 0xd3d3d3, darkgrey: 0x5a5a5a, darkgray: 0x5a5a5a, silver: 0xc0c0c0, brown: 0x8b5a3c, tan: 0xd2b48c, beige: 0xe6dcc0, cream: 0xf0e6c8, red: 0xb03028, maroon: 0x702020, orange: 0xd07a30, yellow: 0xe0c050, gold: 0xc8a040, green: 0x4a7a4a, blue: 0x3a5a9a, pink: 0xe0a0a8, purple: 0x70509a };
+  function wallColour(s) {
+    if (typeof s !== 'string') return null; s = s.trim().toLowerCase(); var v;
+    if (/^#[0-9a-f]{6}$/.test(s)) v = parseInt(s.slice(1), 16); else if (/^#[0-9a-f]{3}$/.test(s)) v = parseInt(s[1] + s[1] + s[2] + s[2] + s[3] + s[3], 16); else if (Object.prototype.hasOwnProperty.call(WORDS, s)) v = WORDS[s]; else return null;
+    return [v >> 16, (v >> 8) & 255, v & 255];
+  }
+
   /* ---------- the builder ---------- */
   VDMW.define('buildings', function (tile, env, params) {
     var lod = params.lod || 0, e = tile.size / 2, E = e - 0.01, buf = tile.size / 64, feats = tile.layers.building || [];
-    var whole = params.cells === false, M = new Mesh(whole), Mt = params.split === false ? M : new Mesh(whole), lu = landuse(tile, env), list = [];
+    var whole = params.cells === false, M = new Mesh(whole), Mt = params.split === false ? M : new Mesh(whole), lu = landuse(tile, env), list = [], foot = params.places === false ? null : [], places = [];
     // freeways (offices, hotels and apartment blocks line them): a coarse grid of motorway and trunk segments
     var FW = {}, FC = 100, roads = tile.layers.transportation || [];
     for (var rf = 0; rf < roads.length; rf++) { var rd = roads[rf], rc = rd.props['class']; if (rd.type !== 2 || (rc !== 'motorway' && rc !== 'trunk')) continue;
@@ -337,13 +457,28 @@
     var G = tile.guide || null;
     function onEdge(ax, az, bx, bz) { return (Math.abs(ax) > E && Math.abs(bx) > E && ax * bx > 0) || (Math.abs(az) > E && Math.abs(bz) > E && az * bz > 0); }
 
+    // the parking aisles, a point every 8 m or closer: they tell which wall of a named business is its front (lotAhead)
+    var LOTS = {}, LC = 24;
+    if (foot) for (var pf = 0; pf < roads.length; pf++) { if (roads[pf].type !== 2 || roads[pf].props.service !== 'parking_aisle') continue;
+      for (var pr = 0; pr < roads[pf].rings.length; pr++) { var Lp = roads[pf].rings[pr]; for (var pi = 0; pi + 3 < Lp.length; pi += 2) { var pdx = Lp[pi + 2] - Lp[pi], pdz = Lp[pi + 3] - Lp[pi + 1], pn = Math.min(400, Math.ceil(Math.sqrt(pdx * pdx + pdz * pdz) / 8));
+        for (var ps = 0; ps < pn; ps++) { var px0 = Lp[pi] + pdx * (ps + 0.5) / pn, pz0 = Lp[pi + 1] + pdz * (ps + 0.5) / pn, pk = Math.floor(px0 / LC) + ',' + Math.floor(pz0 / LC); (LOTS[pk] = LOTS[pk] || []).push(px0, pz0); } } } }
+    /* 0 to 1: how much of the 45 m in front of a wall is parking lot (aisles lie about 18 m apart, so a full lot has a point in every 144 m2; two fifths of that counts as full: there is often a drive between the door and the stalls) */
+    function lotAhead(ax, az, tx, tz, nx, nz, L) {
+      var x1 = ax + tx * L, z1 = az + tz * L, x2 = ax + nx * 45, z2 = az + nz * 45, x3 = x1 + nx * 45, z3 = z1 + nz * 45, n = 0;
+      var i0 = Math.floor(Math.min(ax, x1, x2, x3) / LC), i1 = Math.floor(Math.max(ax, x1, x2, x3) / LC), j0 = Math.floor(Math.min(az, z1, z2, z3) / LC), j1 = Math.floor(Math.max(az, z1, z2, z3) / LC);
+      for (var j = j0; j <= j1; j++) for (var i = i0; i <= i1; i++) { var l = LOTS[i + ',' + j]; if (!l) continue;
+        for (var k = 0; k < l.length; k += 2) { var dx = l[k] - ax, dz = l[k + 1] - az, u = dx * tx + dz * tz, v = dx * nx + dz * nz; if (u >= 0 && u <= L && v > 0 && v <= 45) n++; } }
+      return Math.min(1, 2.5 * n * 144 / (L * 45));
+    }
+
     // 1. collect every building this tile owns
     for (var f = 0; f < feats.length; f++) {
       var ft = feats[f]; if (ft.type !== 3 || ft.props.hide_3d) continue;
       var h = +ft.props.render_height || 0, h0 = +ft.props.render_min_height || 0, hasH = h > 0 && h !== 5 && h !== 4;
       var polys = env.classify(ft.rings);
       for (var p = 0; p < polys.length; p++) {
-        var outer = polys[p][0], bb = bbox(outer), big = Math.max(bb[2] - bb[0], bb[3] - bb[1]) > 30;
+        var outer = polys[p][0], bb = bbox(outer); if (foot && !(h0 > 0)) foot.push(outer, bb, Math.abs(sArea(outer)));
+        var big = Math.max(bb[2] - bb[0], bb[3] - bb[1]) > 30;
         var crosses = bb[0] < -e || bb[2] > e || bb[1] < -e || bb[3] > e, clipped = crosses && big, rings;
         if (clipped) {
           rings = []; var oc = env.clipRing(outer, e); if (!oc || Math.abs(sArea(oc)) < 2) continue; rings.push(oc);
@@ -357,11 +492,13 @@
         var c = env.centroid(o); if (env.inMask(c[0], c[1])) continue;
         if (G && c[0] > G[0] && c[0] < G[2] && c[1] > G[1] && c[1] < G[3]) continue;
         var holes = []; for (var k = 1; k < rings.length; k++) { var hs = simplify(rings[k], 0.5); if (hs && Math.abs(sArea(hs)) > 4) holes.push(hs); }
-        list.push({ o: o, holes: holes, A: A, cx: c[0], cz: c[1], h: h, h0: h0, hasH: hasH, clipped: clipped, b: bbox(o), raw: outer });
+        list.push({ o: o, holes: holes, A: A, cx: c[0], cz: c[1], h: h, h0: h0, hasH: hasH, clipped: clipped, b: bbox(o), raw: outer, paint: ft.props.colour });
       }
     }
     if (!list.length) return null;
     applyFixes(list, feats, tile, env, params);
+    if (foot) matchPlaces(list, foot, tile, env, lu);
+    markGone(list, params.leave, tile, env);
     // cell by cell, neighbouring cells one after the other (their columns' and rows' bits interleaved), the data's own order inside a cell
     if (!whole) {
       var bits = function (v) { return (v & 1) | (v & 2) << 1 | (v & 4) << 2; }, cellOf = function (v) { return Math.max(0, Math.min(CELLS - 1, Math.floor((v + e) / tile.size * CELLS))); };
@@ -397,13 +534,14 @@
     for (var bi = 0; bi < list.length; bi++) {
       var bd = list[bi], o = bd.o, A = bd.A, F = frame(o);
       if (bi && bd.cell !== list[bi - 1].cell) { M.endCell(); if (Mt !== M) Mt.endCell(); }
-      var sd = hash2(Math.round(bd.cx * 2) + tile.x * 9973, Math.round(bd.cz * 2) + tile.y * 7919), rnd = env.rand(sd), r1 = rnd(), r2 = rnd(), r3 = rnd();
+      if (bd.gone) continue;
+      var pl = bd.pl, sd = pl ? pl.seed : hash2(Math.round(bd.cx * 2) + tile.x * 9973, Math.round(bd.cz * 2) + tile.y * 7919), rnd = env.rand(sd), r1 = rnd(), r2 = rnd(), r3 = rnd();
       // oriented box (in the building's own frame)
       var lr = toLocal(o, bd.cx, bd.cz, F), lb = bbox(lr), W = lb[2] - lb[0], D = lb[3] - lb[1], aspect = Math.max(W, D) / Math.max(1, Math.min(W, D));
-      var cl = lu(bd.cx, bd.cz), kind = classify(cl, A, bd.h, F, aspect, bd.hasH, r1);
+      var cl = lu(bd.cx, bd.cz), kind = pl ? pl.kind : classify(cl, A, bd.h, F, aspect, bd.hasH, r1);
       if (bd.h0 > 0 && kind === K.HOUSE) kind = K.CIVIC;
       B.kind = kind; B.seed = sd & 0xffff;
-      var pal = kind === K.HOUSE || kind === K.APT ? STUCCO : kind === K.SHED ? SHED : kind >= K.APT_TOWER && kind <= K.HOTEL ? TOWER : COMM, col = pal[(sd >>> 16) % pal.length];
+      var pal = kind === K.HOUSE || kind === K.APT ? STUCCO : kind === K.SHED ? SHED : kind >= K.APT_TOWER && kind <= K.HOTEL ? TOWER : COMM, col = (foot && bd.paint && kind !== K.HOUSE && kind !== K.APT && kind !== K.APT_TOWER && wallColour(bd.paint)) || pal[(sd >>> 16) % pal.length];
       B.r = col[0]; B.g = col[1]; B.b = col[2];
 
       // ground: stand on the lowest corner, sink the walls a metre so slopes never show a gap
@@ -416,8 +554,9 @@
       var LL = env.toLngLat(bd.cx, bd.cz), ddx = (LL[0] + 115.1435) * 89900, ddz = (LL[1] - 36.1690) * 111000;
       var core = Math.max(0, Math.min(1, (2400 - Math.sqrt(ddx * ddx + ddz * ddz)) / 1600)), nearFw = fwDist(bd.cx, bd.cz) < 160 ? 1 : 0, tallNb = tall(bd.cx, bd.cz);
       var urban = Math.max(core, Math.min(1, tallNb / 3), nearFw * 0.5);
-      if (!bd.hasH && (kind === K.SHOP || kind === K.OFFICE || kind === K.PAD) && A > 350 && (cl === 'commercial' || cl === 'retail' || !cl) && r3 < 0.1 + 0.32 * urban && kind !== K.PAD) kind = B.kind = K.OFFICE;
-      if (kind === K.HOUSE) Hw = (bd.hasH && H > 6.5) ? Math.min(H - 1.5, 7) : (A > 230 && r2 < 0.55) || (A > 150 && r2 < 0.3) ? 5.4 + r3 * 0.5 : 2.9 + r3 * 0.4;
+      if (!pl && !bd.hasH && (kind === K.SHOP || kind === K.OFFICE || kind === K.PAD) && A > 350 && (cl === 'commercial' || cl === 'retail' || !cl) && r3 < 0.1 + 0.32 * urban && kind !== K.PAD) kind = B.kind = K.OFFICE;
+      if (pl) Hw = placeHeight(pl, bd, r2);
+      else if (kind === K.HOUSE) Hw = (bd.hasH && H > 6.5) ? Math.min(H - 1.5, 7) : (A > 230 && r2 < 0.55) || (A > 150 && r2 < 0.3) ? 5.4 + r3 * 0.5 : 2.9 + r3 * 0.4;
       else if (kind === K.APT) Hw = bd.hasH ? Math.max(5.5, H - 1) : 0.6 + 3.05 * (2 + (A > 900 && r2 < 0.75 ? 1 : 0) + (A > 2200 && r3 < 0.35 + 0.4 * urban ? 1 : 0) + (urban > 0.6 && A > 1500 && r1 < 0.4 ? 2 : 0));
       else if (kind === K.OFFICE && !bd.hasH) Hw = 1 + 3.9 * Math.max(2, Math.min(12, Math.round(1.6 + r2 * 1.6 + urban * urban * (1 + r3 * r3 * 8) + Math.min(1.5, A / 4000))));
       else if (kind === K.SHED) Hw = bd.hasH && H > 6 ? H : 9 + r2 * 3 + Math.min(1.5, A / 15000);
@@ -429,7 +568,7 @@
       // parking structures: plain, very rectangular blocks of a few decks among offices, hospitals, campuses and casinos (the shape
       // is the only clue the data gives, so it is used sparingly)
       var fill = A / Math.max(1, W * D), campus = cl === 'hospital' || cl === 'university' || cl === 'college' || cl === 'school';
-      if (!(bd.h0 > 0) && (kind === K.SHOP || kind === K.OFFICE || kind === K.HOSPITAL || kind === K.SCHOOL || kind === K.APT) && F.rect > 0.95 && fill > 0.9 && aspect > 1.15 && aspect < 3.6 &&
+      if (!pl && !(bd.h0 > 0) && (kind === K.SHOP || kind === K.OFFICE || kind === K.HOSPITAL || kind === K.SCHOOL || kind === K.APT) && F.rect > 0.95 && fill > 0.9 && aspect > 1.15 && aspect < 3.6 &&
         A > 2500 && A < 22000 && (!bd.hasH || (bd.h >= 7 && bd.h <= 26)) && r1 < 0.1 + 0.3 * urban + (campus ? 0.3 : 0)) {
         kind = B.kind = K.GARAGE; Hw = bd.hasH ? bd.h : 1.2 + 3.1 * (3 + Math.floor(r2 * 3)); B.r = 184; B.g = 180; B.b = 172; }
       // the City of Las Vegas downtown layer (flag 1): its height is the walls' height for every kind (a one-storey shop is not
@@ -455,17 +594,21 @@
 
       // which walls face the open: the street, the parking lot, the truck court
       var wallRing = o, flags = null, sign = sArea(o) > 0 ? 1 : -1, needFront = kind === K.HOUSE || kind === K.APT || kind === K.SHOP || kind === K.BIGBOX || kind === K.SHED || kind === K.PAD || kind === K.SCHOOL || kind === K.CIVIC || kind === K.HOSPITAL;
-      var frontDir = null;
-      if (needFront) {
+      var frontDir = null, front = null, tell = lod === 0 && bd.who, trade = bd.who && (kind === K.SHOP || kind === K.BIGBOX || kind === K.PAD || kind === K.HOTEL);
+      if (needFront || tell) {
         var n2 = o.length / 2, cls = new Float32Array(n2), bestI = -1, bestS = -1;
         for (var w = 0; w < n2; w++) {
           var w2 = (w + 1) % n2, ax = o[2 * w], az = o[2 * w + 1], dx = o[2 * w2] - ax, dz = o[2 * w2 + 1] - az, L = Math.sqrt(dx * dx + dz * dz);
           if (L < (kind === K.HOUSE ? 2.5 : 5)) { cls[w] = 0; continue; }
           var nx = sign * dz / L, nz = -sign * dx / L; cls[w] = clearance(bi, ax, az, nx, nz, L, dx / L, dz / L);
-          var score = cls[w] + Math.min(L, kind === K.HOUSE ? 14 : 60) * 0.25; if (score > bestS) { bestS = score; bestI = w; frontDir = [nx, nz]; }
+          var score = cls[w] + Math.min(L, kind === K.HOUSE ? 14 : 60) * 0.25; if (trade) score += 35 * lotAhead(ax, az, dx / L, dz / L, nx, nz, L) + Math.min(L, 60) * 0.25; if (score > bestS) { bestS = score; bestI = w; frontDir = [nx, nz]; if (tell) front = [ax, az, ax + dx, az + dz, nx, nz]; }
         }
-        if (lod === 0) { flags = new Uint8Array(n2); for (var w3 = 0; w3 < n2; w3++) flags[w3] = w3 === bestI ? 1 : (cls[w3] >= 20 ? 2 : 0); }
+        if (lod === 0 && needFront) { flags = new Uint8Array(n2); for (var w3 = 0; w3 < n2; w3++) flags[w3] = w3 === bestI ? 1 : (cls[w3] >= 20 ? 2 : 0); }
       }
+
+      var told = places.length;
+      if (tell) for (var ti = 0; ti < tell.length; ti++) if (!tell[ti].cut || (Math.abs(tell[ti].x) <= e && Math.abs(tell[ti].z) <= e)) places.push(placeRecord(tell[ti], bd, kind, front, g, Hw));
+      if (flags && front && places.length > told && (kind === K.SHOP || kind === K.BIGBOX || kind === K.PAD) && named(places, told, front, e)) flags[bestI] = 3;
 
       var roofY = yT;
       if (rs && lod === 1) {
@@ -526,8 +669,8 @@
     }
     var lo = M.pack(), hi = Mt === M ? null : Mt.pack();
     if (!lo && !hi) return null;
-    return { data: { lo: lo ? lo.data : null, hi: hi ? hi.data : null }, transfer: (lo ? lo.transfer : []).concat(hi ? hi.transfer : []) };
-  }, { layers: ['building', 'landuse', 'transportation'] });
+    return { data: { lo: lo ? lo.data : null, hi: hi ? hi.data : null, places: places }, transfer: (lo ? lo.transfer : []).concat(hi ? hi.transfer : []) };
+  }, { layers: ['building', 'landuse', 'transportation', 'poi'] });
 
   /* ---------- the far form: every building of a tile baked into two small textures ----------
      From about 7 km out a block is a few pixels: what the eye reads is the roof tone and the long sunset shadow beside it.
@@ -563,13 +706,13 @@
       for (var i = 0; i < l.length; i += 2) { var dx = l[i] - x, dz = l[i + 1] - z; if (dx * dx + dz * dz < 25600) return 1; } } return 0; }
     var Hall = new Float32Array(N * N), Hlo = new Float32Array(N * N), Cid = new Uint16Array(N * N), cols = [[0, 0, 0]];
     // 1. footprints: kind, height and roof as the blocks get them
-    var list = [];
+    var list = [], foot = params.places === false ? null : [];
     for (var f = 0; f < feats.length; f++) {
       var ft = feats[f]; if (ft.type !== 3 || ft.props.hide_3d) continue;
       var h = +ft.props.render_height || 0, h0 = +ft.props.render_min_height || 0, hasH = h > 0 && h !== 5 && h !== 4;
       var polys = env.classify(ft.rings);
       for (var p = 0; p < polys.length; p++) {
-        var o = polys[p][0], A = Math.abs(sArea(o)); if (A < 6) continue;
+        var o = polys[p][0], A = Math.abs(sArea(o)); if (foot && !(h0 > 0)) foot.push(o, bbox(o), A); if (A < 6) continue;
         var c = env.centroid(o); if (env.inMask(c[0], c[1])) continue;
         if (G && c[0] > G[0] && c[0] < G[2] && c[1] > G[1] && c[1] < G[3]) continue;
         list.push({ rings: polys[p], o: o, A: A, cx: c[0], cz: c[1], h: h, h0: h0, hasH: hasH });
@@ -577,16 +720,18 @@
     }
     if (!list.length) return null;
     applyFixes(list, feats, tile, env, params);
+    if (foot) matchPlaces(list, foot, tile, env, lu);
     var TALL = list.filter(function (b) { return b.hasH && b.h >= 12; });
     function tallNb(x, z) { var n = 0; for (var i = 0; i < TALL.length && n < 4; i++) { var dx = TALL[i].cx - x, dz = TALL[i].cz - z; if (dx * dx + dz * dz < 62500) n++; } return n; }
     for (var bi = 0; bi < list.length; bi++) {
       var bd = list[bi], o2 = bd.o, A2 = bd.A, F = frame(o2), lr = toLocal(o2, bd.cx, bd.cz, F), lb = bbox(lr), W = lb[2] - lb[0], D = lb[3] - lb[1], aspect = Math.max(W, D) / Math.max(1, Math.min(W, D));
-      var sd = hash2(Math.round(bd.cx * 2) + tile.x * 9973, Math.round(bd.cz * 2) + tile.y * 7919), rnd = env.rand(sd), r1 = rnd(), r2 = rnd(), r3 = rnd();
-      var cl = lu(bd.cx, bd.cz), kind = classify(cl, A2, bd.h, F, aspect, bd.hasH, r1); if (bd.h0 > 0 && kind === K.HOUSE) kind = K.CIVIC;
+      var pl = bd.pl, sd = pl ? pl.seed : hash2(Math.round(bd.cx * 2) + tile.x * 9973, Math.round(bd.cz * 2) + tile.y * 7919), rnd = env.rand(sd), r1 = rnd(), r2 = rnd(), r3 = rnd();
+      var cl = lu(bd.cx, bd.cz), kind = pl ? pl.kind : classify(cl, A2, bd.h, F, aspect, bd.hasH, r1); if (bd.h0 > 0 && kind === K.HOUSE) kind = K.CIVIC;
       var LL = env.toLngLat(bd.cx, bd.cz), ddx = (LL[0] + 115.1435) * 89900, ddz = (LL[1] - 36.1690) * 111000;
       var core = Math.max(0, Math.min(1, (2400 - Math.sqrt(ddx * ddx + ddz * ddz)) / 1600)), urban = Math.max(core, Math.min(1, tallNb(bd.cx, bd.cz) / 3), nearFw(bd.cx, bd.cz) * 0.5), H = bd.h, Hw;
-      if (!bd.hasH && (kind === K.SHOP || kind === K.OFFICE) && A2 > 350 && (cl === 'commercial' || cl === 'retail' || !cl) && r3 < 0.1 + 0.32 * urban) kind = K.OFFICE;
-      if (kind === K.HOUSE) Hw = (bd.hasH && H > 6.5) ? Math.min(H - 1.5, 7) : (A2 > 230 && r2 < 0.55) || (A2 > 150 && r2 < 0.3) ? 5.4 + r3 * 0.5 : 2.9 + r3 * 0.4;
+      if (!pl && !bd.hasH && (kind === K.SHOP || kind === K.OFFICE) && A2 > 350 && (cl === 'commercial' || cl === 'retail' || !cl) && r3 < 0.1 + 0.32 * urban) kind = K.OFFICE;
+      if (pl) Hw = placeHeight(pl, bd, r2);
+      else if (kind === K.HOUSE) Hw = (bd.hasH && H > 6.5) ? Math.min(H - 1.5, 7) : (A2 > 230 && r2 < 0.55) || (A2 > 150 && r2 < 0.3) ? 5.4 + r3 * 0.5 : 2.9 + r3 * 0.4;
       else if (kind === K.APT) Hw = bd.hasH ? Math.max(5.5, H - 1) : 0.6 + 3.05 * (2 + (A2 > 900 && r2 < 0.75 ? 1 : 0) + (A2 > 2200 && r3 < 0.35 + 0.4 * urban ? 1 : 0) + (urban > 0.6 && A2 > 1500 && r1 < 0.4 ? 2 : 0));
       else if (kind === K.OFFICE && !bd.hasH) Hw = 1 + 3.9 * Math.max(2, Math.min(12, Math.round(1.6 + r2 * 1.6 + urban * urban * (1 + r3 * r3 * 8) + Math.min(1.5, A2 / 4000))));
       else if (kind === K.SHED) Hw = bd.hasH && H > 6 ? H : 9 + r2 * 3 + Math.min(1.5, A2 / 15000);
@@ -596,7 +741,7 @@
       else if (kind === K.CIVIC) Hw = bd.hasH ? H : (A2 < 40 ? 2.4 + r2 * 0.4 : 4.5 + r2 * 1.5);
       else Hw = Math.max(H, 6);
       var fill = A2 / Math.max(1, W * D), campus = cl === 'hospital' || cl === 'university' || cl === 'college' || cl === 'school';
-      if (!(bd.h0 > 0) && (kind === K.SHOP || kind === K.OFFICE || kind === K.HOSPITAL || kind === K.SCHOOL || kind === K.APT) && F.rect > 0.95 && fill > 0.9 && aspect > 1.15 && aspect < 3.6 &&
+      if (!pl && !(bd.h0 > 0) && (kind === K.SHOP || kind === K.OFFICE || kind === K.HOSPITAL || kind === K.SCHOOL || kind === K.APT) && F.rect > 0.95 && fill > 0.9 && aspect > 1.15 && aspect < 3.6 &&
         A2 > 2500 && A2 < 22000 && (!bd.hasH || (bd.h >= 7 && bd.h <= 26)) && r1 < 0.1 + 0.3 * urban + (campus ? 0.3 : 0)) { kind = K.GARAGE; Hw = bd.hasH ? bd.h : 1.2 + 3.1 * (3 + Math.floor(r2 * 3)); }
       if ((bd.fx & 1) && !(bd.h0 > 0)) Hw = Math.max(kind === K.HOUSE ? 2.6 : 2.8, bd.h);   // as the blocks do (the city's downtown layer)
       var top = (bd.h0 > 0 ? bd.h : Hw) + (kind === K.HOUSE ? 0.36 * Math.min(W, D) * 0.5 : 0.8);   // the ridge, or the parapet
@@ -702,5 +847,5 @@
     for (var tj = 0; tj < GN; tj++) for (var ti = 0; ti < GN; ti++) { var a1 = tj * (GN + 1) + ti, b1 = a1 + 1, c1 = a1 + GN + 1, d1 = c1 + 1; idx[w++] = a1; idx[w++] = c1; idx[w++] = b1; idx[w++] = b1; idx[w++] = c1; idx[w++] = d1; }
     var d = { roof: roof, shd: shd, res: N0, position: pos, uv: uv, index: idx, count: list.length, stat: ST, carpN: carpN, minor: roads.filter(function (r) { return r.props['class'] === 'minor'; }).length };
     return { data: d, transfer: [roof.buffer, shd.buffer, pos.buffer, uv.buffer, idx.buffer] };
-  }, { layers: ['building', 'landuse', 'transportation'] });
+  }, { layers: ['building', 'landuse', 'transportation', 'poi'] });
 })();

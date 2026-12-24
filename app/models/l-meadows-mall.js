@@ -38,7 +38,34 @@ VDMModels.define('L-meadows-mall', {
     // a solid piece standing out of a front, from u a to b, n n0 to n1
     function out(f, a, b, z0, z1, n0, n1, L, Tp) { on(f, a, b, z0, z1, n1, L); strip([f(a, n0), f(a, n1)], z0, z1, L); strip([f(b, n1), f(b, n0)], z0, z1, L); var r = K.orient([f(a, n0), f(a, n1), f(b, n1), f(b, n0)], true); cap(r, z1, Tp || L); if (z0 > .5) cap(r, z0, SHADE, true); }
     function arc(c, h, zs, rise, m) { var o = [], q, w; for (q = 0; q <= m; q++) { w = Math.PI * q / m; o.push([c + h * Math.cos(w), zs + rise * Math.sin(w)]); } return o; }
-    function name(f, u, z, w, h, n, t, col, mixed) { var c = f(u, n); R.text([c[0], c[1], z], f.d, [0, 0, 1], w, h, { name: t, style: 'painted', albedo: col, mixed: !!mixed }); }
+    /* ---- sign letters: even bands along lines, in a box one wide and one high, drawn as shapes so that they stay sharp close up. A glyph is [width in cap heights (0: one stroke), line, line ...]; a line that ends on the edge of its box is made half a stroke longer; ['f', x] is an upright with spread ends, ['p', points] a filled shape */
+    function aq(cx, cy, rx, ry, a0, a1, n) { var o = [], q, w; for (q = 0; q <= n; q++) { w = (a0 + (a1 - a0) * q / n) * Math.PI / 180; o.push([cx + rx * Math.cos(w), cy + ry * Math.sin(w)]); } return o; }
+    function band(f, l, t, n, L, x0, x1) { l = l.filter(function (p, q) { return !q || Math.hypot(p[0] - l[q - 1][0], p[1] - l[q - 1][1]) > .004; }); var N = l.length - 1, cl = N > 2 && Math.hypot(l[0][0] - l[N][0], l[0][1] - l[N][1]) < 1e-6, e = [], q; function d(a, b) { var h = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / h, (b[1] - a[1]) / h]; }
+      for (q = 0; q <= N; q++) { var p = l[q], a = q ? d(l[q - 1], p) : cl ? d(l[N - 1], p) : null, b = q < N ? d(p, l[q + 1]) : cl ? d(p, l[1]) : null, s = 0; if (!a) { a = b; s = x0 ? -t / 2 : 0; } if (!b) { b = a; s = x1 ? t / 2 : 0; } var x = -a[1] - b[1], y = a[0] + b[0], h = Math.hypot(x, y); if (h < .01) { x = -a[1]; y = a[0]; h = 1; } x /= h; y /= h; var w = t / 2 / Math.max(.5, y * a[0] - x * a[1]), P0 = [p[0] + a[0] * s, p[1] + a[1] * s]; e.push([[P0[0] + x * w, P0[1] + y * w], [P0[0] - x * w, P0[1] - y * w]]); }
+      for (q = 0; q < N; q++) poly(f, [e[q][0], e[q][1], e[q + 1][1], e[q + 1][0]], n, L); }
+    // one word (or two) with its middle at c, its foot at z, letters H high, strokes t thick; o.w: the whole width, o.gap: space between letters in cap heights, o.rim: paint of a thicker copy behind, o.small: height of all but the first letter of a word
+    function word(f, tx, c, z, H, t, n, L, G, o) { o = o || {}; var h = H, g = o.gap == null ? .16 : o.gap, W = 0, k, ch = tx.split(''), sm = ch.map(function (a, i) { return o.small && i && ch[i - 1] !== ' ' ? o.small : 1; }), wd = ch.map(function (a, i) { return a === ' ' ? .3 : (G[a][0] * sm[i] || t / h); }); wd.forEach(function (a) { W += a + g; }); W = (W - g) * h; k = o.w ? o.w / W : 1; var x = c - W * k / 2;
+      ch.forEach(function (a, i) { var w = wd[i] * H * k, h = H * sm[i]; if (a !== ' ') { if (!G[a][0]) { x += (w - t) / 2; } G[a].slice(1).forEach(function (s) { var m = function (p) { return [x + t / 2 + p[0] * (Math.max(w, t) - t), z + t / 2 + p[1] * (h - t)]; }, r = t / 2;
+          if (s[0] === 'f') { var u = m([s[1], 0])[0], v = [[0, 1.45], [.13, 1], [.87, 1], [1, 1.45]], j; for (j = 0; j < 3; j++) poly(f, [[u - r * v[j][1], z + h * v[j][0]], [u + r * v[j][1], z + h * v[j][0]], [u + r * v[j + 1][1], z + h * v[j + 1][0]], [u - r * v[j + 1][1], z + h * v[j + 1][0]]], n, L); }
+          else if (s[0] === 'p') poly(f, s[1].map(m), n, L);
+          else { var E = function (p) { return p[0] === 0 || p[0] === 1 || p[1] === 0 || p[1] === 1 || p[1] === .72; }; var e0 = E(s[0]), e1 = E(s[s.length - 1]); if (o.rim) band(f, s.map(m), t + .16, n - .1, o.rim, e0, e1); band(f, s.map(m), t, n, L, e0, e1); } }); if (!G[a][0]) x -= (w - t) / 2; } x += w + g * H * k; }); }
+    // MEADOWS MALL: thin letters, the M with its bent middle, after m11
+    var DECO = { M: [1.02, [[0, 0], [.12, 1]], [[.12, 1], [.24, .8], [.42, .6], [.56, .5]], [[.42, .52], [.6, .66], [.76, .84], [.88, 1]], [[.88, 1], [1, 0]]],
+      E: [.66, [[1, 1], [0, 1], [0, 0], [1, 0]], [[0, .5], [.86, .5]]],
+      A: [.92, [[0, 0], [.45, 1], [.55, 1], [1, 0]], [[.17, .3], [.83, .3]]],
+      D: [.84, [[0, 1], [0, 0], [.4, 0]].concat(aq(.4, .5, .6, .5, -90, 90, 8), [[0, 1]])],
+      O: [1, aq(.5, .5, .5, .5, 0, 360, 16)],
+      W: [1.34, [[0, 1], [.24, 0], [.29, 0], [.47, 1], [.53, 1], [.71, 0], [.76, 0], [1, 1]]],
+      S: [.66, aq(.5, .745, .46, .255, 38, 270, 8).concat(aq(.5, .245, .5, .245, 90, -142, 8))],
+      L: [.6, [[0, 1], [0, 0], [1, 0]]] };
+    var STORE = { // macy's, curacao and JCPenney in their own letters: small letters one high (JCPenney: capitals one high)
+      m: [1.5, [[0, 0], [0, 1]], [[0, .5]].concat(aq(.25, .62, .25, .38, 180, 0, 6), [[.5, 0]]), [[.5, .5]].concat(aq(.75, .62, .25, .38, 180, 0, 6), [[1, 0]])],
+      a: [1.02, aq(.5, .5, .5, .5, 0, 360, 14), [[1, 0], [1, 1]]], c: [.8, aq(.585, .5, .585, .5, 45, 315, 11)], y: [.95, [[0, 1], [.52, .02]], [[1, 1], [.4, -.46]]],
+      s: [.66, aq(.5, .745, .46, .255, 38, 270, 8).concat(aq(.5, .245, .5, .245, 90, -142, 8))], o: [1, aq(.5, .5, .5, .5, 0, 360, 14)], u: [.86, [[0, 1]].concat(aq(.5, .4, .5, .4, 180, 360, 8), [[1, .5]]), [[1, 0], [1, 1]]], r: [.52, [[0, 0], [0, 1]], [[0, .5]].concat(aq(.85, .5, .85, .5, 180, 95, 5))],
+      A: [.84, aq(.5, .66, .46, .34, 150, 0, 7).concat([[1, 0]]), [[1, .56], [.42, .56]].concat(aq(.42, .28, .42, .28, 90, 270, 7), [[.6, 0], [1, .2]])],
+      J: [.5, [[1, 1], [1, .27]].concat(aq(.5, .27, .5, .27, 0, -165, 7))], C: [.7, aq(.6, .5, .6, .5, 48, 312, 12)], P: [.68, [[0, 0], [0, 1], [.5, 1]].concat(aq(.5, .72, .5, .28, 90, -90, 7), [[0, .44]])],
+      e: [.6, [[0, .37], [1, .37]].concat(aq(.5, .36, .5, .36, 4, 312, 11))], n: [.56, [[0, 0], [0, .72]], [[0, .36]].concat(aq(.5, .44, .5, .28, 180, 0, 7), [[1, 0]])], Y: [.58, [[0, .72], [.52, .02]], [[1, .72], [.38, -.3]]] };
+    var SILVER = P('#8d9194', .1), SIGNG = P('#3f4245', .02), PALEW = P('#d6d3c9', .12);
 
     /* ================= the mall: brick in bands ================= */
     var LOW = [[G, 4.55, RD], [4.55, 7.4, RB], [7.4, 11, TB], [11, 12.65, RD]], UP = [[G, 2.1, RD], [2.1, 3.9, RB], [3.9, 5.68, TB], [5.68, 7.46, RD]];
@@ -74,7 +101,10 @@ VDMModels.define('L-meadows-mall', {
       for (q = 0; q < 34; q++) { var u = l + .08 + q * (r - l - .16) / 33, t = Math.max(0, Math.min(1, (q - 10) / 11)), z = tl + (tr - tl) * t * t * (3 - 2 * t) + (R.rand() - .5) * .3; on(f, u - .075, u + .075, b1, z, q & 1 ? .42 : .55, REEDS[(q * 5 + (q >> 2)) % 4]); }
       on(f, l, r, s0, s0 + .18, .66, WHITE);
       on(f, c - .5, c + .5, b1 + .1, s0 + .65, .7, LET); on(f, c - .38, c + .38, b1 + .22, s0 + .53, .74, REEDB);
-      if (!up) { name(f, c + .05, 8.1, 8, 1.75, .12, 'MEADOWS', '#45474a'); name(f, c + .05, 6.45, 4.4, 1.75, .12, 'MALL', '#45474a'); }
+      // the name under the beam in two lines, larger than life (1.8 m for about 1.4 below, 1.24 m for .9 above) and the two silver M in the reeds
+      if (up) { word(f, 'MEADOWS', c, 5.38, 1.24, .2, .16, SIGNG, DECO); word(f, 'MALL', c, 3.86, 1.24, .2, .16, SIGNG, DECO); }
+      else { word(f, 'MEADOWS', c, 6.7, 1.8, .28, .16, SIGNG, DECO); word(f, 'MALL', c, 4.42, 1.8, .28, .16, SIGNG, DECO); }
+      var mh = (s0 + .5 - b1) / 2; word(f, 'M', c, b1 + .18, mh * 1.05, .15, .8, SILVER, DECO, { w: .84 }); word(f, 'M', c, b1 + .16 + mh, mh * .95, .13, .8, SILVER, DECO, { w: .66 });
     }
     var SW = F([-115.2, -207.3], [-99.8, -207.3]), NE = F([116.7, -84.6], [101.8, -84.6]), SE = F([101.8, -162.1], [116.7, -162.1]), NW = F([-31.8, -104], [-43.9, -115.5]);
     gate(SW, 0, 5); gate(NE, 0, 3.6); gate(SE, 1, 3.8); gate(NW, 1, 4.2);
@@ -111,7 +141,7 @@ VDMModels.define('L-meadows-mall', {
       function sl(u0, u1, t0, t1, up, Lk) { var z = function (t) { return pt + (pf - pt) * t + up; }; R.asRoof(function () { quad([[f(u0, pn * t0), z(t0)], [f(u1, pn * t0), z(t0)], [f(u1, pn * t1), z(t1)], [f(u0, pn * t1), z(t1)]], Lk, [f.o[0] * .6, f.o[1] * .6, 1]); }); }
       sl(pa, pb, 0, 1, 0, COAL); var gw = (w - 1.7) / 12; for (q = 0; q < 12; q++) { var g0 = pa + .85 + q * gw; sl(g0 + .05, g0 + gw - .05, .13, .5, .06, q % 5 === 1 ? JGL2 : JGL); sl(g0 + .05, g0 + gw - .05, .52, .93, .06, q % 4 === 2 ? JGL : JGL2); }
       [[.8, 4.2], [5.3, 9.2], [11.7, 15.5]].forEach(function (d) { on(f, pa + d[0], pa + d[1], G, 2.9, -.5, DARK); }); [5.1, 11.5].forEach(function (d) { on(f, pa + d - .15, pa + d + .35, G, 2.9, -.44, REDD); }); on(f, pa + 5.8, pa + 8.8, .1, 2.2, -.44, LIT); on(f, pa + 12.4, pa + 15.1, .1, 2.2, -.44, PANE2);
-      out(f, sg - 5.2, sg + 5.2, 7.75, 10.45, 0, .15, COAL); name(f, sg, 9.1, 9.8, 2.3, .3, 'JCPenney', '#c9c6be', true);
+      out(f, sg - 5.2, sg + 5.2, 7.75, 10.45, 0, .15, COAL); word(f, 'JCPenneY', sg, 8.36, 1.82, .29, .32, PALEW, STORE, { w: 9.7, gap: .09 });
     }
     penney(J, 24.2, 41.6, 4.9, 7); out(J, 46, 62, G, .9, .1, 3.4, BRW, HEDGE);
     // on the north side the map's outline shows the porch; its board and its slant are in one picture, seen from the side
@@ -137,7 +167,9 @@ VDMModels.define('L-meadows-mall', {
     var cr = [], ca; for (i = 0; i <= 10; i++) { ca = Math.PI * (1 + i / 10); cr.push(C(cm + 4.6 * Math.cos(ca), 1.9 - 2.9 * Math.sin(ca))); }
     strip(cr, 3.65, 5, WHITE); var cc = K.orient(cr.slice(), true); cap(cc, 5, COPEL); cap(cc, 3.65, SHADE, true);
     [-1, 1].forEach(function (s) { var u = cm + s * 5.58; on(C, u - .92, u + .92, G, 1.33, an + .06, CBASE); on(C, u - .92, u + .92, 2.78, 2.9, an + .06, MAR); on(C, u - .92, u + .92, 10.55, 10.67, an + .06, MAR); [-.42, .42].forEach(function (d) { on(C, u + d - .04, u + d + .04, 3.5, 10, an + .06, MAR); }); });
-    name(C, cm + 23.5, 11.6, 9, 2, .12, 'cura\u00e7ao', '#c9c4b8', true);
+    // the wall sign, about 1.5 times life, between the dark line and the roof edge: white letters with a dark rim, the flower of four petals
+    word(C, 'curAcAo', cm + 24.6, 10.84, 1.6, .36, .3, PALEW, STORE, { w: 10, gap: .1, rim: INK });
+    (function () { var x = cm + 18.1, z = 10.68, S = 1.98; [['#b98a1e', [[.62, .08], [.02, .5], [.03, .66], [.24, .68]]], ['#b85c22', [[.62, .08], [.2, .6], [.17, .86], [.36, .84], [.56, .5]]], ['#3f8a35', [[.6, .04], [.68, .5], [.98, .88], [1.13, .72], [1.1, .3], [.9, .1]]], ['#a5302a', [[.63, .06], [.42, .55], [.5, .9], [.6, 1.02], [.86, .72], [.9, .48], [.8, .22]]]].forEach(function (p, q) { poly(C, p[1].map(function (e) { return [x + (e[0] - .55) * S, z + e[1] * S]; }), .2 + q * .04, P(p[0], .1)); }); })();
 
     /* ================= Macy's: orange brown brick, a front of green glass in slanted bars on both sides ================= */
     var MZ = 15.6, MR = [[80.1, -86], [80.1, -63.6], [78.1, -61.2], [78.1, -53.5], [80.1, -51.6], [80.1, -37.2], [78.1, -35.7], [70.4, -35.2], [70.9, -29.5], [69, -27.6], [47.8, -27.6], [45.3, -30], [37.1, -29.5], [34.7, -27.1], [12.1, -27.1], [10.1, -29], [10.1, -35.2], [4.4, -35.2], [2.4, -37.2], [2.4, -50.6], [4.8, -53], [4.8, -60.7], [1.9, -63.6], [1.9, -79], [3.9, -80.4], [6.8, -80.4], [6.8, -86], [19.7, -86], [19.7, -94.9], [63.6, -94.9], [63.6, -86]];
@@ -153,11 +185,13 @@ VDMModels.define('L-meadows-mall', {
       var A = f(a, .25), B = f(b, .25), D = g(g.L, .1), E = g(0, .1);
       on(f, a, b, 3.75, 5.05, .25, BLK); cap(K.orient([A, B, D, E], true), 3.75, SHADE, true); R.asRoof(function () { quad([[A, 5.05], [B, 5.05], [D, 6.1], [E, 6.1]], BLK2, [f.o[0] * .3, f.o[1] * .3, 1]); });
       on(f, a, b, G, 3.75, -.1, DARK); n = 9; for (q = 0; q < n; q++) { var w = (b - a) / n, d = q > 2 && q < 6; on(f, a + q * w + .07, a + (q + 1) * w - .07, .5, d ? 2.3 : 3.6, -.04, d && q !== 4 ? LIT : q & 1 ? PANE : PANE2); if (d) on(f, a + q * w + .07, a + (q + 1) * w - .07, 2.5, 3.6, -.04, PANE2); }
-      var pts = [], k, r; for (k = 0; k < 10; k++) { r = k & 1 ? .5 : 1.22; pts.push([st - r * Math.sin(k * Math.PI / 5), 14.1 + r * Math.cos(k * Math.PI / 5)]); } poly(f, pts, .2, STAR); name(f, sg, 14, 7, 2.5, .2, 'macy\'s', '#1f1f20', true);
+      // the red star and the black name, 1.35 times life; the small dark star is the name's own apostrophe
+      function star(u, z, R1, n, L) { var k; function p(j, r) { return [u - r * Math.sin(j * Math.PI / 5), z + r * Math.cos(j * Math.PI / 5)]; } for (k = 0; k < 10; k += 2) poly(f, [[u, z], p(k - 1, R1 * .42), p(k, R1), p(k + 1, R1 * .42)], n, L); }
+      star(sg - 4.75, 13.75, 1.65, .3, STAR); word(f, 'macys', sg + 1.75, 12.88, 1.95, .33, .3, INK, STORE, { w: 8.9, gap: .13 }); star(sg + 4.9, 15.12, .34, .3, INK);
       slots.forEach(function (m) { on(f, m[0], m[1], m[2], m[3], .06, MBD); on(f, m[0] + .35, m[1], m[2], m[3] - .3, .1, SHADE); });
     }
-    macys(F([80.1, -79], [80.1, -37.2]), F([78.1, -61.2], [78.1, -53.5]), 15.6, 27.2, 34.6, 30, [[1.3, 3.05, 4, 11.85], [36.1, 37.5, 4, 12.4]]);
-    macys(F([2.4, -37.2], [2.4, -63.6]), F([4.8, -53], [4.8, -60.7]), 13.5, 26.1, 7.6, 2.4, [[2.4, 4, 3.4, 11.8]]);
+    macys(F([80.1, -79], [80.1, -37.2]), F([78.1, -61.2], [78.1, -53.5]), 15.6, 27.2, 34.65, 30, [[1.3, 3.05, 4, 11.85], [36.1, 37.5, 4, 12.4]]);
+    macys(F([2.4, -37.2], [2.4, -63.6]), F([4.8, -53], [4.8, -60.7]), 13.5, 26.1, 6.85, 2.4, [[2.4, 4, 3.4, 11.8]]);
 
     /* ================= the former Sears: tan brick, gray doors; its store signs are gone, the lease and holiday banners of the pictures are left off ================= */
     // north part, south part and the lower corner; where they meet is assumed

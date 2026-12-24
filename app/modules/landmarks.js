@@ -16,14 +16,16 @@
  *   drop: the middles (average of the corners) of the plain blocks of base/data/strip.json it replaces, to 3 m. It clears nothing
  *   (no circle, no masks) and stands on the Strip's own flat ground. Its blocks are cut out of the Strip's merged buildings into
  *   small meshes of their own when the page starts, and one is hidden only in the frames in which its landmark is drawn: while the
- *   file loads, when it fails, when a phone does not load it or takes it down, and from too far to draw it, the plain block stands. */
+ *   file loads, when it fails, when a phone does not load it or takes it down, and from too far to draw it, the plain block stands.
+ *   The made-up signs at the kerb that the Strip hangs before those blocks go and come back with them. "palms": [[lng, lat], ...] (optional)
+ *   names single street palms or trees of the Strip, to 3 m, that hide the place's real sign: they too are gone only while it is drawn. */
 (function () {
   'use strict';
   if (!window.VDM) return;
   if (new URLSearchParams(location.search).get('landmarks') === '0') return;
   var HERE = (document.currentScript && document.currentScript.src || '').replace(/modules\/landmarks\.js.*$/, '');
   var IDS = [];
-  try { var x = new XMLHttpRequest(); x.open('GET', HERE + 'models/landmarks.json?v=1224004621', false); x.send();
+  try { var x = new XMLHttpRequest(); x.open('GET', HERE + 'models/landmarks.json?v=1224102907', false); x.send();
     if (x.status === 200) { var j = JSON.parse(x.responseText); if (Array.isArray(j)) IDS = j.filter(function (s) {
       if (typeof s === 'string') return /^L-[a-z0-9-]+$/.test(s);
       /* an entry may also be { "id": "L-...", "lng": ..., "lat": ... }: its own place (not the rough point downtown) decides when
@@ -45,10 +47,10 @@
       var w0 = ctx.geo.toWorld(ROUGH.lng, ROUGH.lat);
       this.items = IDS.map(function (e) {
         if (typeof e === 'string') return { id: e, state: 0, wx: w0.x, wz: w0.z, rough: true, r: null, node: null };
-        var we = ctx.geo.toWorld(+e.lng, +e.lat); return { id: e.id, own: true, state: 0, wx: we.x, wz: we.z, rough: false, r: null, node: null, box: !!e.box, drop: e.box && Array.isArray(e.drop) ? e.drop : null }; });
+        var we = ctx.geo.toWorld(+e.lng, +e.lat); return { id: e.id, own: true, state: 0, wx: we.x, wz: we.z, rough: false, r: null, node: null, box: !!e.box, drop: e.box && Array.isArray(e.drop) ? e.drop : null, palms: e.box && Array.isArray(e.palms) ? e.palms : null }; });
       var bx = this.items.filter(function (it) { return it.box; });   // their plain blocks: modules/devmodels.js, "Plain blocks of the Strip's box"
       if (bx.length) { try { if (!VDM.box) throw new Error('modules/devmodels.js is not loaded');
-          bx.forEach(function (it) { VDM.box.take(ctx, it.id, it.drop, function () { return it.inBox && it.state === 3 && it.node && it.node.parent.visible; }); }); VDM.box.cut(ctx, !!ctx.quality.save); }
+          bx.forEach(function (it) { VDM.box.take(ctx, it.id, it.drop, function () { return it.inBox && it.state === 3 && it.node && it.node.parent.visible; }, { kerb: true, palms: it.palms }); }); VDM.box.cut(ctx, !!ctx.quality.save); }
         catch (e) { bx.forEach(function (it) { it.state = 9; }); console.error('landmarks: the plain blocks in the Strip\'s box could not be cut out, its landmarks are not placed: ' + (e && e.message || e)); } }
       if (ctx.shot && this.items.length) this.release = ctx.hold();
     },
@@ -56,7 +58,7 @@
       var self = this, VM = window.VDMModels; it.state = 2; this.loading++;
       function done() { self.loading--; self.placeDef(it); }
       if (VM.has(it.id)) { done(); return; }
-      var s = document.createElement('script'); s.src = HERE + 'models/' + fileOf(it.id) + '?v=1224004621'; s.onload = done;
+      var s = document.createElement('script'); s.src = HERE + 'models/' + fileOf(it.id) + '?v=1224102907'; s.onload = done;
       s.onerror = function () { self.loading--; it.state = 9; if (it.box) console.warn('landmarks: no file for ' + it.id + ': its plain block stays'); };   // not built yet: skipped quietly
       document.head.appendChild(s);
     },

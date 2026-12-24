@@ -79,7 +79,7 @@
         'void main(){vK=aK;vU=aU;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;',
         ' vec4 mvPosition=viewMatrix*w;gl_Position=projectionMatrix*mvPosition;',
         // each kind a level above the one it lies on (course < fairway < green, bunker < water): a depth bias, not a height
-        ' float k=aK.x;float lv=k<.5?0.:k<1.5?1.:k<3.5?2.:k<4.5?0.:k<6.5?1.:k<8.5?3.:k<9.5?2.:k<10.5?1.:k<12.5?0.:k<13.5?2.:k<14.5?2.:k<15.5?0.:1.;',
+        ' float k=aK.x;float lv=k<.5?0.:k<1.5?1.:k<3.5?2.:k<4.5?0.:k<6.5?1.:k<8.5?3.:k<9.5?2.:k<10.5?1.:k<12.5?0.:k<13.5?2.:k<14.5?2.:k<15.5?0.:k<16.5?1.:k<17.5?2.:aK.y>.5?2.:1.;',
         ' gl_Position.z-=lv*4e-6*gl_Position.w;', '#include <fog_vertex>', '}'].join('\n');
       var GROUND_FS = ['#include <fog_pars_fragment>', COMMON, GLSL_G, GLSL_S, 'uniform vec3 uTarget;uniform float uNearR;varying vec4 vK;varying vec4 vU;varying vec3 vW;',
         'uniform vec3 uHazeC;uniform vec3 uHazeCW;uniform float uHazeDist;uniform float uHazeK;uniform vec2 uHazeT;uniform vec3 uHorC;uniform vec3 uWarmC;',
@@ -89,7 +89,7 @@
         ' float dt=length(vW.xz-uTarget.xz),th=uNearR*(.9+.1*hh(floor(vW.xz/3.)));',
         '#ifdef FAR', ' if(dt<th)discard;', '#else', ' if(dt>th)discard;', '#endif',
         ' float k=vK.x,fw=length(fwidth(vW.xz));float dc=length(vW-uCam);vec3 alb=vec3(.1);vec3 E=vec3(0.);bool flat3=true;vec3 N=vec3(0.,1.,0.);',
-        ' if(k<.5||k>14.5){', // golf: rough round the holes; old courses grass edge to edge, desert courses ribbons through the desert
+        ' if(k<.5||(k>14.5&&k<16.5)){', // golf: rough round the holes; old courses grass edge to edge, desert courses ribbons through the desert
         '  float sw=fract((p.x*.8+p.y*.6)/11.);float s=mix(smoothstep(.45,.55,sw)*(1.-smoothstep(.95,1.,sw)),.5,smoothstep(.2,.5,fw/11.));',
         '  float fv=bn(p+vec2(37.,11.),70.,fw)*.75+bn(p,24.,fw)*.25;float fwy=smoothstep(.42,.58,fv);bool proc=vK.y>.5&&k<.5;float r=proc?1.-fwy:1.;',
         '  float edgeN=bn(p+vec2(13.,71.),9.,fw)*.6+bn(p,3.,fw)*.4;',
@@ -110,7 +110,7 @@
         '  float bed=smoothstep(.55,.62,bn(p+vec2(5.,9.),16.,fw))*(1.-vK.y);alb=mix(vec3(.04,.07,.028),vec3(.06,.05,.038),bed)*(.86+.28*bn(p,4.,fw))*(.92+.16*bn(p+9.,30.,fw));',
         ' }else if(k<5.5){', // sports field: sunlit turf and its markings first; the floodlights only just on at sunset
         '  float sport=vK.y,lit=vK.z;vec2 q=vU.xy;float L=vU.z,Wd=vU.w;float fq=max(fwidth(q.x),fwidth(q.y));float lw=.09;float m=0.;',
-        '  float sw=fract(q.x/(sport>2.5&&sport<3.5?6.:9.));float s=mix(step(.5,sw),.5,smoothstep(.3,.8,fq/4.));',
+        '  bool dia=(sport>2.5&&sport<3.5)||(sport>9.5&&sport<10.5);float sw=fract(q.x/(dia?6.:9.));float s=mix(step(.5,sw),.5,smoothstep(.3,.8,fq/4.));',
         '  alb=vec3(.043,.075,.029)*(.86+.28*s)*(.94+.12*bn(p,6.,fw));',
         '  if(sport>.5&&sport<2.5){float hl=L*.5-4.,hw=Wd*.5-3.;',
         '   m=max(ln(abs(q.x)-hl,lw,fq)*step(abs(q.y),hw+lw),ln(abs(q.y)-hw,lw,fq)*step(abs(q.x),hl+lw));',
@@ -118,22 +118,28 @@
         '    float bx=hl-16.5;m=max(m,ln(abs(q.x)-bx,lw,fq)*step(abs(q.y),20.2)*step(bx,abs(q.x)+lw));m=max(m,ln(abs(q.y)-20.2,lw,fq)*step(bx,abs(q.x)));}',
         '   else{float y5=hl/11.;m=max(m,ln(fract(q.x/y5+.5)-.5,lw/y5,fq/y5)*step(abs(q.x),hl-y5*.9)*step(abs(q.y),hw));',
         '    float ez=step(hl-y5,abs(q.x))*step(abs(q.x),hl);alb=mix(alb,vec3(.035,.05,.11),.35*ez);}}',
-        '  else if(sport>2.5&&sport<3.5){', // ball diamond: q from home plate along the axis to second base
-        '   float r=length(q),an=abs(atan(q.y,q.x));',
-        '   float inf=step(length(q-vec2(18.4,0.)),29.)*step(an,.8)+step(r,4.);float grassIn=step(abs(q.x-19.4)+abs(q.y),17.4);',
+        '  else if(dia){', // ball diamond: Q from home plate along the axis to second base; softball: 60 foot bases (two thirds of 90) and no grass in the infield
+        '   float sc=sport>9.5?.667:1.;vec2 Q=q/sc;float fQ=fq/sc,r=length(Q),an=abs(atan(Q.y,Q.x));',
+        '   float inf=step(length(Q-vec2(18.4,0.)),29.)*step(an,.8)+step(r,4.);float grassIn=step(abs(Q.x-19.4)+abs(Q.y),17.4)*step(sport,9.5);',
         '   vec3 dirt=vec3(.25,.13,.07)*(.9+.2*bn(p,2.,fw));alb=mix(alb,dirt,clamp(inf-grassIn,0.,1.));',
-        '   m=max(m,ln((abs(q.y)-q.x)*.7071,lw*1.4,fq)*step(0.,q.x)*step(r,vU.z*.98));',
-        '   alb=mix(alb,dirt*1.15,1.-smoothstep(2.4,2.6+fq,length(q-vec2(18.4,0.))));',
-        '  }else if(sport>3.5){', // tennis or basketball: hard courts
-        '   vec3 inC=sport<4.5?vec3(.03,.065,.15):vec3(.11,.065,.04),outC=sport<4.5?vec3(.03,.085,.05):vec3(.06,.06,.065);',
-        '   float cw=sport<4.5?10.97:15.,cl=sport<4.5?23.77:28.;float nC=max(1.,floor(Wd/(cw+5.)+.3));float pitch=Wd/nC;float qy=mod(q.y+Wd*.5,pitch)-pitch*.5;',
+        '   m=max(m,ln((abs(q.y)-q.x)*.7071,lw*1.4,fq)*step(0.,q.x)*step(length(q),vU.z*.98));',
+        '   alb=mix(alb,dirt*1.15,1.-smoothstep(2.4,2.6+fQ,length(Q-vec2(18.4,0.))));',
+        '  }else if(sport>8.5&&sport<9.5){alb=vec3(.22,.165,.115)*(.86+.28*bn(p,2.5,fw));', // boules, horseshoes, a riding ring: plain earth
+        '  }else if(sport>7.5&&sport<8.5){alb=vec3(.105,.105,.108)*(.92+.16*bn(p,3.,fw));', // a hard court whose sport the data does not name (or a half court): no lines of any sport
+        '  }else if(sport>3.5){', // tennis, basketball, pickleball, volleyball (its surface is not in the data: one plain tone), beach volleyball (sand)
+        '   bool ten=sport<4.5,bas=!ten&&sport<5.5,pic=sport>5.5&&sport<6.5,bea=sport>10.5;',
+        '   vec3 inC=ten||pic?vec3(.03,.065,.15):bas?vec3(.11,.065,.04):bea?vec3(.36,.31,.225):vec3(.17,.155,.13),outC=ten||pic?vec3(.03,.085,.05):bas?vec3(.06,.06,.065):inC;',
+        '   float cw=ten?10.97:bas?15.:pic?6.1:bea?8.:9.,cl=ten?23.77:bas?28.:pic?13.41:bea?16.:18.;float nC=max(1.,floor(Wd/(cw+(pic?3.:5.))+.3));float pitch=Wd/nC;float qy=mod(q.y+Wd*.5,pitch)-pitch*.5;',
+        '   cl=min(cl,L-.3);cw=min(cw,pitch-.2);',
         '   float inside=step(abs(q.x),cl*.5)*step(abs(qy),cw*.5);alb=mix(outC,inC,inside)*(.92+.16*bn(p,3.,fw));',
         '   m=max(ln(abs(q.x)-cl*.5,.05,fq)*step(abs(qy),cw*.5),ln(abs(qy)-cw*.5,.05,fq)*step(abs(q.x),cl*.5));',
-        '   if(sport<4.5){m=max(m,ln(abs(qy)-4.115,.05,fq)*step(abs(q.x),cl*.5));m=max(m,ln(abs(q.x)-6.4,.05,fq)*step(abs(qy),4.115));m=max(m,ln(qy,.05,fq)*step(abs(q.x),6.4));m=max(m,ln(q.x,.08,fq)*step(abs(qy),cw*.5+.9)*.6);}',
-        '   else{m=max(m,ln(q.x,.05,fq)*step(abs(qy),cw*.5));m=max(m,ln(length(vec2(abs(q.x)-cl*.5,qy))-6.75,.05,fq)*step(abs(q.x),cl*.5));}',
+        '   if(ten){m=max(m,ln(abs(qy)-4.115,.05,fq)*step(abs(q.x),cl*.5));m=max(m,ln(abs(q.x)-6.4,.05,fq)*step(abs(qy),4.115));m=max(m,ln(qy,.05,fq)*step(abs(q.x),6.4));m=max(m,ln(q.x,.08,fq)*step(abs(qy),cw*.5+.9)*.6);}',
+        '   else if(bas){m=max(m,ln(q.x,.05,fq)*step(abs(qy),cw*.5));m=max(m,ln(length(vec2(abs(q.x)-cl*.5,qy))-6.75,.05,fq)*step(abs(q.x),cl*.5));}',
+        '   else if(pic){m=max(m,ln(abs(q.x)-2.13,.05,fq)*step(abs(qy),cw*.5));m=max(m,ln(qy,.05,fq)*step(2.13,abs(q.x))*step(abs(q.x),cl*.5));m=max(m,ln(q.x,.08,fq)*step(abs(qy),cw*.5)*.6);}',
+        '   else{m=max(m,ln(q.x,.08,fq)*step(abs(qy),cw*.5)*.6);if(!bea)m=max(m,ln(abs(q.x)-3.,.05,fq)*step(abs(qy),cw*.5));}',
         '  }',
         '  alb=mix(alb,vec3(.5,.5,.47),m*.9);',
-        '  float fall=1.-.25*smoothstep(.3,1.,max(abs(q.x)/max(L*.5,1.),abs(q.y)/max(Wd*.5,1.)));if(sport>2.5&&sport<3.5)fall=1.-.3*smoothstep(.5,1.,length(q)/max(L,1.));',
+        '  float fall=1.-.25*smoothstep(.3,1.,max(abs(q.x)/max(L*.5,1.),abs(q.y)/max(Wd*.5,1.)));if(dia)fall=1.-.3*smoothstep(.5,1.,length(q)/max(L,1.));',
         '  E=alb*lit*uNight*uNight*fall*vec3(.95,.98,1.)*5.;',
         ' }else if(k<6.5){', // running track: rubber lanes round the infield; the infield is left to what is mapped there
         '  vec2 q=vU.xy;float L=vU.z,Wd=vU.w,R=Wd*.5,a=max(L*.5-R,0.);float dd=length(vec2(max(abs(q.x)-a,0.),q.y))-R;float fq=max(fwidth(q.x),fwidth(q.y));',
@@ -161,6 +167,11 @@
         '  alb=vec3(.16,.16,.17);N=normalize(cross(dFdx(vW),dFdy(vW)));if(dot(N,cameraPosition-vW)<0.)N=-N;flat3=false;',
         ' }else if(k<12.5){', // floodlight head: the lamps, only just on at sunset
         '  alb=vec3(.05);E=vec3(1.,.98,.92)*(.15+uNight*6.);flat3=false;',
+        ' }else if(k>17.5){', // a play area: one plain soft surface (buff, no pattern: the data gives no colour) inside a pale kerb
+        '  alb=vK.y>.5?vec3(.27,.26,.245):vec3(.235,.17,.115)*(.94+.12*bn(p,1.5,fw));',
+        ' }else if(k>16.5){', // a park path: pale concrete with clean edges; where the data says unpaved, packed tan earth with ragged ones
+        '  float av=abs(vK.y);if(vK.z>.5&&av>.72+.5*(bn(p,1.6,fw)-.25))discard;',
+        '  alb=vK.z>.5?vec3(.235,.185,.13)*(.88+.24*bn(p,2.5,fw)):vec3(.25,.242,.228)*(.92+.16*bn(p,4.,fw))*(1.-.18*smoothstep(.86,1.,av)*(1.-smoothstep(.2,.8,fw)));',
         ' }else if(k>15.5){', // a park lawn's worn edge: thin dry grass and bare patches along paths and kerbs
         '  float wv=vK.y+(bn(p,4.,fw)-.5)*.5;if(wv<.35)discard;alb=mix(vec3(.04,.07,.028),vec3(.11,.1,.075),smoothstep(.35,1.,wv)*(.6+.4*bn(p+7.,2.,fw)));',
         ' }else if(k>13.5&&k<14.5){', // cart path: pale concrete
@@ -170,7 +181,7 @@
         ' }',
         // from a few km out turf reads as one dark muted green (irrigated grass at sunset): darker than the town round it, never black;
         // mottled by fairways, tree clumps and water at the scale that still shows (the detailed look above is kept close in)
-        ' float grass=(k<2.5||k>14.5||(k>3.5&&k<5.5))?1.:0.;float fdk=smoothstep(2500.,7000.,dc)*grass;',
+        ' float grass=(k<2.5||(k>14.5&&k<16.5)||(k>3.5&&k<5.5))?1.:0.;float fdk=smoothstep(2500.,7000.,dc)*grass;',
         ' if(fdk>0.){float mv=bn(p+vec2(71.,19.),190.,fw)*.6+bn(p+vec2(-13.,5.),70.,fw)*.4;float tc=smoothstep(.56,.7,bn(p+vec2(91.,13.),40.,fw*.5));',
         '  vec3 fa=vec3(.07,.112,.05)*(.84+.32*mv)*(1.-.22*tc)*mix(1.,1.6,smoothstep(10000.,40000.,dc));alb=mix(alb,fa,fdk);}',   // (lifted far off, where the land round it gets more of the sun pass than turf this dark does)
         ' vec3 L=flat3?uGndL+gLight(p)*1.15*gCtx(p):skyLight(N)*.9;',

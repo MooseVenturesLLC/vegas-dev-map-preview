@@ -21,7 +21,13 @@
  * hazed and faded by exactly the numbers of the buildings inside it. The Guide's post pass adds the sun and its shadows;
  * meshes are named "context-..." so they cast. uSunK (default 0 on the Guide's engine) can add a sun here for an engine
  * without that pass. The Guide's own box (tile.guide) is left empty: its scene draws those buildings.
- * Public: VDM.buildings = { material(), uniforms, setSun(dir, colour, k), layers }.
+ * Public: VDM.buildings = { material(), uniforms, setSun(dir, colour, k), layers, places() }. places(): the map data's named places that stand in
+ * the near buildings now on screen, [{ key, group, list }], a tile each; what a record holds is told at placeRecord in buildings.worker.js.
+ * (&places=0: buildings without them, by the old rules, to compare.)
+ * uniforms.uReal, set by modules/signs.js (x, z, radius, screen points a metre takes at 1 m): inside that circle a front that carries a real name (flag 3)
+ * loses its made-up signs by the same fade that brings the real ones in. All 0, as here or with &signs=0: the made-up signs stay everywhere.
+ * VDM.leaveOut (modules/chains.js, set before the page starts): points [lng, lat, ...]; the small building round each is not drawn, near and
+ * middle, because a model stands there. The far form keeps it. Not set: nothing changes.
  */
 (function () {
   'use strict';
@@ -34,7 +40,7 @@
      table, so it goes on working when a phone lets the page's copy go (VX.freeGeo). Between renders the draw range is the whole mesh
      again, and mesh.userData.cellSeen says how many indices the main view drew. For checks in one page: VDM.drawCells.off = true draws
      everything, VDM.drawCells.multi = false goes the way without multi-draw. */
-  var QS = new URLSearchParams(location.search), OFF = QS.get('cells') === '0';
+  var QS = new URLSearchParams(location.search), OFF = QS.get('cells') === '0', PLACES = QS.get('places') !== '0';
   if (window.VDM && window.THREE && !OFF) (function () {
     var T = window.THREE, fr = new T.Frustum(), pm = new T.Matrix4(), MD, st = new Int32Array(256), ct = new Int32Array(256);
     function multi(rend, gl) { if (!VDM.drawCells.multi) return null; if (MD === undefined) { MD = gl.getExtension('WEBGL_multi_draw');
@@ -111,7 +117,7 @@
   var FRAG = [
     '#include <fog_pars_fragment>',
     'uniform vec3 uCam;uniform float uTime;uniform float uLod;uniform float uCut;uniform float uAppear;uniform float uNearA;uniform float uWide;uniform float uDim;',
-    'uniform vec3 uSunDir;uniform vec3 uSunC;uniform float uSunK;uniform float uOnly;uniform sampler2D uShd;uniform vec4 uShdO;uniform float uShdK;uniform float uRoofA;uniform float uOldT;',
+    'uniform vec3 uSunDir;uniform vec3 uSunC;uniform float uSunK;uniform float uOnly;uniform sampler2D uShd;uniform vec4 uShdO;uniform float uShdK;uniform float uRoofA;uniform float uOldT;uniform vec4 uReal;',
     'varying vec4 vP;varying vec4 vQ;varying vec4 vC;varying vec3 vN;varying vec3 vWP;varying vec2 vL;varying float vV;',
     GLSL_N, '__LIGHT__',
     // clay and concrete tile: terracotta, brown, red-brown, sand blend, grey blend, charcoal (albedo, linear)
@@ -131,6 +137,8 @@
     ' if(uAppear<=0.)discard;',   // a tile not yet begun (its born ahead): nothing at all, not even sunk under the ground
     ' if(uLod<.5){if(D>=uCut*uAppear)discard;}else if(D<uCut*uNearA)discard;',
     ' float ty=floor(vQ.x+.5),part=floor(vQ.y+.5),flag=floor(vQ.w+.5);float seed=(vQ.z+256.*floor(vC.a*255.+.5))/65536.;',
+    // mk: how much of the made-up signs stays; the fade is the real boards' own (modules/signs.js, VERT: 1.5 to 2.2 screen points a metre)
+    ' float mk=1.;if(flag>2.5){flag=1.;mk-=smoothstep(1.5,2.2,uReal.w/max(D,1.))*(1.-smoothstep(.9,1.,length(vWP.xz-uReal.xy)/max(uReal.z,1.)));}',
     ' if(uOnly>-.5&&abs(ty-uOnly)>.5)discard;',
     ' float s1=hh(vec2(seed*97.1,1.3)),s2=hh(vec2(seed*41.3,7.1)),s3=hh(vec2(seed*13.7,3.7)),s4=hh(vec2(seed*5.9,11.3));',
     ' vec3 N=normalize(vN);vec3 alb;vec3 E=vec3(0.);vec3 L;vec2 p=vec2(vWP.x,-vWP.z);vec2 q0=vL;',
@@ -264,7 +272,7 @@
     '    float ec=Lw*(.35+.3*s3);float ent=cbox(vec2(u,hgt),vec2(ec-7.,0.),vec2(ec+7.,4.6),vec2(fu,fh))*fr;',
     '    float mu=1.-.5*ln(fract(u/1.6)-.5,.05,fu/1.6)*(1.-smoothstep(.3,.8,fu/1.6));',
     '    alb=mix(alb,vec3(.02,.022,.026),ent);E+=ent*vec3(1.,.95,.86)*.6*mu;',
-    '    float sx=(u-ec)/9.;float sy=(hgt-(H-4.4))/3.;float sgn=cbox(vec2(sx,sy),vec2(-1.,0.),vec2(1.,1.),vec2(fu/9.,fh/3.))*fr*step(7.,H);',
+    '    float sx=(u-ec)/9.;float sy=(hgt-(H-4.4))/3.;float sgn=cbox(vec2(sx,sy),vec2(-1.,0.),vec2(1.,1.),vec2(fu/9.,fh/3.))*fr*step(7.,H)*mk;',
     '    float let=mix(step(.42,hh(vec2(floor(u/1.1),seed*9.)))*cv(fract(hgt),.15,.85,fh),.55,smoothstep(.3,.8,fu));',
     '    vec3 sc=s2<.3?vec3(1.,.14,.1):s2<.55?vec3(.3,.55,1.):s2<.8?vec3(1.,.95,.88):vec3(1.,.55,.15);E+=sc*.9*sgn*let;',
     '    alb=mix(alb,alb*1.35,cbox(vec2(u,hgt),vec2(0.,H-2.),vec2(Lw,H-.6),vec2(fu,fh))*fr);',
@@ -273,7 +281,7 @@
     '    inW=step(.5,hgt)*step(hgt,3.4)*fr;float seg=floor(u/7.5);float sl=step(.3,hh(vec2(seg,seed*7.)));vec2 sf=vec2(fract(u/7.5),(hgt-.5)/2.9);',
     '    float mu=1.-.7*ln(fract(u/1.875)-.5,.05,fu/1.875)*(1.-smoothstep(.3,.8,fu/1.875));',
     '    pane=cbox(sf,vec2(.04,0.),vec2(.96,1.),vec2(fu/7.5,fh/2.9))*inW*mu;lit=sl*(.6+.4*hh(vec2(seg,seed*3.)));ml=.6*.8;wc=hh(vec2(seg,seed*5.))<.6?vec3(1.,.9,.74):vec3(1.,.8,.58);pa=.9*2.9/max(H,4.);',
-    '    float sb=cbox(vec2(fract(u/7.5),hgt),vec2(.15,3.95),vec2(.85,min(H-.5,5.1)),vec2(fu/7.5,fh))*step(.4,hh(vec2(seg*.37,seed*29.)))*fr*step(4.6,H);',
+    '    float sb=cbox(vec2(fract(u/7.5),hgt),vec2(.15,3.95),vec2(.85,min(H-.5,5.1)),vec2(fu/7.5,fh))*step(.4,hh(vec2(seg*.37,seed*29.)))*fr*step(4.6,H)*mk;',
     '    float let=mix(step(.38,hh(vec2(floor(u/.7),seg+seed*9.)))*cv(fract(hgt-3.95),.12,.88,fh),.55,smoothstep(.3,.8,fu/.7));',
     '    float hc0=hh(vec2(seg,seed*41.));vec3 hc=hc0<.3?vec3(1.,.16,.12):hc0<.55?vec3(1.,.95,.88):hc0<.72?vec3(.3,.6,1.):hc0<.86?vec3(1.,.6,.2):vec3(.3,1.,.5);',
     '    alb=mix(alb,vec3(.05),sb*.6);E+=hc*sb*let*.8;',
@@ -370,11 +378,11 @@
       function finish(list) {
         if (done) return; done = true; FIX.ready = true;
         var q = FIX.queue; FIX.queue = [];
-        q.forEach(function (s) { if (list.length && s.params && typeof s.params === 'object') s.params.fixes = list; ctx.tiles.addLayer(s); });
+        q.forEach(function (s) { if (list.length && s.params && typeof s.params === 'object') s.params.fixes = list; if (VDM.leaveOut && s.params && s.worker.fn === 'buildings') s.params.leave = VDM.leaveOut; ctx.tiles.addLayer(s); });
         ctx.requestFrame(); setTimeout(rel, 60);
       }
       if (ctx.query.get('fixes') === '0') { finish([]); return; }
-      fetch(new URL('../data/building-fixes.json?v=1224004621', SRC).href).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (d) {
+      fetch(new URL('../data/building-fixes.json?v=1224102907', SRC).href).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (d) {
         var out = [];
         function put(lng, lat, h, fl) { if (isFinite(lng) && isFinite(lat) && Math.abs(lng) <= 180 && Math.abs(lat) <= 90 && h > 0 && h < 900) out.push(lng, lat, h, fl); }
         (d && Array.isArray(d.buildings) ? d.buildings : []).forEach(function (b) { var p = b && b.point; if (p) put(+p[0], +p[1], +b.height_m, 0); });
@@ -388,7 +396,7 @@
     })();
     var own = {
       uLod: { value: 0 }, uNear: { value: new T.Vector2(1300, 2000) }, uFar: { value: new T.Vector2(7000, 10000) }, uAppear: { value: 1 }, uRise: { value: 1 }, uCut: { value: 1650 }, uNearA: { value: 0 }, uCam: ctx.uniforms.uCam, uOldT: { value: ctx.query.get('towerlook') === '0' ? 1 : 0 }, uRoofA: { value: ctx.query.get('roofmark') === '0' ? 1 : 0.8 }, uOnly: { value: ctx.query.has('only') ? +ctx.query.get('only') : -1 },
-      uSunDir: { value: sun }, uSunC: { value: new T.Vector3(2.9, 1.68, 0.84).multiplyScalar(0.3) },
+      uReal: { value: new T.Vector4(0, 0, 0, 0) }, uSunDir: { value: sun }, uSunC: { value: new T.Vector3(2.9, 1.68, 0.84).multiplyScalar(0.3) },
       uSunK: { value: +(ctx.query.get('sun') || (ctx.engine === 'guide' ? 0 : 1)) }
     };
     if (low) { own.uNear.value.set(700, 1100); own.uCut.value = 900; own.uFar.value.set(3400, 4500); }
@@ -414,7 +422,8 @@
       return mat;
     }
     var api = VDM.buildings = { material: material, uniforms: own,
-      setSun: function (dir, col, kk) { if (dir) own.uSunDir.value.copy(dir).normalize(); if (col) own.uSunC.value.copy(col); if (kk != null) own.uSunK.value = kk; ctx.requestFrame(); } };
+      setSun: function (dir, col, kk) { if (dir) own.uSunDir.value.copy(dir).normalize(); if (col) own.uSunC.value.copy(col); if (kk != null) own.uSunK.value = kk; ctx.requestFrame(); },
+      places: function () { return Object.keys(nearTiles).map(function (k) { return { key: k, group: nearTiles[k], list: nearTiles[k].userData.places || [] }; }); } };
 
     /* per tile: the near tile takes over from its middle tile in 0.7 s, from the eye outward (both read the same clock, set once a
        frame, so they meet at the same line); a middle tile, and a near one with no middle tile under it, rises out of the ground
@@ -456,7 +465,7 @@
     }
     function mesh(lod) { return function (tile, d) {
       var reg = lod ? midTiles : nearTiles, old = reg[tile.key], born = old ? old.userData.born : now(), rise = !lod && (old ? old.userData.rise : !midTiles[tile.key]);
-      var grp = new T.Group(); grp.name = 'buildings-' + (lod ? 'mid' : 'near') + ':' + tile.key; grp.userData = { born: born, rise: rise };
+      var grp = new T.Group(); grp.name = 'buildings-' + (lod ? 'mid' : 'near') + ':' + tile.key; grp.userData = { born: born, rise: rise, places: lod ? null : d.places };
       if (d.lo) grp.add(part(lod, tile, d.lo, false, born, rise));
       if (d.hi) grp.add(part(lod, tile, d.hi, true, born, rise));
       if (!grp.children.length) return null;
@@ -481,7 +490,7 @@
     addLayer({ id: 'buildings-near', source: 'omt', zoom: 14, usesMask: true, maxTiles: low ? 3 : 7,
       center: function (v) { var G = geom(v), k = Math.max(0, G.eh - Math.min(G.eh, 1100)) / Math.max(G.eh, 1); return tmp.set(v.target.x + (v.eye.x - v.target.x) * k, 0, v.target.z + (v.eye.z - v.target.z) * k); },
       range: function (v) { var G = geom(v), dn = G.h * Math.tan(Math.max(0, v.pitch - HF) * Math.PI / 180); return Math.sqrt(dn * dn + G.h * G.h) < own.uNear.value.y ? R0 : -1; },
-      worker: { script: W, fn: 'buildings' }, params: { lod: 0, split: !low, cells: !OFF }, onTile: mesh(0), onRemove: drop,
+      worker: { script: W, fn: 'buildings' }, params: { lod: 0, split: !low, cells: !OFF, places: PLACES }, onTile: mesh(0), onRemove: drop,
       onHide: leave,   // kept tiles: a hidden near tile no longer fades the middle one out
       onShow: function (tile, obj) { nearTiles[tile.key] = obj; } });
     var cm = new T.Vector3();
@@ -489,7 +498,7 @@
       center: function (v) { var R = midReach(v); if (!R) return v.target; var ex = v.eye.x - v.target.x, ez = v.eye.z - v.target.z, l = Math.sqrt(ex * ex + ez * ez) || 1, m = (R.a + R.b) / 2;
         return cm.set(v.eye.x - ex / l * m, 0, v.eye.z - ez / l * m); },
       range: function (v) { var R = midReach(v); return R ? Math.min(low ? 5200 : 6000, (R.b - R.a) / 2 + 1200) : -1; },
-      worker: { script: W, fn: 'buildings' }, params: { lod: 1, split: !low, cells: !OFF }, onTile: mesh(1), onRemove: drop, onHide: leave, onShow: function (tile, obj) { midTiles[tile.key] = obj; } });
+      worker: { script: W, fn: 'buildings' }, params: { lod: 1, split: !low, cells: !OFF, places: PLACES }, onTile: mesh(1), onRemove: drop, onHide: leave, onShow: function (tile, obj) { midTiles[tile.key] = obj; } });
     api.layers = ['buildings-near', 'buildings-mid'];
 
     /* ---------- far form: from where the blocks settle into the ground (uFar) out to 45 km ----------
@@ -590,7 +599,7 @@
         center: function (v) { var R = farReach(v, fe); if (!R) return v.target; var ex = v.eye.x - v.target.x, ez = v.eye.z - v.target.z, l = Math.sqrt(ex * ex + ez * ez);
           if (l < 1) return fc.set(v.eye.x, 0, v.eye.z); var m = (R.a + R.b) / 2; return fc.set(v.eye.x - ex / l * m, 0, v.eye.z - ez / l * m); },
         range: function (v) { var R = farReach(v, fe); return R ? R.r : -1; },
-        worker: { script: W, fn: 'buildingsFar' }, params: { res: low ? 256 : 512, ss: 2, sun: [sun.x, sun.y, sun.z], lift: 1.5, grid: zoom > 13 ? 12 : 24, carpet: carpet, houseGrey: +(ctx.query.get('bfhg') || 0), measure: ctx.query.get('bfmeasure') === '1' },
+        worker: { script: W, fn: 'buildingsFar' }, params: { places: PLACES, res: low ? 256 : 512, ss: 2, sun: [sun.x, sun.y, sun.z], lift: 1.5, grid: zoom > 13 ? 12 : 24, carpet: carpet, houseGrey: +(ctx.query.get('bfhg') || 0), measure: ctx.query.get('bfmeasure') === '1' },
         onTile: function (tile, d) { var m = farTile(tile, d); m.userData.band = band; return m; }, onRemove: farDrop, onHide: farLeave, onShow: function (tile, m) { farTiles[tile.key] = m; } });
       api.layers.push(id);
     }

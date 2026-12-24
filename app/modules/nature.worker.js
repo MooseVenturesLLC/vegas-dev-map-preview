@@ -7,8 +7,13 @@
  *             (fairways and greens), sand/sand (bunkers) and water lake/pond (ponds)
  *   pools     water class swimming_pool (zoom 14 only; dense in Green Valley, Paradise, Spring Valley; sparse in
  *             parts of Summerlin)
- *   fields    landuse class pitch (no sport tag: the sport is read from the shape), track, stadium
- *   parks     landcover grass subclass park / recreation_ground / grass / garden; landcover wood
+ *   fields    landuse class pitch (no sport there), track, stadium; the SPORT is in the layer of named places: poi class
+ *             pitch, subclass tennis / basketball / pickleball / baseball ..., a point inside the field's outline
+ *             (read 2026-12-24 from four normal page views: 602 of 611 outlines have it)
+ *   play      landuse class playground: the outline of the play area only, nothing on what stands in it
+ *   parks     landcover grass subclass park / recreation_ground / grass / garden; landcover wood. "park" is the whole
+ *             ground, lawn or not: scrub, heath, sand and rock mapped inside it are not lawn (Springs Preserve, Sunset Park)
+ *   paths     transportation class path (footway, path, cycleway, steps), surface paved / unpaved on some
  *   washes    waterway class drain / stream / canal / ditch (brunnel tunnel for the buried parts)
  */
 /* global VDMW */
@@ -31,8 +36,29 @@
   }
 
   /* ---------- kinds, shared with nature.js ---------- */
-  var K = { GOLF: 0, FAIRWAY: 1, GREEN: 2, BUNKER: 3, LAWN: 4, PITCH: 5, TRACK: 6, POND: 7, POOL: 8, COPING: 9, WASH: 10, POLE: 11, HEAD: 12, SHORE: 13, CART: 14, ROUGH: 15, WORN: 16 };
-  var SPORT = { GENERIC: 0, SOCCER: 1, FOOTBALL: 2, BASEBALL: 3, TENNIS: 4, BASKETBALL: 5 };
+  var K = { GOLF: 0, FAIRWAY: 1, GREEN: 2, BUNKER: 3, LAWN: 4, PITCH: 5, TRACK: 6, POND: 7, POOL: 8, COPING: 9, WASH: 10, POLE: 11, HEAD: 12, SHORE: 13, CART: 14, ROUGH: 15, WORN: 16, PATH: 17, PLAY: 18 };
+  // GENERIC is plain turf, HARD a plain hard court without the lines of any sport, DIRT plain earth
+  var SPORT = { GENERIC: 0, SOCCER: 1, FOOTBALL: 2, BASEBALL: 3, TENNIS: 4, BASKETBALL: 5, PICKLEBALL: 6, VOLLEYBALL: 7, HARD: 8, DIRT: 9, SOFTBALL: 10, BEACH: 11 };
+  /* what to draw for the sport the data names, at the size of its outline (L, W metres, area a); null: the data names none.
+     A half court, a small-sided field or a sport whose lines we do not draw gets its plain surface */
+  function sportOf(name, L, W, a, diamond) {
+    var s = String(name || '').split(';')[0]; if (!s) return null;
+    switch (s) {
+      case 'tennis': return L >= 22 ? SPORT.TENNIS : SPORT.HARD;
+      case 'basketball': return L >= 22 ? SPORT.BASKETBALL : SPORT.HARD;
+      case 'pickleball': return L >= 12.5 ? SPORT.PICKLEBALL : SPORT.HARD;
+      case 'volleyball': return L >= 17 ? SPORT.VOLLEYBALL : SPORT.HARD;
+      case 'beachvolleyball': return SPORT.BEACH;
+      case 'baseball': return diamond ? SPORT.BASEBALL : SPORT.GENERIC;
+      case 'softball': return diamond ? SPORT.SOFTBALL : SPORT.GENERIC;
+      case 'soccer': return L >= 60 && W >= 30 ? SPORT.SOCCER : SPORT.GENERIC;
+      case 'american_football': return L >= 60 && W >= 30 ? SPORT.FOOTBALL : SPORT.GENERIC;
+      case 'american_handball': case 'four_square': case 'tetherball': case 'shuffleboard': case 'skateboard': case 'roller_skating': case 'hopscotch': case 'table_tennis': case 'chess': return SPORT.HARD;
+      case 'boules': case 'horseshoes': case 'equestrian': return SPORT.DIRT;
+      case 'multi': return a < 1000 ? SPORT.HARD : SPORT.GENERIC;
+    }
+    return SPORT.GENERIC;
+  }
 
   /* ---------- small geometry helpers on flat x,z rings ---------- */
   function ringArea(r) { var s = 0, n = r.length; for (var i = 0, j = n - 2; i < n; j = i, i += 2) s += r[j] * r[i + 1] - r[i] * r[j + 1]; return s / 2; }
@@ -91,6 +117,54 @@
     return out;
   }
 
+  /* ---------- what a park is made of ---------- */
+  function wild(p) { var s = p.subclass; return p['class'] === 'grass' && (s === 'scrub' || s === 'heath' || s === 'grassland' || s === 'shrubbery'); }   // natural cover: plants grow there
+  function bare(p) { return p['class'] === 'sand' || p['class'] === 'rock'; }
+  /* a "recreation ground" of 10 hectares or more in one tile with no field, court, play area or mown grass mapped in it is open land set aside, not a
+     lawn: the dry ground east of the casinos at Primm (31 and 93 hectares) was drawn as a dark green wood. The lawns of that kind in the valley's
+     parks are 4 hectares and less */
+  function openLand(env, L, ft, P, e) {
+    if (ft.props.subclass !== 'recreation_ground' || Math.abs(ringArea(P[0])) < 1e5) return false;
+    function holds(list, test) { return (list || []).some(function (f) { return f.type === 3 && test(f.props) && polys(env, f, e).some(function (Q) { var c = env.centroid(Q[0]); return inPoly(c[0], c[1], P); }); }); }
+    return !holds(L.landuse, function (q) { return /^(pitch|track|playground)$/.test(q['class']); }) && !holds(L.landcover, function (q) { return q['class'] === 'grass' && (q.subclass === 'grass' || q.subclass === 'garden'); });
+  }
+  /* the part of a convex piece (flat x,z) left of the line a to b, and the part right of it; null for none */
+  function halves(p, ax, az, bx, bz) {
+    var n = p.length, dx = bx - ax, dz = bz - az, l = Math.sqrt(dx * dx + dz * dz) || 1, A = [], B = [];
+    for (var i = 0; i < n; i += 2) {
+      var j = (i + 2) % n, da = (dx * (p[i + 1] - az) - dz * (p[i] - ax)) / l, db = (dx * (p[j + 1] - az) - dz * (p[j] - ax)) / l;
+      if (da >= 0) A.push(p[i], p[i + 1]); if (da <= 0) B.push(p[i], p[i + 1]);
+      if ((da > 0 && db < 0) || (da < 0 && db > 0)) { var t = da / (da - db), x = p[i] + (p[j] - p[i]) * t, z = p[i + 1] + (p[j + 1] - p[i + 1]) * t; A.push(x, z); B.push(x, z); }
+    }
+    return [A.length >= 6 && Math.abs(ringArea(A)) > 0.02 ? A : null, B.length >= 6 && Math.abs(ringArea(B)) > 0.02 ? B : null];
+  }
+  /* triangles of polygons, all turned the same way round, to be taken out of a lawn (Mesh.fill's cut) */
+  function cutters(env, list) {
+    var out = [];
+    list.forEach(function (rings) {
+      var flat = [], holes = []; rings.forEach(function (r, i) { if (i) holes.push(flat.length / 2); for (var t = 0; t < r.length; t++) flat.push(r[t]); });
+      var I = env.earcut(flat, holes, 2);
+      for (var s = 0; s + 2 < I.length; s += 3) { var T = [flat[2 * I[s]], flat[2 * I[s] + 1], flat[2 * I[s + 1]], flat[2 * I[s + 1] + 1], flat[2 * I[s + 2]], flat[2 * I[s + 2] + 1]], a = ringArea(T); if (Math.abs(a) < 0.05) continue;
+        if (a < 0) T = [T[0], T[1], T[4], T[5], T[2], T[3]]; out.push({ t: T, b: bbox(T) }); }
+    });
+    return out;
+  }
+  /* a convex piece without the cutters: convex pieces again (never more than 80; past that the rest is left whole) */
+  function without(pts, cut) {
+    var list = [pts];
+    for (var c = 0; c < cut.length && list.length && list.length < 80; c++) {
+      var T = cut[c].t, B = cut[c].b, next = [];
+      for (var i = 0; i < list.length; i++) {
+        var p = list[i], b = bbox(p); if (b[0] >= B[2] || b[2] <= B[0] || b[1] >= B[3] || b[3] <= B[1]) { next.push(p); continue; }
+        var rest = p, off = [];
+        for (var k = 0; k < 6 && rest; k += 2) { var h = halves(rest, T[k], T[k + 1], T[(k + 2) % 6], T[(k + 3) % 6]); if (h[1]) off.push(h[1]); rest = h[0]; }
+        if (!rest) next.push(p); else for (var q = 0; q < off.length; q++) next.push(off[q]);   // (no overlap after all: the piece stays as it was)
+      }
+      list = next;
+    }
+    return list;
+  }
+
   /* ---------- the mesh being built for one tile ---------- */
   function Mesh(env) { this.env = env; this.P = []; this.A = []; this.U = []; this.I = []; this.gc = {}; }
   Mesh.prototype.g = function (x, z) { return this.env.ground(x, z); };
@@ -103,21 +177,23 @@
   };
   Mesh.prototype.fv = function (x, z, off, at) { var u = at.uv ? at.uv(x, z) : null; return this.v(x, this.g(x, z) + off, z, at.k, at.a, at.b, at.c, u ? u[0] : 0, u ? u[1] : 0, at.L || 0, at.W || 0); };
   /* fill polygons (rings: outer + holes) on the ground, split by a grid so they follow the terrain */
-  Mesh.prototype.fill = function (rings, off, attr, cell) {
-    var flat = [], holes = [];
+  Mesh.prototype.fill = function (rings, off, attr, cell, cut) {   // cut: cutters() to leave out
+    this.cut = cut && cut.length ? cut : null; var flat = [], holes = [];
     for (var r = 0; r < rings.length; r++) { if (r) holes.push(flat.length / 2); for (var t = 0; t < rings[r].length; t++) flat.push(rings[r][t]); }
     var tri = this.env.earcut(flat, holes, 2);
     for (var s = 0; s < tri.length; s += 3) {
       var ax = flat[2 * tri[s]], az = flat[2 * tri[s] + 1], bx = flat[2 * tri[s + 1]], bz = flat[2 * tri[s + 1] + 1], cx = flat[2 * tri[s + 2]], cz = flat[2 * tri[s + 2] + 1];
       this.gridTri(ax, az, bx, bz, cx, cz, off, attr, cell || 40);
     }
+    this.cut = null;
   };
+  Mesh.prototype.lay = function (pts, off, attr) { if (!this.cut) { this.piece(pts, off, attr, 0); return; } var W = without(pts, this.cut); for (var i = 0; i < W.length; i++) this.piece(W[i], off, attr, 0); };
   Mesh.prototype.gridTri = function (ax, az, bx, bz, cx, cz, off, attr, cell) {
     var x0 = Math.min(ax, bx, cx), x1 = Math.max(ax, bx, cx), z0 = Math.min(az, bz, cz), z1 = Math.max(az, bz, cz);
     var i0 = Math.floor(x0 / cell), i1 = Math.floor(x1 / cell), j0 = Math.floor(z0 / cell), j1 = Math.floor(z1 / cell);
-    if (i0 === i1 && j0 === j1) { this.piece([ax, az, bx, bz, cx, cz], off, attr, 0); return; }
+    if (i0 === i1 && j0 === j1) { this.lay([ax, az, bx, bz, cx, cz], off, attr); return; }
     for (var i = i0; i <= i1; i++) for (var j = j0; j <= j1; j++) {
-      var pts = clipPoly([ax, az, bx, bz, cx, cz], i * cell, j * cell, (i + 1) * cell, (j + 1) * cell); if (pts) this.piece(pts, off, attr, 0);
+      var pts = clipPoly([ax, az, bx, bz, cx, cz], i * cell, j * cell, (i + 1) * cell, (j + 1) * cell); if (pts) this.lay(pts, off, attr);
     }
   };
   /* where the ground must stay clear: the masks of the tile (development sites, hand-built places) and the Guide's box */
@@ -221,6 +297,20 @@
     function inBox(x, z) { return box && x > box[0] && x < box[2] && z > box[1] && z < box[3]; }
     // a shape is left out when a hand-built model stands on it; one that crosses into the Guide's box is kept (the shader cuts it at the edge)
     function masked(P) { var c = env.centroid(P[0]); if (box) { var bb = bbox(P[0]); if (bb[0] > box[0] && bb[2] < box[2] && bb[1] > box[1] && bb[3] < box[3]) return true; if (inBox(c[0], c[1])) return false; } return Math.abs(ringArea(P[0])) < 20000 && env.inMask(c[0], c[1]); }
+    // scrub, sand and rock mapped inside a park: no lawn there, the land's own ground shows; and the green areas that paths are drawn in
+    var dry = [], green = []; (L.landcover || []).forEach(function (ft) { if (ft.type === 3 && (wild(ft.props) || bare(ft.props))) polys(env, ft, e).forEach(function (P) { dry.push(P); }); });
+    var dryCut = cutters(env, dry);
+    function inDry(x, z) { for (var i = 0; i < dryCut.length; i++) { var b = dryCut[i].b; if (x > b[0] && x < b[2] && z > b[1] && z < b[3] && inRing(x, z, dryCut[i].t)) return true; } return false; }
+    // and no lawn over the roads and parking lots inside a park: it hid their asphalt, and the parked cars stood on grass
+    var parkCut = dryCut, parks = []; (L.landcover || []).forEach(function (ft) { if (ft.type === 3 && ft.props['class'] === 'grass' && /^(park|recreation_ground)$/.test(ft.props.subclass)) polys(env, ft, e).forEach(function (P) { parks.push({ P: P, b: bbox(P[0]) }); }); });
+    if (parks.length) { var paved = []; (L.transportation || []).forEach(function (ft) {
+      var q = ft.props, c = q['class']; if (ft.type !== 2 || q.brunnel || !/^(service|minor|tertiary|secondary|primary)$/.test(c)) return; var lot = q.service === 'parking_aisle', w = lot ? 18.5 : c === 'service' ? (q.service === 'driveway' ? 4 : q.service === 'alley' ? 5 : 6) : wayWidth(q);
+      ft.rings.forEach(function (line) { env.clipLine(line, e).forEach(function (R) { for (var i = 0; i + 3 < R.length; i += 2) {
+        var ax = R[i], az = R[i + 1], bx = R[i + 2], bz = R[i + 3], dx = bx - ax, dz = bz - az, l = Math.sqrt(dx * dx + dz * dz); if (l < 0.3) continue; var mx = (ax + bx) / 2, mz = (az + bz) / 2;
+        if (!parks.some(function (g) { return [[ax, az], [mx, mz], [bx, bz]].some(function (p) { return p[0] > g.b[0] && p[0] < g.b[2] && p[1] > g.b[1] && p[1] < g.b[3] && inPoly(p[0], p[1], g.P); }); })) continue;
+        dx /= l; dz /= l; var x = lot ? 0 : w * 0.25, hx = -dz * w / 2, hz = dx * w / 2; ax -= dx * x; az -= dz * x; bx += dx * x; bz += dz * x;
+        paved.push([[ax - hx, az - hz, bx - hx, bz - hz, bx + hx, bz + hz, ax + hx, az + hz]]); } }); }); });
+      parkCut = dryCut.concat(cutters(env, paved)); }
     // golf courses: the course, then fairways and greens, then bunkers (each a level above, see the shader)
     (L.landcover || []).forEach(function (ft) {
       if (ft.type !== 3) return; var c = ft.props['class'], s = ft.props.subclass;
@@ -229,8 +319,10 @@
           if (masked(P)) return; var a = Math.abs(ringArea(P[0])); if (a < 25) return;
           var cc = env.centroid(P[0]), g = golf.length && inGolf(cc[0], cc[1]);
           if (g) { fwyC.push([cc[0], cc[1], a]); var o = obb(P[0]), compact = a < 1600 && o.L < 2.2 * o.W; collars.push([P[0], compact ? 7 : Math.min(22, 8 + Math.sqrt(a) * 0.12)]); M.fill(P, 0.03, { k: compact ? K.GREEN : K.FAIRWAY, a: Math.atan2(o.uz, o.ux), b: hash2(cc[0], cc[1]) }, CELL); if (compact) greens.push(cc); }
-          else { M.fill(P, 0.03, { k: K.LAWN, a: s === 'park' || s === 'recreation_ground' ? 1 : 0, b: hash2(cc[0], cc[1]) }, CELL);
-            if ((s === 'park' || s === 'recreation_ground') && a > 1500) band(P[0], 3 + Math.min(4, Math.sqrt(a) * 0.02), K.WORN); }
+          else { var park = s === 'park' || s === 'recreation_ground'; if (openLand(env, L, ft, P, e)) { stat('open-land'); return; }
+            if (park || a > 1500) green.push({ P: P, b: bbox(P[0]) });
+            M.fill(P, 0.03, { k: K.LAWN, a: park ? 1 : 0, b: hash2(cc[0], cc[1]) }, CELL, park ? parkCut : null);
+            if ((s === 'park' || s === 'recreation_ground') && a > 1500) band(P[0], 3 + Math.min(4, Math.sqrt(a) * 0.02), K.WORN, dryCut.length ? inDry : null); }
         });
       } else if (c === 'sand') {
         polys(env, ft, e).forEach(function (P) {
@@ -301,22 +393,46 @@
     }
 
     /* a band along a ring from the ring (aK.y 1) to its offset (aK.y 0), counter-clockwise from above */
-    function band(r, d, kind) {
+    function band(r, d, kind, skip) {
       var o = offsetRing(r, d), n = r.length;
       for (var i = 0; i < n; i += 2) {
         var j = (i + 2) % n, E2 = e - 0.05; if ((Math.abs(r[i]) > E2 && Math.abs(r[j]) > E2 && r[i] * r[j] > 0) || (Math.abs(r[i + 1]) > E2 && Math.abs(r[j + 1]) > E2 && r[i + 1] * r[j + 1] > 0)) continue;
         if (M.cleared((r[i] + r[j]) / 2, (r[i + 1] + r[j + 1]) / 2) || M.cleared(o[i], o[i + 1])) continue;
+        if (skip && (skip((r[i] + r[j]) / 2, (r[i + 1] + r[j + 1]) / 2) || skip((o[i] + o[j]) / 2, (o[i + 1] + o[j + 1]) / 2))) continue;
         var b = M.P.length / 3, y = env.ground(r[i], r[i + 1]) + 0.03, yj = env.ground(r[j], r[j + 1]) + 0.03;
         M.v(o[i], y, o[i + 1], kind, 0); M.v(o[j], yj, o[j + 1], kind, 0); M.v(r[j], yj, r[j + 1], kind, 1); M.v(r[i], y, r[i + 1], kind, 1);
         var cy = (o[j + 1] - o[i + 1]) * (r[j] - o[i]) - (o[j] - o[i]) * (r[j + 1] - o[i + 1]);
         if (cy > 0) M.I.push(b, b + 1, b + 2, b, b + 2, b + 3); else M.I.push(b, b + 2, b + 1, b, b + 3, b + 2);
       }
     }
+    // play areas: the mapped outline as one plain soft surface inside a low pale kerb. What stands on it is not in the data, so nothing does.
+    // (an outline over 3000 square metres is a whole play park, lawns and all, not one surface: left as it was)
+    (L.landuse || []).forEach(function (ft) {
+      if (ft.type !== 3 || ft.props['class'] !== 'playground') return;
+      polys(env, ft, e).forEach(function (P) { var a = Math.abs(ringArea(P[0])), c = env.centroid(P[0]); if (a < 15 || a > 3000 || masked(P) || blocked(c[0], c[1])) return;
+        stat('play'); M.fill(P, 0.1, { k: K.PLAY, a: 0, b: hash2(c[0], c[1]) }, CELL); kerb(P[0], 0.3, 0.2); });
+    });
+    function kerb(r, w, h) {
+      var o = offsetRing(r, w), n = r.length, s = ringArea(r) > 0, E2 = e - 0.05;
+      for (var i = 0; i < n; i += 2) {
+        var j = (i + 2) % n; if ((Math.abs(r[i]) > E2 && Math.abs(r[j]) > E2 && r[i] * r[j] > 0) || (Math.abs(r[i + 1]) > E2 && Math.abs(r[j + 1]) > E2 && r[i + 1] * r[j + 1] > 0) || M.cleared((r[i] + r[j]) / 2, (r[i + 1] + r[j + 1]) / 2)) continue;
+        var y = env.ground(r[i], r[i + 1]), yj = env.ground(r[j], r[j + 1]), b = M.P.length / 3;
+        M.v(r[i], y, r[i + 1], K.PLAY, 1); M.v(r[j], yj, r[j + 1], K.PLAY, 1); M.v(r[j], yj + h, r[j + 1], K.PLAY, 1); M.v(r[i], y + h, r[i + 1], K.PLAY, 1); M.v(o[j], yj + h, o[j + 1], K.PLAY, 1); M.v(o[i], y + h, o[i + 1], K.PLAY, 1);
+        if (s) M.I.push(b, b + 2, b + 1, b, b + 3, b + 2, b + 3, b + 4, b + 2, b + 3, b + 5, b + 4); else M.I.push(b, b + 1, b + 2, b, b + 2, b + 3, b + 3, b + 2, b + 4, b + 3, b + 4, b + 5);
+      }
+    }
+    // the sports the data names: points inside the outlines (one that names none is no help)
+    var named = []; (L.poi || []).forEach(function (ft) { if (ft.type === 1 && ft.props['class'] === 'pitch' && ft.props.subclass) named.push([ft.rings[0][0], ft.rings[0][1], ft.props.subclass]); });
+    function namedSport(r, raw) {   // the named point inside the outline (also outside this tile, where the outline runs on), nearest the middle
+      var c = env.centroid(raw), best = null, bd = 1e9;
+      for (var i = 0; i < named.length; i++) { var q = named[i], d = Math.hypot(q[0] - c[0], q[1] - c[1]); if (d < bd && (d < 4 || inRing(q[0], q[1], raw) || inRing(q[0], q[1], r))) { bd = d; best = q[2]; } }
+      return best;
+    }
     // sports fields and running tracks
     (L.landuse || []).forEach(function (ft) {
       if (ft.type !== 3) return; var c = ft.props['class']; stat('lu:' + c);
       if (c !== 'pitch' && c !== 'track') return;
-      polys(env, ft, e).forEach(function (P) {
+      env.classify(ft.rings).forEach(function (raw) { var P = polys(env, { rings: raw }, e)[0]; if (!P) return;
         var r = P[0], a = Math.abs(ringArea(r)); if (a < 60 || masked(P)) return;
         var o = obb(r), fill = a / Math.max(1, o.L * o.W), cc = env.centroid(r), sd = hash2(cc[0] * 1.37 + 0.11, cc[1] * 0.73 + seed0 * 1e-7);
         if (c === 'track') {
@@ -325,17 +441,18 @@
           return;
         }
         var sport = SPORT.GENERIC, fr = frame(o), apex = null;
-        if (a > 1500 && fill < 0.86 && o.L / o.W < 1.45) { apex = findApex(r); if (apex) sport = SPORT.BASEBALL; }
-        if (sport === SPORT.GENERIC) {
-          if (o.L >= 85 && o.L <= 130 && o.W >= 42 && o.W <= 90 && fill > 0.8) sport = o.L / o.W > 2.05 ? SPORT.FOOTBALL : SPORT.SOCCER;
-          else if (o.L >= 60 && o.L < 85 && o.W >= 30 && fill > 0.8) sport = SPORT.SOCCER;
-          else if (o.L >= 15 && o.L <= 42 && o.W >= 7 && o.W <= 22 && o.L / o.W > 1.5) sport = sd < 0.62 ? SPORT.TENNIS : SPORT.BASKETBALL;
-          else if (o.L > 42 && o.L < 120 && o.W > 18 && o.W < 45 && o.L / o.W > 1.4) sport = SPORT.TENNIS;   // a row of courts as one polygon
-        }
+        var ow = obb(raw[0]), aw = Math.abs(ringArea(raw[0])), name = namedSport(r, raw[0]), ball = /^(baseball|softball)/.test(name || '');   // measured on the outline as the data has it, past the tile's edge too
+        if (aw > 1500 && (ball || (aw / (ow.L * ow.W) < 0.86 && ow.L / ow.W < 1.45))) { apex = findApex(raw[0], ow.L); if (apex) sport = SPORT.BASEBALL; }
+        // the data's own sport wins. Where it names none: a ball diamond is known by its fan shape (of 67 fans with a named sport 66 are baseball or
+        // softball), a shape of a court's size is a plain hard court with no lines, anything else plain turf. Nothing is decided by dice
+        var says = sportOf(name, ow.L, ow.W, aw, !!apex);
+        if (says !== null) sport = says; else if (!apex && ow.L >= 15 && ow.L <= 42 && ow.W >= 7 && ow.W <= 22 && ow.L / ow.W > 1.5) sport = SPORT.HARD;
+        if (sport !== SPORT.BASEBALL && sport !== SPORT.SOFTBALL) apex = null;
+        stat('sport:' + sport + (says === null ? '?' : ''));
         if (apex) fr = apexFrame(apex);
         // floodlit: about half of the real fields, fewer of the small courts, seeded so it never changes
         var big = a > 2500, lit = big ? sd < 0.55 : (a > 250 && sd < 0.32);
-        M.fill(P, 0.03, { k: K.PITCH, a: sport, b: lit ? 1 : 0, c: sd, uv: fr, L: apex ? apex.r : o.L, W: apex ? apex.r : o.W }, 30);
+        M.fill(P, 0.12, { k: K.PITCH, a: sport, b: lit ? 1 : 0, c: sd, uv: fr, L: apex ? apex.r : o.L, W: apex ? apex.r : o.W }, 30);
         if (!lit) return;
         stats.lit = (stats.lit || 0) + 1;
         var col = sd < 0.25 ? [1.0, 0.86, 0.66] : [0.88, 0.94, 1.0];   // a few older metal-halide fields are warmer
@@ -345,19 +462,28 @@
     });
     function frame(o) { return function (x, z) { var dx = x - o.cx, dz = z - o.cz; return [dx * o.ux + dz * o.uz, -dx * o.uz + dz * o.ux]; }; }
     function apexFrame(ap) { return function (x, z) { var dx = x - ap.x, dz = z - ap.z; return [dx * ap.ux + dz * ap.uz, -dx * ap.uz + dz * ap.ux]; }; }
-    /* a ball diamond is a fan: home plate is the corner of about 90 degrees whose two sides are both long */
-    function findApex(r) {
-      var n = r.length, best = null, cc = centroidOf(r);
-      for (var i = 0; i < n; i += 2) {
-        var p = (i - 2 + n) % n, q = (i + 2) % n, ax = r[p] - r[i], az = r[p + 1] - r[i + 1], bx = r[q] - r[i], bz = r[q + 1] - r[i + 1];
-        var la = Math.sqrt(ax * ax + az * az), lb = Math.sqrt(bx * bx + bz * bz); if (la < 15 || lb < 15) continue;
-        var cosA = (ax * bx + az * bz) / (la * lb); if (Math.abs(cosA) > 0.42) continue;
-        var sc = Math.min(la, lb); if (!best || sc > best.sc) best = { sc: sc, x: r[i], z: r[i + 1] };
+    /* a ball diamond is a fan: home plate is where its two long straight sides meet at about 90 degrees, also when the corner itself is cut off behind
+       the plate, as most are mapped. (The corner with the longest sides was taken before: on a cut-off corner that was often a corner out by the
+       fence, and the infield lay at the wrong end.) r may run on past the tile; a side that is only the cut of the map data's own edge does not count */
+    function findApex(r, size) {
+      var n = r.length, S = [], lim = e * 1.03, i, k;
+      for (i = 0; i < n; i += 2) {
+        var j = (i + 2) % n, dx = r[j] - r[i], dz = r[j + 1] - r[i + 1], l = Math.sqrt(dx * dx + dz * dz); if (l < 0.5) continue;
+        if ((Math.abs(r[i]) > lim && Math.abs(r[j]) > lim) || (Math.abs(r[i + 1]) > lim && Math.abs(r[j + 1]) > lim)) { S.push(null); continue; }
+        dx /= l; dz /= l; var p = S[S.length - 1];
+        if (p && p.ux * dx + p.uz * dz > 0.9945) { p.bx = r[j]; p.bz = r[j + 1]; var ex = p.bx - p.ax, ez = p.bz - p.az; p.l = Math.sqrt(ex * ex + ez * ez) || 1; p.ux = ex / p.l; p.uz = ez / p.l; }   // the same side going on (6 degrees)
+        else S.push({ ax: r[i], az: r[i + 1], bx: r[j], bz: r[j + 1], ux: dx, uz: dz, l: l });
       }
+      S = S.filter(function (q) { return q && q.l >= size * 0.5; });
+      var best = null;
+      for (i = 0; i < S.length; i++) for (k = 0; k < S.length; k++) { if (i === k) continue; var A = S[i], C = S[k], cosA = A.ux * C.ux + A.uz * C.uz; if (Math.abs(cosA) > 0.26) continue;
+        var den = A.ux * C.uz - A.uz * C.ux, t = ((C.ax - A.ax) * C.uz - (C.az - A.az) * C.ux) / den, x = A.ax + A.ux * t, z = A.az + A.uz * t;   // where side A, going on past its end, meets side C before its start
+        var gA = t - A.l, gC = (C.ax - x) * C.ux + (C.az - z) * C.uz; if (gA < -1 || gC < -1 || gA > size * 0.25 || gC > size * 0.25) continue;
+        var sc = Math.min(A.l, C.l); if (!best || sc > best.sc) best = { sc: sc, x: x, z: z, dx: C.ux - A.ux, dz: C.uz - A.uz }; }
       if (!best) return null;
-      var dx = cc[0] - best.x, dz = cc[1] - best.z, l = Math.sqrt(dx * dx + dz * dz) || 1, rr = 0;
-      for (var k = 0; k < n; k += 2) { var ex = r[k] - best.x, ez = r[k + 1] - best.z; rr = Math.max(rr, Math.sqrt(ex * ex + ez * ez)); }
-      return { x: best.x, z: best.z, ux: dx / l, uz: dz / l, r: rr };
+      var bl = Math.sqrt(best.dx * best.dx + best.dz * best.dz) || 1, rr = 0;
+      for (k = 0; k < n; k += 2) { var fx = r[k] - best.x, fz = r[k + 1] - best.z; rr = Math.max(rr, Math.sqrt(fx * fx + fz * fz)); }
+      return { x: best.x, z: best.z, ux: best.dx / bl, uz: best.dz / bl, r: rr };
     }
     function centroidOf(r) { return env.centroid(r); }
     /* 4 to 6 light towers round a lit field, heads aimed at it */
@@ -424,6 +550,55 @@
       }
     }
 
+    // footpaths, only where they cross a mapped park or lawn. A pavement along a street is the road layer's: a path keeps clear of every road by the
+    // road's own width with its sidewalks. Bridges, tunnels and stairs inside buildings are left out. The data gives no widths: 2.4 m, a cycleway 3 m
+    if (green.length) (function () {
+      var cs = 2.5, n = Math.ceil(tile.size / cs), RD = null;
+      function inGreen(x, z) { for (var i = 0; i < green.length; i++) { var b = green[i].b; if (x > b[0] && x < b[2] && z > b[1] && z < b[3] && inPoly(x, z, green[i].P)) return true; } return false; }
+      function onRoad(x, z) {
+        if (!RD) { RD = new Uint16Array(n * n); (L.transportation || []).forEach(function (f) { var q = f.props, c = q['class']; if (f.type !== 2 || c === 'path' || c === 'track' || c === 'ferry' || q.brunnel === 'tunnel') return;
+          var w = q.service === 'parking_aisle' ? 18.5 : wayWidth(q) + (c === 'service' ? 0 : 3); f.rings.forEach(function (ln) { rLine(RD, n, cs, e, ln, w, 1); }); }); }
+        var i = Math.floor((x + e) / cs), j = Math.floor((z + e) / cs); return i >= 0 && j >= 0 && i < n && j < n && RD[j * n + i] === 1;
+      }
+      (L.transportation || []).forEach(function (ft) {
+        var q = ft.props; if (ft.type !== 2 || q['class'] !== 'path' || q.brunnel || q.indoor || q.subclass === 'corridor' || q.subclass === 'platform') return;
+        var w = q.subclass === 'cycleway' ? 3 : 2.4, soft = q.surface === 'unpaved' ? 1 : 0;
+        ft.rings.forEach(function (line) { env.clipLine(line, e).forEach(function (R) {
+          var run = [];
+          function end(i) { if (run.length > 2) ribbon(run, w, soft, i && run[0] === R[0] && run[1] === R[1]); run = []; }   // (i: reached the line's own end)
+          for (var i = 0; i + 3 < R.length; i += 2) {
+            var ax = R[i], az = R[i + 1], dx = R[i + 2] - ax, dz = R[i + 3] - az, l = Math.sqrt(dx * dx + dz * dz); if (l < 0.05) continue; var k = Math.ceil(l / 5);
+            for (var s = 0; s < k; s++) {
+              var mx = ax + dx * (s + 0.5) / k, mz = az + dz * (s + 0.5) / k;
+              if (!inGreen(mx, mz) || (golf.length && inGolf(mx, mz)) || blocked(mx, mz) || M.cleared(mx, mz) || onRoad(mx, mz)) { end(); continue; }
+              if (!run.length) run.push(ax + dx * s / k, az + dz * s / k); run.push(ax + dx * (s + 1) / k, az + dz * (s + 1) / k);
+            }
+          }
+          end(1);
+        }); });
+      });
+    })();
+    /* a path as one ribbon with shared corners; points that lie on the straight between their neighbours are dropped (but never more than 30 m apart: it follows the ground) */
+    function ribbon(p, w, soft, whole) {
+      var q = [p[0], p[1]], last = 0, n = p.length, len = 0, i, k;
+      for (i = 2; i < n; i += 2) len += Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]); if (len < (whole ? 1.5 : 5)) return;   // a short link of the net stays, a stub cut off at a lawn's rim goes
+      for (i = 2; i < n - 2; i += 2) {
+        var dx = p[i + 2] - p[last], dz = p[i + 3] - p[last + 1], l = Math.hypot(dx, dz) || 1, keep = l > 30;
+        for (k = last + 2; k <= i && !keep; k += 2) keep = Math.abs(dx * (p[k + 1] - p[last + 1]) - dz * (p[k] - p[last])) / l > 0.25;
+        if (keep) { q.push(p[i], p[i + 1]); last = i; }
+      }
+      q.push(p[n - 2], p[n - 1]); stat('paths');
+      var m = q.length, b = M.P.length / 3;
+      for (i = 0; i < m; i += 2) {
+        var a = Math.max(0, i - 2), c = Math.min(m - 2, i + 2), ux = q[i] - q[a], uz = q[i + 1] - q[a + 1], vx = q[c] - q[i], vz = q[c + 1] - q[i + 1], lu = Math.hypot(ux, uz), lv = Math.hypot(vx, vz);
+        if (lu < 1e-6) { ux = vx; uz = vz; lu = lv; } if (lv < 1e-6) { vx = ux; vz = uz; lv = lu; } ux /= lu || 1; uz /= lu || 1; vx /= lv || 1; vz /= lv || 1;
+        var tx = ux + vx, tz = uz + vz, tl2 = Math.hypot(tx, tz); if (tl2 < 0.2) { tx = ux; tz = uz; tl2 = 1; } tx /= tl2; tz /= tl2;
+        var h = w / 2 / Math.max(0.6, tx * ux + tz * uz), px = -tz * h, pz = tx * h;
+        M.v(q[i] - px, env.ground(q[i] - px, q[i + 1] - pz) + 0.14, q[i + 1] - pz, K.PATH, -1, soft, w); M.v(q[i] + px, env.ground(q[i] + px, q[i + 1] + pz) + 0.14, q[i + 1] + pz, K.PATH, 1, soft, w);
+        if (i) { var v = b + i - 2; M.I.push(v, v + 1, v + 2, v + 1, v + 3, v + 2); }   // (right to left across, then along: counter-clockwise from above)
+      }
+    }
+
     var mesh = M.out(), d = { stats: stats };
     if (mesh && params.cells !== false) { var mb = byBlock(mesh.index, mesh.position, tile.size, 1); mesh.index = mb.index; mesh.cells = mb.cells; }   // one block a tile: fairways, greens and bunkers lie on one another and the later one must win, so their order is kept
     if (mesh) d.mesh = mesh;
@@ -432,19 +607,20 @@
     if (heads.length) d.heads = new Float32Array(heads);
     if (!mesh && !poolsOut.length) return { data: { stats: stats } };
     return { data: d };
-  }, { layers: ['landcover', 'landuse', 'water', 'waterway', 'transportation'] });
+  }, { layers: ['landcover', 'landuse', 'water', 'waterway', 'transportation', 'poi'] });
 
   /* ======================================================================================================
      nature-far: golf courses, big parks and ponds as dark shapes for the middle and far distance
      ====================================================================================================== */
   VDMW.define('nature-far', function (tile, env) {
     var e = tile.size / 2, M = new Mesh(env), L = tile.layers, cell = tile.size / 48; M.setClear(tile);
+    var dry = []; (L.landcover || []).forEach(function (ft) { if (ft.type === 3 && (wild(ft.props) || bare(ft.props))) polys(env, ft, e).forEach(function (P) { dry.push(P); }); }); var dryCut = cutters(env, dry);   // as near: no lawn over a park's scrub
     (L.landcover || []).forEach(function (ft) {
       if (ft.type !== 3) return; var c = ft.props['class'], s = ft.props.subclass;
       if (c !== 'grass') return;
       var golf = s === 'golf_course', park = s === 'park' || s === 'recreation_ground';
       if (!golf && !park) return;
-      polys(env, ft, e).forEach(function (P) { if (Math.abs(ringArea(P[0])) < (golf ? 8000 : 15000)) return; M.fill(P, 0.03, { k: golf ? K.GOLF : K.LAWN, a: 1, b: 0.5 }, cell); });
+      polys(env, ft, e).forEach(function (P) { var a = Math.abs(ringArea(P[0])); if (a < (golf ? 8000 : 15000) || (s === 'recreation_ground' && a > 2e5)) return; M.fill(P, 0.03, { k: golf ? K.GOLF : K.LAWN, a: 1, b: 0.5 }, cell, golf ? null : dryCut); });
     });
     (L.water || []).forEach(function (ft) {
       if (ft.type !== 3) return; var c = ft.props['class']; if (c === 'swimming_pool' || dryBasin(ft.props)) return;
@@ -458,7 +634,7 @@
      out: trees Float32Array of [x, y, z, kind, height, radius, seed, lit] (kind 0 fan palm, 1 date palm,
           2 broad tree, 3 pine, 4 desert shrub)
      ====================================================================================================== */
-  var B = { BLD: 1, ROAD: 2, WATER: 4, GOLF: 8, FAIR: 16, GREEN: 32, PITCH: 64, SAND: 128, DEV: 256, WOOD: 512, PATH: 1024 };
+  var B = { BLD: 1, ROAD: 2, WATER: 4, GOLF: 8, FAIR: 16, GREEN: 32, PITCH: 64, SAND: 128, DEV: 256, WOOD: 512, PATH: 1024, STALL: 2048, WILD: 4096 };
   var RW = { motorway: 26, trunk: 22, primary: 20, secondary: 16, tertiary: 13, minor: 10, service: 6, track: 4, path: 2.5, rail: 6, transit: 6, busway: 8, raceway: 10 };
   VDMW.define('nature-trees', function (tile, env, params) {
     var e = tile.size / 2, cs = 2.5, n = Math.ceil(tile.size / cs), R = new Uint16Array(n * n), L = tile.layers;
@@ -491,6 +667,15 @@
         }
       }
     }
+    /* the painted stalls: the road layer draws a parking aisle 18.5 m wide (ground.worker.js, LOT), square at its ends */
+    function fillStalls(line, w) {
+      var h = w / 2 + 1;
+      for (var i = 0; i + 3 < line.length; i += 2) {
+        var ax = line[i], az = line[i + 1], dx = line[i + 2] - ax, dz = line[i + 3] - az, l = Math.sqrt(dx * dx + dz * dz); if (l < 0.1) continue; dx /= l; dz /= l;
+        var i0 = Math.max(0, Math.floor((Math.min(ax, line[i + 2]) - h + e) / cs)), i1 = Math.min(n - 1, Math.floor((Math.max(ax, line[i + 2]) + h + e) / cs)), j0 = Math.max(0, Math.floor((Math.min(az, line[i + 3]) - h + e) / cs)), j1 = Math.min(n - 1, Math.floor((Math.max(az, line[i + 3]) + h + e) / cs));
+        for (var j = j0; j <= j1; j++) for (var ii = i0; ii <= i1; ii++) { var px = -e + (ii + 0.5) * cs - ax, pz = -e + (j + 0.5) * cs - az, t = px * dx + pz * dz; if (t > (i ? -6 : -1.5) && t < l + (i + 5 < line.length ? 6 : 1.5) && Math.abs(px * dz - pz * dx) <= h) R[j * n + ii] |= B.STALL; }
+      }
+    }
     var golfP = [], parkP = [], woodP = [], schoolP = [], houses = [], roads = [];
     (L.building || []).forEach(function (ft) {
       if (ft.type !== 3) return;
@@ -498,6 +683,7 @@
     });
     (L.transportation || []).forEach(function (ft) {
       if (ft.type !== 2) return; var c = ft.props['class'], w = RW[c]; if (!w || ft.props.brunnel === 'tunnel') return;
+      if (ft.props.service === 'parking_aisle') ft.rings.forEach(function (line) { fillStalls(line, 18.5); });
       ft.rings.forEach(function (line) { fillLine(line, w, c === 'path' || c === 'track' ? B.PATH : B.ROAD); if (c === 'primary' || c === 'secondary' || c === 'trunk' || c === 'tertiary') roads.push(line, c, ft.props.brunnel || ''); });
     });
     (L.water || []).forEach(function (ft) { if (ft.type === 3) polys(env, ft, e).forEach(function (P) { fillPoly(P, B.WATER); }); });
@@ -505,10 +691,11 @@
     (L.landcover || []).forEach(function (ft) {
       if (ft.type !== 3) return; var c = ft.props['class'], s = ft.props.subclass;
       polys(env, ft, e).forEach(function (P) {
+        if (wild(ft.props) || bare(ft.props)) fillPoly(P, B.WILD);
         if (c === 'grass' && s === 'golf_course') { fillPoly(P, B.GOLF); golfP.push(P); }
         else if (c === 'sand') { if (Math.abs(ringArea(P[0])) < 8000) fillPoly(P, B.SAND); }
         else if (c === 'wood') { fillPoly(P, B.WOOD); woodP.push(P); }
-        else if (c === 'grass' && (s === 'park' || s === 'recreation_ground' || s === 'village_green')) { parkP.push(P); fillPoly(P, B.DEV); }
+        else if (c === 'grass' && (s === 'park' || s === 'recreation_ground' || s === 'village_green')) { if (openLand(env, L, ft, P, e)) return; parkP.push(P); fillPoly(P, B.DEV); }
         else if (c === 'grass' && (s === 'grass' || s === 'garden')) fillPoly(P, B.FAIR);
       });
     });
@@ -541,11 +728,12 @@
       for (var a = -2; a <= 2; a++) for (var b = -2; b <= 2; b++) { var L2 = occ.get((bi + a) * 4096 + (bj + b)); if (!L2) continue; for (var q = 0; q < L2.length; q += 3) { var dx = L2[q] - x, dz = L2[q + 1] - z, m = r + L2[q + 2]; if (dx * dx + dz * dz < m * m * 0.55) return false; } }
       return true;
     }
-    var ghost = false;   // true: the place and the random numbers of a tree are used up but no tree is drawn, so every other tree of the tile stays where it was
+    var ghost = false, inPark = false;   // true: the place and the random numbers of a tree are used up but no tree is drawn, so every other tree of the tile stays where it was
     function put(x, z, kind, h, r, lit) {   // (in a ground cut nothing grows: a tree there is a ghost too)
       if (Math.abs(x) > e || Math.abs(z) > e || blocked(x, z)) return false;
       var key = Math.floor(x / 4) * 4096 + Math.floor(z / 4), L2 = occ.get(key); if (!L2) occ.set(key, L2 = []); L2.push(x, z, kind === 4 ? r * 0.6 : r * (kind < 2 ? 0.5 : 0.8));
-      var sd0 = rnd(); if (!ghost && !(env.cuts && env.inCut(x, z))) trees.push(x, env.ground(x, z), z, kind, h, r, sd0, lit || 0); return true;
+      // a tree on a painted parking stall, or a park's planted tree on ground mapped as scrub, sand or rock, is a ghost as well
+      var sd0 = rnd(), cg = R[cell(x, z)]; if (!ghost && !(cg & B.STALL) && !(inPark && (cg & B.WILD)) && !(env.cuts && env.inCut(x, z))) trees.push(x, env.ground(x, z), z, kind, h, r, sd0, lit || 0); return true;
     }
     function broad(x, z, sc, lit) { var r = (3 + rnd() * 2.2) * sc; return put(x, z, 2, r * (1.55 + rnd() * 0.5), r, lit); }
     function fan(x, z, lit) { return put(x, z, 0, 12 + rnd() * 10, 2.3 + rnd() * 0.7, lit); }
@@ -590,6 +778,7 @@
       }
       ghost = false;
     }
+    inPark = true;
     parkP.forEach(function (P) {
       var ps = hash2(P[0][0], P[0][1]);
       edgeRow(P, 5 + ps * 3, 10 + ps * 4, function (x, z) { var u = rnd(); if (u < palmy * 0.6) fan(x, z, 0.15); else if (u < 0.85) broad(x, z, 1, 0.1); else pine(x, z, 0); }, 0.8 * dens);
@@ -599,6 +788,7 @@
         if (!free(px, pz, 4)) continue; var u = rnd(); if (u < 0.6) broad(px, pz, 1.05, 0); else if (u < 0.82) pine(px, pz, 0); else date(px, pz, 0);
       }
     });
+    inPark = false;
     schoolP.forEach(function (P) { edgeRow(P, 4, 13, function (x, z) { if (rnd() < 0.7) broad(x, z, 0.95, 0.15); else fan(x, z, 0.2); }, 0.5 * dens); });
 
     // 4. streets: rows along the major roads, palms on some boulevards, shade trees on others
@@ -703,7 +893,18 @@
     // what lies round the plants is worked out on a grid with a margin of 4 cells (30 m, all the map data holds past a tile's edge), so a tile
     // and its neighbour know the same things about the ground where they meet
     var PD = 4, m2 = n + 2 * PD, e2 = e + PD * cs, R = new Uint16Array(m2 * m2);
-    var DEV = 1, BLD = 2, WASH = 4, RIV = 8, SCREE = 16, ROCK = 32, WLV = 64, QRY = 128, AIR = 256, YARD = 512, SITE = 1024, chan = [];
+    var DEV = 1, BLD = 2, WASH = 4, RIV = 8, SCREE = 16, ROCK = 32, WLV = 64, QRY = 128, AIR = 256, YARD = 512, SITE = 1024, TMP = 2048, chan = [];
+    // a park is cleared ground, except where the map says scrub or heath inside it (and open land that is only called a recreation ground): that comes
+    // first, so whatever else lies there (roads, paths, buildings, lawns) clears it again
+    var LC = (L.landcover || []).filter(function (ft) { return ft.type === 3; });
+    function parkish(p) { return p['class'] === 'grass' && (p.subclass === 'park' || p.subclass === 'recreation_ground'); }
+    LC.forEach(function (ft) { if (parkish(ft.props)) { if (polys(env, ft, e).some(function (P) { return openLand(env, L, ft, P, e); })) return; polys(env, ft, e2).forEach(function (P) { rFill(R, m2, cs, e2, P, DEV); }); } });
+    LC.forEach(function (ft) { if (wild(ft.props) && ft.props.subclass !== 'shrubbery') polys(env, ft, e2).forEach(function (P) { rFill(R, m2, cs, e2, P, TMP); }); });
+    for (var qr = 0; qr < R.length; qr++) if (R[qr] & TMP) R[qr] = 0;
+    LC.forEach(function (ft) { var c = ft.props['class'], s = ft.props.subclass; if (parkish(ft.props)) return;
+      if (c === 'grass' && s !== 'scrub' && s !== 'heath' && s !== 'grassland' && s !== 'shrubbery') polys(env, ft, e2).forEach(function (P) { rFill(R, m2, cs, e2, P, DEV); });
+      else if (c === 'wood' || c === 'farmland' || c === 'wetland') polys(env, ft, e2).forEach(function (P) { rFill(R, m2, cs, e2, P, DEV); });
+      else if (c === 'rock') polys(env, ft, e2).forEach(function (P) { rFill(R, m2, cs, e2, P, s === 'scree' ? SCREE : ROCK); }); });
     (L.building || []).forEach(function (ft) { if (ft.type === 3) polys(env, ft, e2).forEach(function (P) { rFill(R, m2, cs, e2, P, DEV | BLD); }); });
     // every way the roads layer may draw (its widths with sidewalks, ways under construction too) plus a metre each side
     (L.transportation || []).forEach(function (ft) { if (ft.type !== 2 || ft.props.brunnel === 'tunnel') return; var w = wayWidth(ft.props); if (!w) return;
@@ -713,10 +914,6 @@
     (L.water || []).forEach(function (ft) { if (ft.type !== 3) return; var c = ft.props['class']; polys(env, ft, e2).forEach(function (P) { rFill(R, m2, cs, e2, P, dryBasin(ft.props) ? (c === 'pond' ? QRY : YARD) : DEV | (c === 'river' ? RIV : 0) | (c !== 'swimming_pool' && Math.abs(ringArea(P[0])) > 20000 ? WLV : 0)); }); });
     (L.waterway || []).forEach(function (ft) { if (ft.type !== 2 || ft.props.brunnel === 'tunnel') return; var c = ft.props['class'];
       ft.rings.forEach(function (line) { if (c === 'river') rLine(R, m2, cs, e2, line, 20, RIV); else if (c === 'stream' || c === 'drain' || c === 'ditch' || c === 'canal') { rLine(R, m2, cs, e2, line, c === 'stream' ? 14 : 10, WASH); if (c === 'drain' || c === 'canal') chan.push(line); } }); });
-    (L.landcover || []).forEach(function (ft) { if (ft.type !== 3) return; var c = ft.props['class'], s = ft.props.subclass;
-      if (c === 'grass' && s !== 'scrub' && s !== 'heath' && s !== 'grassland' && s !== 'shrubbery') polys(env, ft, e2).forEach(function (P) { rFill(R, m2, cs, e2, P, DEV); });
-      else if (c === 'wood' || c === 'farmland' || c === 'wetland') polys(env, ft, e2).forEach(function (P) { rFill(R, m2, cs, e2, P, DEV); });
-      else if (c === 'rock') polys(env, ft, e2).forEach(function (P) { rFill(R, m2, cs, e2, P, s === 'scree' ? SCREE : ROCK); }); });
     (L.landuse || []).forEach(function (ft) { if (ft.type !== 3 || !DEVC[ft.props['class']]) return; polys(env, ft, e2).forEach(function (P) { rFill(R, m2, cs, e2, P, YARD); }); });
     (L.aeroway || []).forEach(function (ft) { if (ft.type === 3) polys(env, ft, e2).forEach(function (P) { rFill(R, m2, cs, e2, P, ft.props['class'] === 'aerodrome' ? AIR : DEV); }); else if (ft.type === 2) ft.rings.forEach(function (line) { rLine(R, m2, cs, e2, line, 60, DEV); }); });
     // quarries and gravel pits: mapped generously over open desert, so plants thin there instead of stopping at a line

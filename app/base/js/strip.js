@@ -1356,9 +1356,9 @@ function* build(data){
           // sign boxes on the fascia: one to three coloured panels
           if(H>4.5&&(k===3||k===7||k===2||small)&&h<.5){var ns=1;for(var j=0;j<ns;j++){var f=(j+.5)/ns,x2=a[0]+tx*l*f+nx*.4,y2=a[1]+ty*l*f+ny*.4,cl=SIGN[Math.floor(ihJ(j,Math.round(mx*3),9)*SIGN.length)];
             if(!L({x:x2,y:y2,z:b.base+H-1.4,k:9,col:cl,hs:2.6,nopole:true,nopool:true,pk:1.2}))break;spill.push({x:x2+nx*6,y:y2+ny*6,r:16,c:new THREE.Color(cl[0],cl[1],cl[2]),k:.6})}}
-          // pylon sign at the kerb on arterials
+          // pylon sign at the kerb on arterials (VDM: wx, wy, ws: the middle of the wall it was made for and its block's number, so it can go with the block, modules/devmodels.js)
           if((art||rd.r.c===3)&&l>14&&h>.3&&b.A>300){var px=rd.x-vx/vl*(rd.r.w/2+3),py=rd.y-vy/vl*(rd.r.w/2+3),cl2=SIGN[Math.floor(h*97)%SIGN.length];
-            if(L({x:px,y:py,z:7+6*h,b:0,k:9,col:cl2,hs:4.5,nopool:true,pk:1.5}))spill.push({x:px,y:py,r:24,c:new THREE.Color(cl2[0],cl2[1],cl2[2]),k:.75})}
+            if(L({x:px,y:py,z:7+6*h,b:0,k:9,col:cl2,hs:4.5,nopool:true,pk:1.5,wx:mx,wy:my,ws:b.seed}))spill.push({x:px,y:py,r:24,c:new THREE.Color(cl2[0],cl2[1],cl2[2]),k:.75})}
           // fuel canopy: a few small buildings on arterial corners
           if(small&&art&&h>.86){var cx=mx+nx*14,cy=my+ny*14;for(var gi=0;gi<3;gi++)for(var gj=0;gj<2;gj++)L({x:cx+tx*(gi-1)*6+nx*(gj-.5)*6,y:cy+ty*(gi-1)*6+ny*(gj-.5)*6,z:5,k:10,nopole:true,nopool:!(gi===1&&gj===0),pk:1})}
           break}}});
@@ -1407,9 +1407,9 @@ function* build(data){
       fragmentShader:['#include <fog_pars_fragment>','varying float vA;varying float vY;varying float vX;varying vec2 vB;',GLSL_GROUND,
         'void main(){vec3 L=skyLight(vec3(.6,.4,0.))*.8+gLight(vB)*gCtx(vB)*.6*exp(-vY/4.);vec3 c=vec3(.2,.2,.21)*L*(.75+.35*vX);gl_FragColor=vec4(c,vA);\n#include <fog_fragment>\n#include <tonemapping_fragment>\n}'].join('\n')});
     pointMats.push(m);var mesh=new THREE.Mesh(g,m);mesh.frustumCulled=false;mesh.renderOrder=4;mesh.name='lamppoles';S.add(mesh);
-    var last=new THREE.Vector3(1e9,0,0);
+    var last=new THREE.Vector3(1e9,0,0);out.polesAgain=function(){last.set(1e9,0,0)}; // VDM: a post went or came back: fill once more at the next picture
     out.views.push(function(cam){var cp=cam.position;if(cp.distanceToSquared(last)<100)return;last.copy(cp);
-      var n=nearSubset(L,cp,1200,cap,function(l,j){arr[j*4]=l.x;arr[j*4+1]=(l.b||0);arr[j*4+2]=-l.y;arr[j*4+3]=l.z-(l.b||0)-.15});
+      var n=nearSubset(L,cp,1200,cap,function(l,j){arr[j*4]=l.x;arr[j*4+1]=(l.b||0);arr[j*4+2]=-l.y;arr[j*4+3]=l.off?0:l.z-(l.b||0)-.15}); // VDM: off: its light is hidden with its block, so no post
       g.instanceCount=n;at.needsUpdate=true});
   }
   /* fill up to cap items within R metres of the camera (R shrinks if there are too many); returns the count */

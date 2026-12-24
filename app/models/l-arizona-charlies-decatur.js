@@ -19,7 +19,7 @@ VDMModels.define('L-arizona-charlies-decatur', {
       WH = P('#9b978e', .02), WHB = P('#a9a59b', .03), WHD = P('#86827a', .02), GY = P('#74767a', .02), GYL = P('#898a8a', .02), DK = P('#383b41', .01), DK2 = P('#474b53', .02),
       RED = P('#6f1b1c', .02), REDL = P('#86201f', .03), REDD = P('#571517', .02), AWN = P('#861b22', .03), TOWER = P('#8f8c86', .02), BAY = P('#66686c', .02), WING = P('#85837e', .02),
       PANE = P('#2b3238', .03), PANE2 = P('#39424a', .03), LIT = P('#b08d5c', .34, '#ffd9a0'), LITD = P('#8a6a44', .2, '#ffd09a'), BULB = P('#e0b468', .75, '#ffcf80'), LAMP = P('#fff0d0', 1.1, '#ffe6bc'), CURT = P('#8f8d84', .05),
-      SHADE = P('#45433f', .01), CONC = P('#75716a', .01), CONCD = P('#5e5b56', .01), SHING = P('#33363a', .01), BROWN = P('#443c37', .01), LETW = P('#e8e4da', .55, '#fff4e2'), GOLD = P('#b08a3c', .15, '#ffd070'), UNIT = P('#6e6f6a', .01), UNITT = P('#84837c', .01),
+      SHADE = P('#45433f', .01), CONC = P('#75716a', .01), CONCD = P('#5e5b56', .01), SHING = P('#33363a', .01), BROWN = P('#443c37', .01), LETW = P('#e8e4da', .55, '#fff4e2'), GOLD = P('#b08a3c', .15, '#ffd070'), SIGNR = P('#8f2a16', .1), SIGNO = P('#bc4722', .5, '#ff7d4a'), SIGNW = P('#8f2522', .06), UNIT = P('#6e6f6a', .01), UNITT = P('#84837c', .01),
       RF1 = R.L.roof(.325, 0, 0, 0), RF2 = R.L.roof(.335, 0, 0, 0), RF3 = R.L.roof(.32, .785, 0, 0);
 
     /* fronts: u runs to the viewer's right, n outward. E(x): faces east, u is y; S(y): faces south, u is x; N(y): faces north, u is -x; W(x): faces west, u is -y */
@@ -38,12 +38,47 @@ VDMModels.define('L-arizona-charlies-decatur', {
     // a solid piece standing out of a front
     function out(f, a, b, z0, z1, n0, n1, L, Tp) { on(f, a, b, z0, z1, n1, L); strip([f(a, n0), f(a, n1)], z0, z1, L); strip([f(b, n1), f(b, n0)], z0, z1, L); var r = [f(a, n0), f(a, n1), f(b, n1), f(b, n0)]; cap(r, z1, Tp || L); if (z0 > .4) cap(r, z0, SHADE, true); }
     function arc(c, h, zs, rise, m) { var o = [], q, w; for (q = 0; q <= m; q++) { w = Math.PI * q / m; o.push([c + h * Math.cos(w), zs + rise * Math.sin(w)]); } return o; }
-    // narrow block letters, drawn as strokes in a box one wide and one high (the kit's own type is too wide for this sign)
-    var ST = { A: [[0, 0, .26, 0, .6, 1, .34, 1], [.74, 0, 1, 0, .66, 1, .4, 1], [.2, .24, .8, .24, .76, .38, .24, .38]], R: [[0, 0, .27, 0, .27, 1, 0, 1], [.27, .86, .9, .86, .9, 1, .27, 1], [.73, .5, 1, .5, 1, .92, .73, .92], [.27, .44, .9, .44, .9, .58, .27, .58], [.42, .44, .7, .44, 1, 0, .72, 0]], I: [[0, 0, 1, 0, 1, 1, 0, 1]],
-      Z: [[0, .86, 1, .86, 1, 1, 0, 1], [0, 0, 1, 0, 1, .14, 0, .14], [0, .14, .3, .14, 1, .86, .7, .86]], O: [[0, .05, .27, .05, .27, .95, 0, .95], [.73, .05, 1, .05, 1, .95, .73, .95], [.08, .86, .92, .86, .92, 1, .08, 1], [.08, 0, .92, 0, .92, .14, .08, .14]], N: [[0, 0, .25, 0, .25, 1, 0, 1], [.75, 0, 1, 0, 1, 1, .75, 1], [.25, 1, .25, .68, .75, 0, .75, .32]],
-      C: [[0, .05, .27, .05, .27, .95, 0, .95], [.08, .86, .92, .86, .92, 1, .08, 1], [.08, 0, .92, 0, .92, .14, .08, .14], [.73, .68, 1, .68, 1, .93, .73, .93], [.73, .07, 1, .07, 1, .32, .73, .32]], H: [[0, 0, .27, 0, .27, 1, 0, 1], [.73, 0, 1, 0, 1, 1, .73, 1], [.27, .43, .73, .43, .73, .57, .27, .57]], L: [[0, 0, .29, 0, .29, 1, 0, 1], [.29, 0, 1, 0, 1, .14, .29, .14]],
-      E: [[0, 0, .29, 0, .29, 1, 0, 1], [.29, .86, 1, .86, 1, 1, .29, 1], [.29, .43, .85, .43, .85, .57, .29, .57], [.29, 0, 1, 0, 1, .14, .29, .14]], '\'': [[0, .74, 1, .74, 1, 1, 0, 1]], S: [[.08, .86, .92, .86, .92, 1, .08, 1], [0, .5, .27, .5, .27, .94, 0, .94], [.08, .43, .92, .43, .92, .57, .08, .57], [.73, .06, 1, .06, 1, .5, .73, .5], [.08, 0, .92, 0, .92, .14, .08, .14], [0, .06, .27, .06, .27, .3, 0, .3], [.73, .7, 1, .7, 1, .94, .73, .94]] };
-    function name(f, u0, u1, z0, z1, n, t, L) { var ws = t.split('').map(function (c) { return c === 'I' ? .34 : c === '\'' ? .24 : 1; }), gap = .26, tot = gap * (t.length - 1), k, u = u0; ws.forEach(function (w) { tot += w; }); k = (u1 - u0) / tot; t.split('').forEach(function (c, q) { var w = ws[q] * k; ST[c].forEach(function (s) { var p = [], e; for (e = 0; e < 8; e += 2) p.push([u + s[e] * w, z0 + s[e + 1] * (z1 - z0)]); poly(f, p, n, L); }); u += w + gap * k; }); }
+    /* ---- sign letters: even bands along lines, in a box one wide and one high, drawn as shapes so that they stay sharp close up. A glyph is [width in cap heights (0: one stroke), line, line ...]; a line that ends on the edge of its box is made half a stroke longer; ['f', x] is an upright with spread ends, ['p', points] a filled shape */
+    function aq(cx, cy, rx, ry, a0, a1, n) { var o = [], q, w; for (q = 0; q <= n; q++) { w = (a0 + (a1 - a0) * q / n) * Math.PI / 180; o.push([cx + rx * Math.cos(w), cy + ry * Math.sin(w)]); } return o; }
+    function band(f, l, t, n, L, x0, x1) { l = l.filter(function (p, q) { return !q || Math.hypot(p[0] - l[q - 1][0], p[1] - l[q - 1][1]) > .004; }); var N = l.length - 1, cl = N > 2 && Math.hypot(l[0][0] - l[N][0], l[0][1] - l[N][1]) < 1e-6, e = [], q; function d(a, b) { var h = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / h, (b[1] - a[1]) / h]; }
+      for (q = 0; q <= N; q++) { var p = l[q], a = q ? d(l[q - 1], p) : cl ? d(l[N - 1], p) : null, b = q < N ? d(p, l[q + 1]) : cl ? d(p, l[1]) : null, s = 0; if (!a) { a = b; s = x0 ? -t / 2 : 0; } if (!b) { b = a; s = x1 ? t / 2 : 0; } var x = -a[1] - b[1], y = a[0] + b[0], h = Math.hypot(x, y); if (h < .01) { x = -a[1]; y = a[0]; h = 1; } x /= h; y /= h; var w = t / 2 / Math.max(.5, y * a[0] - x * a[1]), P0 = [p[0] + a[0] * s, p[1] + a[1] * s]; e.push([[P0[0] + x * w, P0[1] + y * w], [P0[0] - x * w, P0[1] - y * w]]); }
+      for (q = 0; q < N; q++) poly(f, [e[q][0], e[q][1], e[q + 1][1], e[q + 1][0]], n, L); }
+    // one word (or two) with its middle at c, its foot at z, letters H high, strokes t thick; o.w: the whole width, o.gap: space between letters in cap heights, o.rim: paint of a thicker copy behind, o.small: height of all but the first letter of a word
+    function word(f, tx, c, z, H, t, n, L, G, o) { o = o || {}; var h = H, g = o.gap == null ? .16 : o.gap, W = 0, k, ch = tx.split(''), sm = ch.map(function (a, i) { return o.small && i && ch[i - 1] !== ' ' ? o.small : 1; }), wd = ch.map(function (a, i) { return a === ' ' ? .3 : (G[a][0] * sm[i] || t / h); }); wd.forEach(function (a) { W += a + g; }); W = (W - g) * h; k = o.w ? o.w / W : 1; var x = c - W * k / 2;
+      ch.forEach(function (a, i) { var w = wd[i] * H * k, h = H * sm[i]; if (a !== ' ') { if (!G[a][0]) { x += (w - t) / 2; } G[a].slice(1).forEach(function (s) { var m = function (p) { return [x + t / 2 + p[0] * (Math.max(w, t) - t), z + t / 2 + p[1] * (h - t)]; }, r = t / 2;
+          if (s[0] === 'f') { var u = m([s[1], 0])[0], v = [[0, 1.45], [.13, 1], [.87, 1], [1, 1.45]], j; for (j = 0; j < 3; j++) poly(f, [[u - r * v[j][1], z + h * v[j][0]], [u + r * v[j][1], z + h * v[j][0]], [u + r * v[j + 1][1], z + h * v[j + 1][0]], [u - r * v[j + 1][1], z + h * v[j + 1][0]]], n, L); }
+          else if (s[0] === 'p') poly(f, s[1].map(m), n, L);
+          else { var E = function (p) { return p[0] === 0 || p[0] === 1 || p[1] === 0 || p[1] === 1 || p[1] === .72; }; var e0 = E(s[0]), e1 = E(s[s.length - 1]); if (o.rim) band(f, s.map(m), t + .16, n - .1, o.rim, e0, e1); band(f, s.map(m), t, n, L, e0, e1); } }); if (!G[a][0]) x -= (w - t) / 2; } x += w + g * H * k; }); }
+    // the casino's own lettering: narrow, with cut corners and spread feet, after c12, c10 and the casino's wide picture
+    var WEST = { A: [.72, [[0, 0], [.34, 1], [.66, 1], [1, 0]], [[.17, .22], [.83, .34]], ['p', [[-.17, -.11], [.17, -.11], [.09, .1], [-.02, .1]]], ['p', [[.83, -.11], [1.17, -.11], [1.02, .1], [.91, .1]]]],
+      R: [.62, ['f', 0], [[0, 1], [.74, 1], [1, .86], [1, .62], [.76, .46], [.1, .46]], [[.46, .46], [1, 0]]],
+      I: [0, ['f', .5]],
+      Z: [.6, [[0, .84], [0, 1], [1, 1]], [[0, 0], [1, 0], [1, .16]], [[.05, .04], [.95, .96]]],
+      O: [.58, [[0, .16], [0, .84], [.24, 1], [.76, 1], [1, .84], [1, .16], [.76, 0], [.24, 0], [0, .16]]],
+      N: [.7, ['f', 0], ['f', 1], [[.02, .95], [.98, .05]]],
+      C: [.56, [[1, .74], [1, .84], [.76, 1], [.24, 1], [0, .84], [0, .16], [.24, 0], [.76, 0], [1, .16], [1, .26]]],
+      H: [.66, ['f', 0], ['f', 1], [[0, .44], [1, .56]]],
+      L: [.52, ['f', 0], [[0, 0], [1, 0], [1, .18]]],
+      E: [.54, ['f', 0], [[0, 1], [1, 1], [1, .84]], [[0, .5], [.72, .5]], [[0, 0], [1, 0], [1, .18]]],
+      '\'': [0, [[.5, .74], [.5, 1]]],
+      S: [.56, [[1, .76], [1, .84], [.76, 1], [.24, 1], [0, .84], [0, .66], [.2, .55], [.8, .45], [1, .34], [1, .16], [.76, 0], [.24, 0], [0, .16], [0, .24]]],
+      '1': [.3, [[0, .86], [.5, 1], [.5, 0]]],
+      '9': [.6, [[.2, 1], [.8, 1], [1, .86], [1, .14], [.8, 0], [.2, 0], [0, .14]], [[1, .46], [.2, .46], [0, .6], [0, .86], [.2, 1]]],
+      '8': [.6, [[.2, 1], [.8, 1], [1, .87], [1, .65], [.8, .52], [.2, .52], [0, .65], [0, .87], [.2, 1]], [[.2, .52], [0, .39], [0, .13], [.2, 0], [.8, 0], [1, .13], [1, .39], [.8, .52]]] };
+    // the plain letters of the two light boards
+    var SANS = { A: [.92, [[0, 0], [.45, 1], [.55, 1], [1, 0]], [[.17, .3], [.83, .3]]],
+      E: [.66, [[1, 1], [0, 1], [0, 0], [1, 0]], [[0, .5], [.86, .5]]],
+      G: [.92, aq(.5, .5, .5, .5, 48, 338, 12).concat([[1, .46], [.6, .46]])],
+      I: [0, [[.5, 0], [.5, 1]]],
+      K: [.8, [[0, 0], [0, 1]], [[1, 1], [.04, .4]], [[.36, .6], [1, 0]]],
+      L: [.6, [[0, 1], [0, 0], [1, 0]]],
+      N: [.82, [[0, 0], [0, 1]], [[1, 0], [1, 1]], [[.02, .97], [.98, .03]]],
+      O: [1, aq(.5, .5, .5, .5, 0, 360, 16)],
+      P: [.7, [[0, 0], [0, 1], [.5, 1]].concat(aq(.5, .73, .5, .27, 90, -90, 7), [[0, .46]])],
+      R: [.74, [[0, 0], [0, 1], [.5, 1]].concat(aq(.5, .73, .5, .27, 90, -90, 7), [[0, .46]]), [[.48, .46], [1, 0]]],
+      S: [.66, aq(.5, .745, .46, .255, 38, 270, 8).concat(aq(.5, .245, .5, .245, 90, -142, 8))],
+      T: [.74, [[0, 1], [1, 1]], [[.5, 0], [.5, 1]]],
+      V: [.9, [[0, 1], [.45, 0], [.55, 0], [1, 1]]] };
     // window: white frame, pane, white bars
     function win(f, a, b, z0, z1, n, L, nx, nz, Fr, t) { t = t || .12; Fr = Fr || WHB; on(f, a - t, b + t, z0 - t, z1 + t, n, Fr); on(f, a, b, z0, z1, n + .03, L); var q; for (q = 1; q < nx; q++) { var u = a + (b - a) * q / nx; on(f, u - .035, u + .035, z0, z1, n + .06, Fr); } for (q = 1; q < nz; q++) { var z = z0 + (z1 - z0) * q / nz; on(f, a, b, z - .03, z + .03, n + .06, Fr); } }
     // window with a round head
@@ -82,7 +117,9 @@ VDMModels.define('L-arizona-charlies-decatur', {
     out(F, C0, C1, 4.5, 6.05, 0, cn, DK2, CONC); for (i = 1; i < 40; i++) on(F, C0 + i * .486 - .02, C0 + i * .486 + .02, 4.5, 6.05, cn + .02, DK);
     out(F, C0 - .1, C1 + .1, 6.05, 6.35, 0, cn + .12, REDL, CONC); on(F, C0 - .25, C1 + .25, 6.35, 6.47, cn + .25, DK); cap([F(C0 - .25, 0), F(C0 - .25, cn + .25), F(C1 + .25, cn + .25), F(C1 + .25, 0)], 6.47, CONCD);
     on(F, C0 + .1, C1 - .1, 4.42, 4.52, cn + .04, BULB); cap([F(C0, 0), F(C0, cn), F(C1, cn), F(C1, 0)], 4.49, LITD, true);
-    [[-9.7, -5.45], [3.25, 7.4]].forEach(function (b) { on(F, b[0], b[1], 4.95, 5.75, cn + .06, REDL); on(F, b[0] + .06, b[1] - .06, 5.01, 5.69, cn + .09, P('#d8b888', .5, '#ffdca8')); });
+// the two light boards and CASINO between them, larger than life (boards 1.3 m high for .8, CASINO 1.36 for 1.1) but inside the canopy's band
+    [[-10.4, -4.85, 'REGISTRATION'], [2.6, 8.15, 'VALET PARKING']].forEach(function (b) { on(F, b[0], b[1], 4.62, 5.94, cn + .06, REDL); on(F, b[0] + .07, b[1] - .07, 4.69, 5.87, cn + .1, P('#d8b888', .5, '#ffdca8')); word(F, b[2], (b[0] + b[1]) / 2, 4.87, .82, .15, cn + .16, SIGNR, SANS, { w: 5.1 }); });
+    word(F, 'CASINO', -1.12, 4.6, 1.36, .27, cn + .16, SIGNO, WEST, { w: 5.1, gap: .24 });
     rail(F(C0 + .1, cn - .1), F(C1 - .1, cn - .1), 6.47, 7.45, WHB, .5); rail(F(C0 + .1, .1), F(C0 + .1, cn - .1), 6.47, 7.45, WHB, .5); rail(F(C1 - .1, cn - .1), F(C1 - .1, .1), 6.47, 7.45, WHB, .5);
     strip([F(d0, 0), F(d0, dn)], dz, dt, WHD); strip([F(d1, dn), F(d1, 0)], dz, dt, WHD); on(F, d0, d1, dz, dt, dn, P('#4a3a28', .06, '#ffcf90'));
     [[-6.1, -4.4, 2], [-3.4, 1.2, 6], [2.3, 3.9, 2]].forEach(function (b, k) { on(F, b[0], b[1], 3.25, 4.4, dn + .05, PANE2); on(F, b[0] - .06, b[1] + .06, dz, 3.1, dn + .06, WHB); var m = b[2], w = (b[1] - b[0]) / m; for (j = 0; j < m; j++) on(F, b[0] + j * w + .1, b[0] + (j + 1) * w - .1, dz + .22, 2.95, dn + .09, k === 1 && j < 4 ? LIT : LITD); });
@@ -101,11 +138,12 @@ VDMModels.define('L-arizona-charlies-decatur', {
       for (var k = q; k < bo.length; k++) { var p0 = bo[k], p1 = bo[(k + 1) % bo.length]; if (Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) < .01) continue; quad([[SF(p0[0], .3), p0[1]], [SF(p1[0], .3), p1[1]], [SF(p1[0], -.3), p1[1]], [SF(p0[0], -.3), p0[1]]], DK, [0, p1[1] - p0[1], p0[0] - p1[0]]); } });
     on(SF, m - r + .17, m + r - .17, b1 - .2, b1 + .02, .35, REDL);
     [-10.6, -4, 2.6, 8.2].forEach(function (u) { R.box(sx, u, 13.4, .22, .22, 1.7, 0, DK); });
-    name(SF, -9.75, -2.3, 15.35, 17, .42, 'ARIZONA', LETW); name(SF, -.25, 7.4, 15.35, 17, .42, 'CHARLIE\'S', LETW);
+    word(SF, 'ARIZONA', -6.27, 15.22, 1.96, .35, .42, LETW, WEST, { w: 8.3 }); word(SF, 'CHARLIE\'S', 3.85, 15.22, 1.96, .35, .42, LETW, WEST, { w: 8.3 });
     function star(f, u, z, R1, R2, n, L) { var k; function pt(j, rr) { return [u - rr * Math.sin(j * Math.PI / 5), z + rr * Math.cos(j * Math.PI / 5)]; } for (k = 0; k < 10; k += 2) poly(f, [[u, z], pt(k - 1, R2), pt(k, R1), pt(k + 1, R2)], n, L); }
     star(SF, -1.22, 16.2, .85, .38, .4, GOLD); star(SF, -1.22, 16.2, .42, .19, .44, REDL);
-    // the round board: its small words are left off
-    poly(SF, arc(m, 1.28, 18.85, 1.28, 12).concat(arc(m, -1.28, 18.85, -1.28, 12).slice(1, -1)), .4, WHB); poly(SF, arc(m, 1.12, 18.85, 1.12, 12).concat(arc(m, -1.12, 18.85, -1.12, 12).slice(1, -1)), .43, REDL); poly(SF, arc(m, 1.04, 18.85, 1.04, 12).concat(arc(m, -1.04, 18.85, -1.04, 12).slice(1, -1)), .46, P('#ccc4b4', .4, '#fff0d8'));
+    // the round board, 1.33 times life so that LOCALS over LOCALS can be read; the thin line of small letters between the two words cannot be read in any picture: left off
+    [[1.7, .4, WHB], [1.52, .43, REDL], [1.43, .46, P('#ccc4b4', .4, '#fff0d8')]].forEach(function (d) { poly(SF, arc(m, d[0], 18.74, d[0], 14).concat(arc(m, -d[0], 18.74, -d[0], 14).slice(1, -1)), d[1], d[2]); });
+    word(SF, 'LOCALS', m, 18.94, .8, .15, .52, SIGNR, WEST, { w: 2.2 }); word(SF, 'LOCALS', m, 17.76, .8, .15, .52, SIGNR, WEST, { w: 2.2 }); star(SF, m, 17.28, .42, .18, .5, WHB); star(SF, m, 17.28, .24, .1, .53, SIGNR);
     [-15.6, 13.6].forEach(function (u) { R.box(X0 - 1, u, 13.4, .12, .12, 7.1, 0, GYL); });
 
     /* ================= the white stair block (north of the front) ================= */
@@ -166,8 +204,11 @@ VDMModels.define('L-arizona-charlies-decatur', {
     // the stepped gable with its round top
     (function () { var c = 5.6, zz = 14.7, A = [], k, hw = 2.75; for (k = 0; k <= 12; k++) { var w = Math.PI * k / 12; A.push([c + hw * Math.cos(w), 14.7 + 1.7 * Math.sin(w)]); } var pts = [[-.4, HZ - .9], [11.4, HZ - .9], [11.4, zz], [c + hw + .6, zz]].concat(A).concat([[c - hw - .6, zz], [-.4, zz]]);
       [[[-.4, HZ - .9], [11.4, HZ - .9], [11.4, zz], [-.4, zz]], [[c - hw, zz]].concat([[c + hw, zz]], A)].forEach(function (e) { poly(SF2, e, .15, WHB); R.facePoly(e.map(function (p) { return [SF2(p[0], -.35), p[1]]; }), WHD, { toward: [0, 1, 0] }); }); for (k = 2; k < pts.length - 1; k++) { var p = pts[k], q = pts[k + 1]; R.asRoof(function () { quad([[SF2(p[0], .35), p[1]], [SF2(q[0], .35), q[1]], [SF2(q[0], -.4), q[1]], [SF2(p[0], -.4), p[1]]], DK, [(p[0] - c) * .2, 0, 1]); }); quad([[SF2(p[0], .35), p[1]], [SF2(q[0], .35), q[1]], [SF2(q[0], .35), q[1] - .3], [SF2(p[0], .35), p[1] - .3]], DK2, [0, -1, 0]); } strip([SF2(11.4, .15), SF2(11.4, -.35)], HZ - .9, zz, WHD); on(SF2, -.4, 11.4, 6.6, HZ, .15, WHB); strip([SF2(11.4, .15), SF2(11.4, 0)], 6.6, HZ, WHD);
-      poly(SF2, arc(5.65, 1.12, 13.45, 1.1, 10), .22, DK2); on(SF2, 4.45, 6.85, 13.25, 13.47, .24, DK); })();
-    edge(SF2, 11.4, X0, HZ, 2.75); name(SF2, 2.95, 8.5, 11.55, 12.8, .24, 'ARIZONA', P('#8f2522', .06)); name(SF2, 2.6, 9, 9.85, 11.3, .24, 'CHARLIE\'S', P('#8f2522', .06));
+      // the year on its gray half round plate, 1.5 times life
+      poly(SF2, arc(5.65, 1.66, 13.13, 1.5, 12), .22, GY); band(SF2, arc(5.65, 1.5, 13.13, 1.34, 12), .09, .25, DK); on(SF2, 3.9, 7.4, 12.98, 13.15, .24, DK); word(SF2, '1988', 5.65, 13.28, .82, .16, .27, DK, WEST, { w: 1.9 }); })();
+    edge(SF2, 11.4, X0, HZ, 2.75); 
+    // the name in red on the gable, both lines one height as in c10, 1.2 times life; a dark star at each end between the lines
+    word(SF2, 'ARIZONA', 5.73, 11.12, 1.58, .29, .3, SIGNW, WEST, { w: 7.1 }); word(SF2, 'CHARLIE\'S', 5.73, 9.3, 1.58, .29, .3, SIGNW, WEST, { w: 8.2 }); [1.95, 9.5].forEach(function (u) { star(SF2, u, 11.15, .52, .23, .24, DK2); star(SF2, u, 11.15, .3, .13, .27, GY); });
     // the tall block with two arched windows, the lower block beside it, the walled yard before it
     var tb = [[-7.7, -51.8], [.2, -51.8], [.2, -44], [-7.7, -44]], tz = 13; part(tb, tz, .7, RF2, DK); edge(S(-51.8), -7.7, .5, tz, 2.6); edge(E(.2), -52.1, -44, tz, 2.6); on(W(-7.7), 44, 51.8, tz - .28, tz, .32, DK);
     [-5.1, -2.25].forEach(function (u) { awin(S(-51.8), u, .85, 7.75, 9.85, .05, LITD, WHB, .2, 4); });
@@ -175,6 +216,7 @@ VDMModels.define('L-arizona-charlies-decatur', {
     (function () { var a = [-2.9, -59.6], h = 3.75, yr = [[-7.7, -59.1], a, [-2.9, -51.8]]; strip(yr, G, h, WHB); strip([[-3.2, -51.8], [-3.2, -59.3], [-7.7, -58.8]], .1, h, WHD); R.band([[-7.7, -59.1], a, [-2.9, -51.8]], [[-7.7, -58.8], [-3.2, -59.3], [-3.2, -51.8]], h, h, WHB); cap([[-7.7, -58.8], [-3.2, -59.3], [-3.2, -51.8], [-7.7, -51.8]], .12, CONCD); for (i = 1; i < 8; i++) { on(E(-2.9), -59.6, -51.8, i * .47 - .015, i * .47 + .015, .05, WHD); } })();
     // the porch: gray beam on four brick pillars, doors behind
     var PY = -52.7, PF = S(PY); out(PF, .2, 14.4, 4.65, 6.6, -8.7, 0, GYL, RF2); on(PF, .2, 14.4, 6.35, 6.75, .22, WHD); on(PF, .2, 14.4, 5.85, 6, .1, WHD); on(PF, .2, 14.4, 4.5, 4.75, .18, WHB); cap([[.2, PY - .2], [14.4, PY - .2], [14.4, PY], [.2, PY]], 6.75, WHD);
+    word(PF, 'CASINO', 7.35, 4.76, 1.36, .29, .3, SIGNW, WEST, { w: 5.2, gap: .24 });   // red on the porch beam between its two middle pillars, 1.2 times life
     [[.2, .7], [3.4, 4.6], [10.1, 11.4], [13.6, 14.4]].forEach(function (p) { out(PF, p[0], p[1], G, 4.65, -1.2, .12, WH); out(PF, p[0], p[1], 4.65, 6.4, 0, .16, GYL); out(PF, p[0] - .1, p[1] + .1, 6.35, 6.85, 0, .4, WHD); if (p[1] - p[0] > 1) out(PF, p[0] - .1, p[1] + .1, G, .85, -1.3, .22, WHB); });
     var DF = S(-49); on(DF, .2, 14.4, G, 4.65, 0, WHD); [[1.6, 3.4, 2], [4.6, 10.1, 5], [10.9, 12.7, 2]].forEach(function (d) { on(DF, d[0], d[1], 0, 2.55, .06, WHB); var w = (d[1] - d[0]) / d[2]; for (j = 0; j < d[2]; j++) on(DF, d[0] + j * w + .16, d[0] + (j + 1) * w - .1, .35, 2.35, .1, j === 1 || j === 3 ? LIT : PANE); });
     // the lower block east of the entrance: gray fields between white strips toward the entrance, plain elsewhere
