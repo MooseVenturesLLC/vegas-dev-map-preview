@@ -696,13 +696,47 @@
 "category": "Tourism",
 "status": "Under Construction",
 "description": "Developers of AREA15 have secured major funding to expand the attraction, with new experiences opening this year. Additions include a year-round Universal horror experience, a space mission by Felix & Paul Studios, and a Boeing 747 repurposed as a food-and-beverage venue.",
-"lng": -115.181603,
-"lat": 36.132292,
+"lng": -115.18055,
+"lat": 36.1349,
 "clear": 0.0,
 "rot": 0.0,
 "offset": [
 0,
 0
+],
+"drop": [
+[
+-115.180811,
+36.135904
+],
+[
+-115.180738,
+36.133691
+],
+[
+-115.180785,
+36.134841
+],
+[
+-115.180861,
+36.134123
+],
+[
+-115.180934,
+36.135386
+],
+[
+-115.180255,
+36.134692
+],
+[
+-115.180099,
+36.135558
+],
+[
+-115.180323,
+36.134141
+]
 ]
 },
 {
