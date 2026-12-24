@@ -3,6 +3,7 @@
    - Outline: as our own map draws it (open map data), read from our page on 2026-12-23.
    - Height 352 feet (107 m): the English Wikipedia article on the airport, read 2026-12-23.
    - Shape, steps and colors of the west and north sides: one photograph from the Terminal 3 roof, measured by us to about half a meter.
+   - Color of the shaft, tan and not gray: Wikimedia Commons photograph of 17 April 2014, compared by the lead on 2026-12-23.
    - Assumed: the south and east sides repeat the west side of the shaft; the brown building's south and east walls are plain where no picture shows them.
    Heights are read above the ground at the model's own zero point. */
 (function () {
@@ -17,7 +18,7 @@ VDMModels.define('L-airport-tower', {
   build: function (K, info) {
     var G = -2, H = .7, i;
     var R = K.begin(info, { color: '#ffedd0', material: { stone: '#8f8272', glass: '#28363a', coat: .3, light: '#ffe6c4' } });
-    var P = R.L.paint, SHAFT = P('#968977', .02), RIBC = P('#9b8d79', .02), FOOT = P('#79593f', .02), FOOTR = P('#805f45', .02), HEAD = P('#8a807a', .02), HEAD2 = P('#847a74', .02), PALE = P('#a5a298', .02), LINE = P('#4c4640', .01), PANE = P('#20393a', .03), CAB = P('#182022', .03),
+    var P = R.L.paint, SHAFT = P('#98795f', .02), RIBC = P('#a08168', .02), FOOT = P('#79593f', .02), FOOTR = P('#805f45', .02), HEAD = P('#8a807a', .02), HEAD2 = P('#847a74', .02), PALE = P('#a5a298', .02), LINE = P('#4c4640', .01), PANE = P('#20393a', .03), CAB = P('#182022', .03),
       WALL = P('#7b5c45', .02), WALL2 = P('#745640', .02), TOP = P('#a09a8c', .02), DARK = P('#3a2c26', .01), BAR = P('#a89c86', .02), BAY = P('#2f2f2b', .03), ROOF = R.L.roof(.4, 0, 1, 1), RAIL = P('#6d6a64', .01), LIT = P('#a08a62', .35, '#ffdca6');
     function wall(r, z0, z1, L) { R.walls(r, z0 + (z0 > G ? H : 0), z1 + H, L, 0); }
     function strip(a, z0, z1, L) { R.walls(a, z0 + H, z1 + H, L, 0, 0, true); }
