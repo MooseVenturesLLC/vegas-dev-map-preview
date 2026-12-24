@@ -240,9 +240,13 @@ function nextFrame(f){var done=false;function go(){if(done)return;done=true;f()}
 var NAME_NOW={cromwell:{name:'The Vanderpump Hotel',aka:'The Cromwell'}};
 function applyNames(){Object.keys(NAME_NOW).forEach(function(id){var p=S.byId[id];if(p){p.aka=p.name;p.name=NAME_NOW[id].name}})}
 function setTouchWords(){state.touch=true;$('#lede').textContent='Tap a place to fly in'}
+/* VDM: settled once every script written in the page has run. This file starts the fetch at once, but the scripts after it set
+   VX.onData (modules/devmodels.js) and the switches the scene is built with (VDM.boot): data that came in first was built without
+   them, and nothing said so. While the page is still being read, wait for its end; after that there is nothing to wait for. */
+function pageRead(){return new Promise(function(res){if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){res()},{once:true});else res()})}
 /* the map data (about 2 MB): streamed so the loading bar shows real progress */
 function loadData(){ // VDM: the model's data sits beside this file (app/base/data/strip.json)
-  return fetch(VX.DATA_URL||new URL('../data/strip.json',SRC).href).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}).then(function(d){if(VX.onData){try{VX.onData(d)}catch(e){console.error('VX.onData failed: '+(e&&e.stack||e))}}return d})} // VDM: VX.onData(data) may edit the data before the scene is built (development sites)
+  return fetch(VX.DATA_URL||new URL('../data/strip.json',SRC).href).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}).then(function(d){return pageRead().then(function(){return d})}).then(function(d){if(VX.onData){try{VX.onData(d)}catch(e){console.error('VX.onData failed: '+(e&&e.stack||e))}}return d})} // VDM: VX.onData(data) may edit the data before the scene is built (development sites)
 ['pointerdown','keydown','wheel'].forEach(function(t){window.addEventListener(t,function(){if(S)document.body.classList.add('touched')},{passive:true})});
 
 /* the opening frame: the resort core (Caesars and Bellagio to MGM Grand and New York-New York)
