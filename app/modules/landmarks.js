@@ -23,7 +23,7 @@
   if (new URLSearchParams(location.search).get('landmarks') === '0') return;
   var HERE = (document.currentScript && document.currentScript.src || '').replace(/modules\/landmarks\.js.*$/, '');
   var IDS = [];
-  try { var x = new XMLHttpRequest(); x.open('GET', HERE + 'models/landmarks.json?v=1223194419', false); x.send();
+  try { var x = new XMLHttpRequest(); x.open('GET', HERE + 'models/landmarks.json?v=1223195635', false); x.send();
     if (x.status === 200) { var j = JSON.parse(x.responseText); if (Array.isArray(j)) IDS = j.filter(function (s) {
       if (typeof s === 'string') return /^L-[a-z0-9-]+$/.test(s);
       /* an entry may also be { "id": "L-...", "lng": ..., "lat": ... }: its own place (not the rough point downtown) decides when
@@ -56,7 +56,7 @@
       var self = this, VM = window.VDMModels; it.state = 2; this.loading++;
       function done() { self.loading--; self.placeDef(it); }
       if (VM.has(it.id)) { done(); return; }
-      var s = document.createElement('script'); s.src = HERE + 'models/' + fileOf(it.id) + '?v=1223194419'; s.onload = done;
+      var s = document.createElement('script'); s.src = HERE + 'models/' + fileOf(it.id) + '?v=1223195635'; s.onload = done;
       s.onerror = function () { self.loading--; it.state = 9; if (it.box) console.warn('landmarks: no file for ' + it.id + ': its plain block stays'); };   // not built yet: skipped quietly
       document.head.appendChild(s);
     },
