@@ -14,7 +14,7 @@
   var LON0 = -115.1725, LAT0 = 36.115, KX = 89900, KY = 111000;
   var REPLACES = { '1483': 'hard-rock-site', '1979': 'ballpark-site' };   // the Guide's plain site models that a development model stands in for
   var MAN = [];
-  try { var x = new XMLHttpRequest(); x.open('GET', HERE + 'models/manifest.json?v=1223172208', false); x.send(); MAN = JSON.parse(x.responseText); }
+  try { var x = new XMLHttpRequest(); x.open('GET', HERE + 'models/manifest.json?v=1223173632', false); x.send(); MAN = JSON.parse(x.responseText); }
   catch (e) { console.error('devmodels: no manifest: ' + e.message); }
   var BY = {}; MAN.forEach(function (m) { BY[m.id] = m; var o = m.offset || [0, 0]; m.clng = m.lng + o[0] / 89900; m.clat = m.lat + o[1] / 111000;   /* where the model really stands: the clearing follows it */
     m.gx = (m.clng - LON0) * KX; m.gy = (m.clat - LAT0) * KY; });
@@ -53,10 +53,38 @@
   /* Plain blocks of the Strip's box that a model replaces (projects here, landmarks in modules/landmarks.js).
      take(ctx, name, drop, drawn): name the blocks at the drop points; drawn() says whether the model that replaces them is drawn now.
      cut(ctx, save): each block becomes a small mesh of its own (same material, same numbers, same far cut as the merged mesh it comes
-       from). Called in init: later (modules/labels.js) a phone lets the page's copy of the merged shapes go.
+       from). Called in init: later (modules/labels.js) a phone lets the page's copy of the merged shapes go. The block's own small lights
+       become a mesh of points beside it (wallsOf, lightOf, lights below), so they come and go with it.
      swap(ctx): every frame, after the building: a block is hidden exactly while a model that replaces it is drawn. So it stands while the
        file loads, when it fails, when a phone does not load the model or takes it down, and from too far to draw the model.
      With no drop point anywhere nothing here runs. */
+  /* A block's own small lights. base/js/strip.js hangs them on the walls it has just drawn (its wallPacks and ctxLights) and then puts all
+     the city's lamps into one cloud of points, 'lampheads', in the order of its list VX.strip.lamps. The list does not name the building,
+     but each light was put down by a fixed rule from one wall: so far out from it, so high over the block's foot, at such a step along it.
+     A light is the block's own only when it answers to that rule on one of the block's own walls, to the centimetre across and up; a
+     neighbour's light on a shared wall lies on the other side of it, a street or car park lamp answers to none. The shop's sign on a post
+     at the kerb belongs to the street and stays. The pools of light on the ground are painted into the ground's map and stay too.
+     If strip.js ever changes these rules, a light that no longer answers simply stays. */
+  function wallsOf(m, tri) {   // the walls as drawn, one for each pair of triangles: the first of the pair has two corners at the foot
+    var A = m.geometry.attributes, P = A.position.array, N = A.normal.array, I = A.aInfo.array, M = A.aMisc.array, out = [];
+    tri.forEach(function (v) { if (M[v * 3 + 2] !== 0 || Math.abs(N[v * 3 + 1]) > 0.01) return;
+      var foot = [v, v + 1, v + 2].filter(function (c) { return P[c * 3 + 1] === I[v * 4 + 2]; }); if (foot.length !== 2) return;
+      foot.sort(function (a, b) { return M[a * 3] - M[b * 3]; }); var a = foot[0], c = foot[1], x = P[a * 3], y = -P[a * 3 + 2], dx = P[c * 3] - x, dy = -P[c * 3 + 2] - y, l = Math.hypot(dx, dy); if (l < 0.05) return;
+      out.push({ x: x, y: y, tx: dx / l, ty: dy / l, nx: N[v * 3], ny: -N[v * 3 + 2], l: l, u: M[a * 3], kind: I[v * 4 + 1] }); });   // u: metres round the block to the wall's start
+    return out; }
+  function lightOf(p, b, walls) {
+    var H = b.top - b.base, up = p.z - b.base; function at(a, c, e) { return Math.abs(a - c) < (e || 0.01); }
+    for (var i = 0; i < walls.length; i++) { var w = walls[i], rx = p.x - w.x, ry = p.y - w.y, s = rx * w.tx + ry * w.ty, d = rx * w.nx + ry * w.ny, q, r;
+      if (d < 0 || d > 18 || s < -7 || s > w.l + 7) continue;
+      if (p.k === 7 && at(d, 0.35) && s > 1.9 && s < w.l - 1.9 && at(up, Math.min(H - 0.8, w.kind === 5 ? 6 : 4.2))) {   // a lamp on the wall, one every 24 or 30 m round the block
+        q = w.kind === 5 ? 24 : 30; r = (b.seed * q + w.u + s) % q; if (Math.min(r, q - r) < 0.3) return 'wall lamp'; }
+      if (p.k === 8 && at(d, 0.9) && at(up, Math.min(3.4, H - 0.5))) {   // a row along a shop front
+        q = (w.l - 3) / Math.max(1, Math.min(7, Math.floor(w.l / 6))); r = (s - 1.5) / q - 0.5; if (at(r, Math.round(r), 0.02)) return 'front lamp'; }
+      if (p.k === 8 && at(d, 0.5) && at(up, 2.4) && at(s, w.l / 2, 0.02)) return 'door lamp';
+      if (p.k === 9 && p.nopole && at(d, 0.4) && at(up, H - 1.4) && at(s, w.l / 2, 0.02)) return 'wall sign';
+      if (p.k === 10 && at(p.z, 5) && (at(d, 11) || at(d, 17)) && at((s - w.l / 2) / 6, Math.max(-1, Math.min(1, Math.round((s - w.l / 2) / 6))), 0.005)) return 'fuel canopy lamp'; }
+    return null; }
+
   VDM.box = { by: {}, all: [],
     take: function (ctx, name, drop, drawn) {
       var B = this; if (!VDM.boxBlocks) throw new Error('the Strip\'s data was not seen');
@@ -76,6 +104,7 @@
             if (ok) tri.push(v); }
           if (tri.length) cuts.push({ m: m, k: k, tri: tri }); }); }); }
       catch (e) { B.all = B.all.filter(function (k) { return k.cut; }); todo.forEach(function (k) { delete B.by[k.b.i]; }); throw e; }
+      var walls = {}; try { cuts.forEach(function (q) { var i = q.k.b.i; walls[i] = (walls[i] || []).concat(wallsOf(q.m, q.tri)); }); } catch (e) { walls = null; console.warn('box: walls: ' + (e && e.message || e)); }   // before the merged mesh is changed
       cuts.forEach(function (q) { var g0 = q.m.geometry, g = new T.BufferGeometry(), lod = g0.userData.lod;
         Object.keys(g0.attributes).forEach(function (n) { var a = g0.attributes[n], s = a.itemSize, o = new Float32Array(q.tri.length * 3 * s); q.tri.forEach(function (v, j) { o.set(a.array.subarray(v * s, (v + 3) * s), j * 3 * s); }); g.setAttribute(n, new T.BufferAttribute(o, s)); });
         g.boundingSphere = g0.boundingSphere.clone(); g.userData.lod = 3 * q.tri.filter(function (v) { return v < lod; }).length;   // the merged mesh's own sphere: its low walls come and go at the same distance as the neighbours'
@@ -87,7 +116,31 @@
       src.forEach(function (m) { if (!cuts.some(function (q) { return q.m === m; })) return; var g0 = m.geometry, g = new T.BufferGeometry();
         Object.keys(g0.attributes).forEach(function (n) { var a = g0.attributes[n]; g.setAttribute(n, new T.BufferAttribute(a.array, a.itemSize, a.normalized)); });
         g.boundingSphere = g0.boundingSphere; g.userData = g0.userData; g.drawRange = g0.drawRange; m.geometry = g; g0.dispose(); });
-      todo.forEach(function (k) { k.cut = true; if (!k.meshes.length) console.warn('box: ' + k.name + ': a plain block it replaces is not drawn by the Strip'); }); },
+      todo.forEach(function (k) { k.cut = true; if (!k.meshes.length) console.warn('box: ' + k.name + ': a plain block it replaces is not drawn by the Strip'); });
+      if (walls) { try { this.lights(ctx, todo, walls); } catch (e) { console.warn('box: the small lights of the plain blocks stay: ' + (e && e.message || e)); } } },
+    /* each block's own lights out of the Strip's cloud of lamps into points of their own, which join the block's meshes: swap shows and
+       hides them in the same frame. The others keep their order and their numbers. */
+    lights: function (ctx, blocks, walls) {
+      var T = ctx.THREE, S = window.VX.strip.scene, L = this.lamps || window.VX.strip.lamps, src = S.children.filter(function (m) { return m.isPoints && m.name === 'lampheads'; })[0], own = {}, some = false;
+      if (!src || !L) throw new Error('the Strip\'s lamps were not found');
+      var g0 = src.geometry, A = g0.attributes, P = A.position.array, n = A.position.count, names = Object.keys(A);
+      if (n !== L.length || names.some(function (k) { return A[k].array.length !== n * A[k].itemSize; })) throw new Error('the list of lamps and the lamps drawn do not agree');
+      var gone = new Uint8Array(n);
+      blocks.forEach(function (k) { var b = k.b, W = walls[b.i], ix = []; k.lights = []; if (!W || !W.length) return;
+        for (var i = 0; i < n; i++) { var p = L[i]; if (gone[i] || p.k < 7 || p.x < b.x0 - 18 || p.x > b.x1 + 18 || p.y < b.y0 - 18 || p.y > b.y1 + 18) continue;
+          var what = lightOf(p, b, W); if (!what) continue;
+          if (P[i * 3] !== Math.fround(p.x) || P[i * 3 + 1] !== Math.fround(p.z) || P[i * 3 + 2] !== Math.fround(-p.y)) throw new Error('the list of lamps and the lamps drawn do not agree');
+          gone[i] = 1; ix.push(i); k.lights.push([what, +p.x.toFixed(1), +p.y.toFixed(1), +p.z.toFixed(1)]); }
+        if (ix.length) { own[b.i] = ix; some = true; } });
+      if (!some) return;
+      if (!g0.boundingSphere) g0.computeBoundingSphere();
+      function part(ix) { var g = new T.BufferGeometry(); names.forEach(function (k) { var a = A[k], s = a.itemSize, o = new Float32Array(ix.length * s); ix.forEach(function (i, j) { for (var c = 0; c < s; c++) o[j * s + c] = a.array[i * s + c]; }); g.setAttribute(k, new T.BufferAttribute(o, s)); });
+        g.boundingSphere = g0.boundingSphere.clone(); return g; }
+      var left = []; for (var i = 0; i < n; i++) if (!gone[i]) left.push(i);
+      var rest = part(left), pts = blocks.filter(function (k) { return own[k.b.i]; }).map(function (k) { var m = new T.Points(part(own[k.b.i]), src.material);
+        m.name = 'box-block-lamps'; m.renderOrder = src.renderOrder; m.layers.mask = src.layers.mask; m.visible = k.show; return [k, m]; });
+      src.geometry = rest; g0.dispose(); this.lamps = left.map(function (i) { return L[i]; });   // a second call (landmarks after projects) finds list and cloud in step
+      pts.forEach(function (q) { S.add(q[1]); q[0].meshes.push(q[1]); }); },
     swap: function (ctx) {
       for (var i = 0; i < this.all.length; i++) { var k = this.all[i], show = !k.owners.some(function (f) { return f(); });
         if (k.show === show) continue; k.show = show; k.meshes.forEach(function (m) { m.visible = show; }); if (ctx.sunDirty) ctx.sunDirty(); ctx.requestFrame(); } } };
@@ -120,7 +173,7 @@
       var self = this, VM = window.VDMModels, id = it.m.id; it.state = 2; this.loading++;
       function done() { self.loading--; self.build(it); }
       if (VM.has(id)) { done(); return; }
-      var s = document.createElement('script'); s.src = HERE + 'models/' + VM.file(id) + '?v=1223172208'; s.onload = done; s.onerror = function () { self.loading--; it.state = 9; console.warn('devmodels: no file for ' + id); }; document.head.appendChild(s);
+      var s = document.createElement('script'); s.src = HERE + 'models/' + VM.file(id) + '?v=1223173632'; s.onload = done; s.onerror = function () { self.loading--; it.state = 9; console.warn('devmodels: no file for ' + id); }; document.head.appendChild(s);
     },
     build: function (it) {
       var ctx = this.ctx, m = it.m, again = !!it.masked, r = window.VDMModels.build(m.id, { id: m.id, name: m.name, category: m.category, status: m.status, description: m.description });
