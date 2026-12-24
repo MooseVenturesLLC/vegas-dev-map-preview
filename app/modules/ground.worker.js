@@ -539,6 +539,29 @@
       return y < lo ? lo : y > hi ? hi : y;
     }
 
+    /* Black Canyon only (env.canyon, 2026-12-23): a bridge over a gorge keeps to the straight line between the ground at its two
+       ends; anywhere else a deck follows the ground under it, as before. The ends are those of the whole bridge, over all the
+       ways it is mapped in (at most 12 each way). Applied only where the ground falls more than 40 m under that line. */
+    function bridgeEnd(w, e) {
+      var cur = w, at = e, d = 0;
+      for (var n = 0; n < 12; n++) {
+        var l = NODE[cur.keys[at ? cur.n - 1 : 0]], next = null, na = 0;
+        for (var q = 0; q < l.length; q += 2) { var o = W[l[q]], v = l[q + 1]; if (o.id !== cur.id && o.id !== w.id && o.bridge && o.sp.cls === w.sp.cls && isEnd(o, v)) { next = o; na = v === 0 ? 1 : 0; break; } }
+        if (!next) break; cur = next; at = na; d += cur.L;
+      }
+      var i = at ? cur.n - 1 : 0, half = tile.size / 2 - 30; return { d: d, y: gnd(cur.x[i], cur.z[i]), cut: !NEAR && Math.max(Math.abs(cur.x[i]), Math.abs(cur.z[i])) > half };
+    }
+    if (env.canyon) W.forEach(function (w) {
+      if (!w.bridge || !w.raised || w.aero) return;
+      var a = bridgeEnd(w, 0), b = bridgeEnd(w, 1), T = a.d + w.L + b.d, deep = 0;
+      /* the mid level reads its own tile only: a bridge cut off at the tile's edge keeps the height of the end it does have */
+      if (a.cut && !b.cut) a.y = b.y; else if (b.cut && !a.cut) b.y = a.y;
+      for (var i = 0; i + 1 < w.n; i++) for (var k = 0; k < 8; k++) { var t = k / 8, s = w.S[i] + (w.S[i + 1] - w.S[i]) * t;
+        deep = Math.max(deep, a.y + (b.y - a.y) * (a.d + s) / T - gnd(w.x[i] + (w.x[i + 1] - w.x[i]) * t, w.z[i] + (w.z[i + 1] - w.z[i]) * t)); }
+      if (deep > 40) w.span = { y: a.y, k: (b.y - a.y) / T, d: a.d };
+    });
+    function under(w, x, z, s) { var g = gnd(x, z); return w.span ? Math.max(g, w.span.y + w.span.k * (w.span.d + s)) : g; }
+
     /* ---------- 3. junctions: where paint stops, crossings and stop bars ---------- */
     function isEnd(w, i) { return i === 0 || i === w.n - 1; }
     W.forEach(function (w) {
@@ -563,7 +586,7 @@
     });
 
     /* ---------- 4. dense points along each way, clipped to a square and kept out of the Guide's box ---------- */
-    function pt(w, x, z, s, seg) { return { x: x, z: z, s: s, seg: seg, y: gnd(x, z) + prof(w, s) }; }
+    function pt(w, x, z, s, seg) { return { x: x, z: z, s: s, seg: seg, y: under(w, x, z, s) + prof(w, s) }; }
     function lerpPt(w, a, b, t) { return pt(w, a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t, a.s + (b.s - a.s) * t, a.seg); }
     /* the parts of a-b inside B and outside the Guide's box: [[t0, t1, startKind, endKind]], kinds 'sq' (square edge), 'gd' (box edge) */
     function parts(a, b, B) {
@@ -713,7 +736,7 @@
             var k0 = Math.ceil(p.s / 34), k1 = Math.floor((q.s - 1e-3) / 34);
             for (var kp = k0; kp <= k1; kp++) {
               var t = (kp * 34 - p.s) / ((q.s - p.s) || 1), x = p.x + (q.x - p.x) * t, z = p.z + (q.z - p.z) * t, y = p.y + (q.y - p.y) * t;
-              var g = gnd(x, z); if (y - g < 3) continue;
+              var g = gnd(x, z); if (y - g < 3 || (w.span && y - g > 40)) continue;   // (no made-up piers down into the gorge)
               var cols = sp.hw > 6 ? [-sp.hw * 0.45, sp.hw * 0.45] : [0];
               for (var ci = 0; ci < cols.length; ci++) column(x + op.nx * cols[ci], z + op.nz * cols[ci], g - 0.5, y - 1.7, op.tx, op.tz, sp.hw > 6 ? 1.5 : 1.3);
             }
@@ -724,6 +747,7 @@
       [0, 1].forEach(function (e) {
         if (!NEAR || (cls > SRV && cls !== RACE)) return;
         if ((e === 0 ? pc.startT : pc.endT) !== 'real' || w.seam) return;
+        var pn = e === 0 ? pc[1] : pc[n - 2]; if (w.masked || ((cls === LOT || cls === SRV) && env.inMask((pc[e ? n - 1 : 0].x + pn.x) / 2, (pc[e ? n - 1 : 0].z + pn.z) / 2))) return;   // no round end where the road's own last piece is hidden by a mask (the same test as above)
         var p = e === 0 ? pc[0] : pc[n - 1], o = e === 0 ? offs[0] : offs[n - 1], sp = secs[e === 0 ? 0 : n - 1], bulb = cls === MIN && w.endFree[e] && !w.bridge;
         var rad = bulb ? 12 : Math.max(sp.wl, sp.wr), sg = bulb ? 18 : 8, dir = e === 0 ? -1 : 1, jj = jvals(w, p.seg, p.s);
         var fl = flagsBase | (bulb ? FL_BULB : 0), hw = bulb ? 10.2 : sp.hw, T2 = p.y - gnd(p.x, p.z) > 0.3 ? GS : G;

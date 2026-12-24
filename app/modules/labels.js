@@ -23,7 +23,7 @@
 (function () {
   'use strict';
   var SRC = (document.currentScript && document.currentScript.src) || location.href;
-  var WORKER = new URL('labels.worker.js', SRC).href, PLACES = new URL('../data/places.json?v=1223191213', SRC).href;
+  var WORKER = new URL('labels.worker.js', SRC).href, PLACES = new URL('../data/places.json?v=1223193347', SRC).href;
   var FONT_CSS = ['https://cdn.jsdelivr.net/npm/@fontsource-variable/oswald@5/index.css', 'https://cdn.jsdelivr.net/npm/@fontsource/roboto@5/400.css',
     'https://cdn.jsdelivr.net/npm/@fontsource/roboto@5/500.css', 'https://cdn.jsdelivr.net/npm/@fontsource/roboto@5/700.css', 'https://cdn.jsdelivr.net/npm/@fontsource/roboto@5/400-italic.css'];
   var ROBOTO = 'Roboto, "Helvetica Neue", Arial, sans-serif', OSWALD = '"Oswald Variable", Oswald, "Arial Narrow", sans-serif';

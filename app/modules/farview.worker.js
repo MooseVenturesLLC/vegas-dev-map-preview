@@ -217,7 +217,22 @@
   var ART = { primary: 1, trunk: 1, secondary: 2, tertiary: 2 };
 
   VDMW.define('fv-lights', function (tile, env, P) {
-    var ground = env.ground, s = tile.size, h = s / 2, L = tile.layers, R = env.rand((tile.x * 73856093) ^ (tile.y * 19349663) ^ 0x51f);
+    /* in Black Canyon only (env.canyon): along a mapped bridge the lights keep to the straight line between the ground at the whole
+       bridge's two ends, as the road layer's deck does there (ground.worker.js), and do not go down into the gorge */
+    var span = null;
+    function ground(x, z) { var g = env.ground(x, z); if (!span) return g; var t = clamp(((x - span.x) * span.dx + (z - span.z) * span.dz) / span.l2, 0, 1); return Math.max(g, span.y + span.dy * t); }
+    function spanOf(ln) {
+      if (!env.canyon || !ln.bridge) return null;
+      function far(q, e) {   // the bridge's real end, over at most 12 ways that meet end to end
+        for (var n = 0; n < 12; n++) { var x = q[e ? q.length - 2 : 0], z = q[e ? q.length - 1 : 1], nx = null;
+          for (var i = 0; i < lines.length && !nx; i++) { var o = lines[i], m = o.p.length; if (!o.bridge || o.p === q || o.p === ln.p || o.kind !== ln.kind) continue;
+            if (Math.abs(o.p[0] - x) + Math.abs(o.p[1] - z) < 3) { nx = o.p; e = 1; } else if (Math.abs(o.p[m - 2] - x) + Math.abs(o.p[m - 1] - z) < 3) { nx = o.p; e = 0; } }
+          if (!nx) return [x, z]; q = nx; }
+        return [q[e ? q.length - 2 : 0], q[e ? q.length - 1 : 1]]; }
+      var a = far(ln.p, 0), b = far(ln.p, 1), dx = b[0] - a[0], dz = b[1] - a[1], ya = env.ground(a[0], a[1]);
+      return { x: a[0], z: a[1], dx: dx, dz: dz, l2: dx * dx + dz * dz || 1, y: ya, dy: env.ground(b[0], b[1]) - ya };
+    }
+    var s = tile.size, h = s / 2, L = tile.layers, R = env.rand((tile.x * 73856093) ^ (tile.y * 19349663) ^ 0x51f);
     var DN = 128, dst = s / DN, dark = new Uint8Array(DN * DN), use = new Uint8Array(DN * DN);   // 1 commercial, 2 industrial
     var isDark = function (p) { var c = p['class'], sc = p.subclass; return c === 'park' || c === 'cemetery' || sc === 'golf_course' || sc === 'park' || c === 'golf_course' || c === 'aerodrome' || c === 'runway' || c === 'apron' || c === 'military' || c === 'lake' || c === 'river' || c === 'pond'; };
     raster(L.park || [], function () { return true; }, s, DN, dark, 1);
@@ -242,7 +257,7 @@
       for (var r = 0; r < ft.rings.length; r++) {
         var pcs = env.clipLine(ft.rings[r], h);
         for (var pc = 0; pc < pcs.length; pc++) {
-          var Q = pcs[pc]; lines.push({ p: Q, kind: kind, oneway: +ft.props.oneway === 1 });
+          var Q = pcs[pc]; lines.push({ p: Q, kind: kind, oneway: +ft.props.oneway === 1, bridge: ft.props.brunnel === 'bridge' });
           for (var i = 0; i + 3 < Q.length; i += 2) {
             var mx = (Q[i] + Q[i + 2]) / 2, mz = (Q[i + 1] + Q[i + 3]) / 2, ln = Math.hypot(Q[i + 2] - Q[i], Q[i + 3] - Q[i + 1]), c = cell(mx, mz, GN); if (c < 0) continue;
             if (kind >= 3) minorL[c] += ln; else artL[c] += ln * (kind === 0 ? 0.6 : 1);
@@ -311,7 +326,7 @@
       }
     }
     for (var li = 0; li < lines.length; li++) {
-      var Ln = lines[li], p = Ln.p, kd = Ln.kind;
+      var Ln = lines[li], p = Ln.p, kd = Ln.kind; span = spanOf(Ln);
       if (kd === 0) {   // freeway: high masts, glow, moving cars (headlight or tail light is chosen in the shader from the view)
         along(p, 70, Ln.oneway ? 6 : 24, mastCol, 4.6, function (x, z) { return urban(x, z) > 0.06 || R() < 0.08; }, 0, 12, !Ln.oneway);
         ribbon(p, Ln.oneway ? 18 : 30, 0.8, [1, 0.6, 0.3]);
@@ -328,6 +343,7 @@
       else if (kd === 2) { along(p, 60, 9, artCol, 3.4, function (x, z) { return R() < 0.35 + 0.65 * urban(x, z); }, 2, 9, R() < 0.5); ribbon(p, 9, 0.13, [1, 0.58, 0.28]); }
       else if (kd === 3) { along(p, 150, 14, houseCol, 3, function (x, z) { return R() < urban(x, z) * 0.55; }, 14, 7, true); }
     }
+    span = null;
     /* the Strip from far off: inside the Guide's box (where these lights show only from far away) Las Vegas Boulevard, named in the
        map data, is drawn as a dense bright line of warm white, the valley's spine */
     if (GBX) (L.transportation_name || []).forEach(function (ft) { var nm = (ft.props && (ft.props.name || ft.props['name:latin'] || ft.props.name_en)) || '';

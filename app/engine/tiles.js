@@ -38,6 +38,13 @@
     var MX0 = (geo.origin.lng + 180) / 360, MY0 = mercY(geo.origin.lat), S0 = geo.S0;
     var toM = geo.toMerc || function (x, z) { return { mx: MX0 + x * S0, my: MY0 + z * S0 }; };
     var fromM = geo.fromMerc || function (mx, my) { return { x: (mx - MX0) / S0, z: (my - MY0) / S0 }; };
+    /* The lowest ground (2026-12-23): nothing on the map lies more than 60 m under the valley floor surface, except in Black Canyon,
+       the Colorado's gorge from Hoover Dam down to Lake Mohave: there the river (197 m above the sea) lies up to 450 m under that
+       surface and the height data is taken as it is. The box [west, south, east, north] holds the whole gorge and nothing else that
+       lies below the limit, so along its own edges both rules give the same height. worker.js is told the same box.
+       &canyon=0: the limit everywhere, as before (for comparison pictures). */
+    var FLOOR = -60, CANYON = ctx.query.get('canyon') === '0' ? null : [-114.79, 35.73, -114.575, 36.035];
+    function floorAt(lng, lat) { return CANYON && lng > CANYON[0] && lng < CANYON[2] && lat > CANYON[1] && lat < CANYON[3] ? -1e4 : FLOOR; }
     if (Q.save) MAX_FETCH = 4;   // phones: fewer tiles in the making at once, so less memory in flight (it was the peaks, not the rest, that ran high)
     var nW = Q.tier === 'low' ? 1 : 2, perWorker = Math.max(1, Math.floor(MAX_FETCH / nW)) + 1;
     var HIGHQ = Q.tier !== 'low', CACHE = !ctx.shot && ctx.query.get('keep') !== '0',   // &keep=0: the old way (drop at once), for comparison
@@ -61,7 +68,7 @@
       tag.onload = function () { px.real = window.VDMInlineWorker; px.real.onmessage = function (ev) { px.onmessage(ev); }; px.q.forEach(function (m) { px.real.postMessage(m); }); px.q = []; inlineLoading = false; ctx.requestFrame(); };
       tag.onerror = function () { inlineLoading = false; warnOnce('inl', 'worker.js did not load'); };
       document.head.appendChild(tag);
-      px.postMessage({ type: 'init', groundBase: BASE_URL, maxFetch: MAX_FETCH }); px.onmessage = onMessage; workers.push(px);
+      px.postMessage({ type: 'init', groundBase: BASE_URL, canyon: CANYON, maxFetch: MAX_FETCH }); px.onmessage = onMessage; workers.push(px);
     }
     for (var i = 0; i < (INLINE ? 0 : nW); i++) spawn(i);
     /* phones (Q.save): the worker is let go when nothing has been asked of it for 1.5 s, and made again when a tile is next wanted.
@@ -73,7 +80,7 @@
       var w = new Worker(WORKER_URL); w.jobs = 0; w.index = i;
       w.onmessage = function (ev) { onMessage(ev); };
       w.onerror = function (e) { warnOnce('werr', 'worker error: ' + (e && e.message || e)); };
-      w.postMessage({ type: 'init', groundBase: BASE_URL, maxFetch: Math.max(1, Math.floor(MAX_FETCH / nW)), demKeep: Q.save ? 16 : 0 });
+      w.postMessage({ type: 'init', groundBase: BASE_URL, canyon: CANYON, maxFetch: Math.max(1, Math.floor(MAX_FETCH / nW)), demKeep: Q.save ? 16 : 0 });
       if (template) w.postMessage({ type: 'template', template: template });
       (scriptUrls || []).forEach(function (u) { w.postMessage({ type: 'script', url: u }); });
       workers[i] = w; return w;
@@ -122,8 +129,8 @@
         var gx = mx * P - 0.5 - tx * 256, gy = my * P - 0.5 - ty * 256;
         gx = Math.max(0, Math.min(254.999, gx)); gy = Math.max(0, Math.min(254.999, gy));
         var i = gx | 0, j = gy | 0, u = gx - i, t = gy - j, k = j * 256 + i;
-        var el = (e[k] * (1 - u) + e[k + 1] * u) * (1 - t) + (e[k + 256] * (1 - u) + e[k + 257] * u) * t, h = el - base(mx * 360 - 180, latOf(my));
-        return h < -60 ? -60 : h;
+        var el = (e[k] * (1 - u) + e[k + 1] * u) * (1 - t) + (e[k + 256] * (1 - u) + e[k + 257] * u) * t, lng = mx * 360 - 180, lat = latOf(my), h = el - base(lng, lat), lo = h < FLOOR ? floorAt(lng, lat) : FLOOR;
+        return h < lo ? lo : h;
       }
       return null;
     }
@@ -151,7 +158,7 @@
           askDem({ type: 'dem', z: DEM_MAX, x: tx, y: ty }); holdCheck();
         });
       },
-      base: base
+      base: base, canyon: CANYON
     };
 
     /* ---------- layers ---------- */
@@ -401,7 +408,7 @@
         var fth = featherFor(L, t, params);
         t.state = 'building'; t.job = id; t.keep = true; if (mk) t.maskSig = mk.sig;
         jobs[id] = { L: L, t: t, w: w, pre: !!t.pre }; w.jobs++; inflight++; if (t.pre) preIn++;
-        w.postMessage({ type: 'job', id: id, fn: L.spec.worker.fn, source: L.src, demZoom: L.demZoom, demSize: L.demSize, params: params || {},
+        w.postMessage({ type: 'job', id: id, fn: L.spec.worker.fn, source: L.src, demZoom: L.demZoom, demSize: L.demSize, demPad: L.spec.demPad || 0, params: params || {},
           tile: { z: t.z, x: t.x, y: t.y, key: t.key, size: t.info.size, k: t.info.k, kx: t.info.kx, kz: t.info.kz, lng: t.info.lng, lat: t.info.lat, latN: t.info.latN, latS: t.info.latS, masks: mk ? mk.rings : [], guide: t.info.guide || null, feather: fth } });
       }
     }

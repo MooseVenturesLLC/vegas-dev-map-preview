@@ -392,10 +392,10 @@
       var nearR = LOW ? 1100 : 2200, MIDRO = +(ctx.query.get('gro') || 4.5);   // &gro=2: the mid tiles' old draw order (for comparison pictures)
       function P(mode) { return function () { return { mode: mode, tier: LOW ? 'low' : Q.tier, whole: !VDM.drawCells, box: boxOn ? [GB.x0, GB.z0, GB.x1, GB.z1] : null, groads: boxOn ? guideRoads() : [], edecks: boxOn ? edgeDecks() : [] }; }; }
       function nearOn(V) { return V.dist < (LOW ? 2200 : 3300); }
-      ctx.tiles.addLayer({ id: 'ground-near', source: 'omt', zoom: 14, groundZoom: CFG.groundZoom || 13, usesMask: true, maxTiles: LOW ? 6 : 16,
+      ctx.tiles.addLayer({ id: 'ground-near', source: 'omt', zoom: 14, groundZoom: CFG.groundZoom || 13, demPad: 0.35, usesMask: true, maxTiles: LOW ? 6 : 16,
         range: function (V) { return nearOn(V) ? nearR + 150 : 0; },
         worker: { script: SCRIPT, fn: 'vdm-ground' }, params: P('near'), onTile: build(false), onRemove: drop, onShow: function (tile, g) { refade(g); } });
-      ctx.tiles.addLayer({ id: 'ground-mid', source: 'omt', zoom: 13, groundZoom: CFG.groundZoom || 13, usesMask: true, maxTiles: LOW ? 6 : 16,
+      ctx.tiles.addLayer({ id: 'ground-mid', source: 'omt', zoom: 13, groundZoom: CFG.groundZoom || 13, demPad: 0.18, usesMask: true, maxTiles: LOW ? 6 : 16,
         range: function () { return LOW ? 8000 : 10000; }, minRange: function (V) { return nearOn(V) ? nearR : 0; },
         worker: { script: SCRIPT, fn: 'vdm-ground' }, params: P('mid'), onTile: build(true), onRemove: drop, onShow: function (tile, g) { refade(g); } });
       this.nearOn = nearOn; this.nearR = nearR; this.cutN = cutN; this.cutM = cutM; this.U = U; this.v3 = new T.Vector3(); this.v4 = new T.Vector3();

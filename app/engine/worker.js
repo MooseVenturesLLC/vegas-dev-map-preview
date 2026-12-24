@@ -25,6 +25,9 @@
 
   var builders = {}, scripts = {}, template = null, maxFetch = 3, fetching = 0, waiting = [], warned = {};
   var baseGrid = null, baseReady = null;
+  /* the lowest ground, and the one box (Black Canyon) where the height data is taken as it is: the same rule as tiles.js, which sends the box */
+  var FLOOR = -60, CANYON = null;
+  function floored(h, lng, lat) { return h >= FLOOR || (CANYON && lng > CANYON[0] && lng < CANYON[2] && lat > CANYON[1] && lat < CANYON[3]) ? h : FLOOR; }
 
   self.VDMW = {
     define: function (name, fn, opts) { builders[name] = { fn: fn, layers: (opts && opts.layers) || null }; },
@@ -280,17 +283,19 @@
     if (d >= FT.b) return h;
     var t = Math.min(1, Math.max(0, (d - FT.a) / (FT.b - FT.a))); return FT.edge + (h - FT.edge) * t * t * (3 - 2 * t);
   }
+  /* does a tile (mercator box) touch the canyon box? */
+  function inCanyon(mx0, my0, mx1, my1) { return !!CANYON && mx1 * 360 - 180 > CANYON[0] && mx0 * 360 - 180 < CANYON[2] && latOf(my0) > CANYON[1] && latOf(my1) < CANYON[3]; }
   function makeEnv(tile, D) {
     var F = frame(tile), masks = tile.masks || [], boxes = masks.map(function (r) {
       var b = [1e9, 1e9, -1e9, -1e9]; for (var i = 0; i < r.length; i += 2) { if (r[i] < b[0]) b[0] = r[i]; if (r[i] > b[2]) b[2] = r[i]; if (r[i + 1] < b[1]) b[1] = r[i + 1]; if (r[i + 1] > b[3]) b[3] = r[i + 1]; } return b; });
     function groundRaw(lx, lz) {   // metres above the valley floor at a tile-local point, before the feather
       if (!D) return 0;
-      var mx = F.mx(lx), h = elevAt(D, mx, F.my(lz)) - base(mx * 360 - 180, F.lat(lz));
-      return h < -60 ? -60 : h;
+      var mx = F.mx(lx), lng = mx * 360 - 180, lat = F.lat(lz);
+      return floored(elevAt(D, mx, F.my(lz)) - base(lng, lat), lng, lat);
     }
     var FT = tile.feather, ground = FT ? function (lx, lz) { return featherLocal(FT, lx, lz, groundRaw(lx, lz)); } : groundRaw;
     return {
-      tile: tile, earcut: earcut, classify: classify, area: function (r) { return Math.abs(signedArea(r)); }, signedArea: signedArea,
+      tile: tile, canyon: inCanyon(tile.x / Math.pow(2, tile.z), tile.y / Math.pow(2, tile.z), (tile.x + 1) / Math.pow(2, tile.z), (tile.y + 1) / Math.pow(2, tile.z)), earcut: earcut, classify: classify, area: function (r) { return Math.abs(signedArea(r)); }, signedArea: signedArea,
       centroid: centroid, rand: rand, clipRing: clipRing, clipLine: clipLine, ground: ground, groundRaw: groundRaw,
       elevation: function (lx, lz) { return D ? elevAt(D, F.mx(lx), F.my(lz)) : 0; },
       inMask: function (x, z) { for (var i = 0; i < masks.length; i++) { var b = boxes[i]; if (x < b[0] || x > b[2] || z < b[1] || z > b[3]) continue; if (inRing(x, z, masks[i])) return true; } return false; },
@@ -314,7 +319,8 @@
     var b = builders[m.fn];
     if (!b) return Promise.reject(new Error('no builder "' + m.fn + '" (did its script call VDMW.define?)'));
     var tile = m.tile, n = Math.pow(2, tile.z), mx0 = tile.x / n, my0 = tile.y / n, mx1 = (tile.x + 1) / n, my1 = (tile.y + 1) / n;
-    var zd = m.demZoom, demP = zd >= 0 ? demFor(zd, mx0, my0, mx1, my1) : Promise.resolve(null);
+    var zd = m.demZoom, pad = m.demPad && inCanyon(mx0, my0, mx1, my1) ? m.demPad / n : 0;   // demPad (tile widths): in the canyon a layer may need the ground past its tile (both ends of a long bridge)
+    var demP = zd >= 0 ? demFor(zd, mx0 - pad, my0 - pad, mx1 + pad, my1 + pad) : Promise.resolve(null);
     var vecP = m.source === 'omt' ? (template ? get(template.replace('{z}', tile.z).replace('{x}', tile.x).replace('{y}', tile.y)) : Promise.reject(new Error('no vector tile address yet'))) : Promise.resolve(null);
     return Promise.all([vecP, demP, baseReady]).then(function (r) {
       var buf = r[0], D = r[1];
@@ -326,7 +332,7 @@
       var N = m.demSize, H = new Float32Array(N * N), E = new Float32Array(N * N), F = frame(tile);
       for (var j = 0; j < N; j++) {
         var lz = -tile.size / 2 + tile.size * j / (N - 1), my = F.my(lz), lat = F.lat(lz);   // rows equally spaced in local z
-        for (var i = 0; i < N; i++) { var mx = mx0 + (mx1 - mx0) * i / (N - 1), e = elevAt(D, mx, my), h = e - base(mx * 360 - 180, lat); E[j * N + i] = e; h = h < -60 ? -60 : h;
+        for (var i = 0; i < N; i++) { var mx = mx0 + (mx1 - mx0) * i / (N - 1), e = elevAt(D, mx, my), h = e - base(mx * 360 - 180, lat); E[j * N + i] = e; h = floored(h, mx * 360 - 180, lat);
           H[j * N + i] = tile.feather ? featherLocal(tile.feather, -tile.size / 2 + tile.size * i / (N - 1), lz, h) : h; }
       }
       tile.dem = { n: N, heights: H }; tile.elev = E;
@@ -346,7 +352,7 @@
 
   function onMsg(ev) {
     var m = ev.data;
-    if (m.type === 'init') { template = m.template || template; if (m.maxFetch) maxFetch = m.maxFetch; if (m.demKeep) DEM_KEEP = m.demKeep; if (m.groundBase && !baseReady) loadBase(m.groundBase); return; }
+    if (m.type === 'init') { template = m.template || template; if (m.maxFetch) maxFetch = m.maxFetch; if (m.demKeep) DEM_KEEP = m.demKeep; if (m.canyon) CANYON = m.canyon; if (m.groundBase && !baseReady) loadBase(m.groundBase); return; }
     if (m.type === 'template') { template = m.template; return; }
     if (m.type === 'script') {
       if (scripts[m.url]) return; scripts[m.url] = 1;

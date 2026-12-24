@@ -118,6 +118,8 @@
     ];
     U.uRZ = { value: [] }; U.uRA = { value: [] }; U.uRB = { value: [] };
     ROCK.forEach(function (r) { var w = geo.toWorld(r[0], r[1]); U.uRZ.value.push(new T.Vector4(w.x, w.z, r[2], r[5])); U.uRA.value.push(new T.Vector3(r[3][0], r[3][1], r[3][2])); U.uRB.value.push(new T.Vector3(r[4][0], r[4][1], r[4][2])); });
+    var CB = ctx.ground && ctx.ground.canyon, cA = CB && geo.toWorld(CB[0], CB[3]), cB = CB && geo.toWorld(CB[2], CB[1]);   // world x, z of the canyon box (tiles.js), north-west to south-east
+    U.uGorge = { value: CB ? new T.Vector4(cA.x, cA.z, cB.x, cB.z) : new T.Vector4(1, 1, 0, 0) };
     var FV = ctx.farview = { U: U, stats: {}, levels: null, feather: featherH };
     /* the water look for models (a marina's lagoon, a fountain lake): the same shading as the river and Lake Mead.
        ctx.farview.water.material({ deep: 0..1, bank: [r, g, b] }) -> a ShaderMaterial for a flat water mesh (world Y = level);
@@ -284,7 +286,7 @@
       // the baked cells are 500 m: read as a soft 5-tap average (about 1 km across) so the stand-in never shows as squares
       'vec4 denAt(vec2 w,float b){vec2 uv=(w-uDenO.xy)*uDenO.z;float bk=smoothstep(.1,.8,(bakeK(w)*2.+bakeK(w+vec2(420.,170.))+bakeK(w-vec2(420.,170.))+bakeK(w+vec2(-170.,420.))+bakeK(w+vec2(170.,-420.)))/6.);',
       ' if(uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.)return uDenMean*bk;float l=texture2D(uDL,uv,b).r;return mix(uDenMean*bk,texture2D(uDen,uv,b),l);}',
-      'float fvHx=-1e4;float fvOw=-1.;',
+      'uniform vec4 uGorge;float fvHx=-1e4;float fvOw=-1.;',
       'void main(){',
       // a landing tile dissolves in over 0.45 s over the coarser level, which stays under it until the dissolve is done (coverage()
       // waits for e.fadeEnd): no hard rectangle when a far tile lands. The dissolve runs in soft patches fixed on the ground (a few
@@ -313,7 +315,12 @@
       // levels meet, which a straight-down view shows as a thin straight line across the land
       ' if(uCovOn>.5){float cx=(vW.x-uCovO.x)*uCovO.z;float row=-1.,rz=0.;for(int i=0;i<32;i++){if(vW.z>=uCovZ[i]&&vW.z<uCovZ[i+1]){row=float(i);rz=min(vW.z-uCovZ[i],uCovZ[i+1]-vW.z);}}',
       '  float mg=3.*max(max(fwidth(vW.x),fwidth(vW.z)),.5);float fx=fract(cx);float rx=min(fx,1.-fx)/uCovO.z;',
-      '  if(cx>=0.&&cx<uCovO.w&&row>=0.&&min(rx,rz)>mg&&texture2D(uCov,vec2(floor(cx)+.5,row+.5)/uCovO.w).r>.5)discard;}',
+      '  if(cx>=0.&&cx<uCovO.w&&row>=0.&&min(rx,rz)>mg&&texture2D(uCov,vec2(floor(cx)+.5,row+.5)/uCovO.w).r>.5)discard;',
+      // in Black Canyon the coarse level cannot follow the narrow gorge and lies far above the finer one: there its part of that
+      // band goes behind everything, or it stands over the river as a wall
+      '#ifdef EXACT',
+      '  if(vW.x>uGorge.x&&vW.x<uGorge.z&&vW.z>uGorge.y&&vW.z<uGorge.w&&cx>=0.&&cx<uCovO.w&&row>=0.&&texture2D(uCov,vec2(floor(cx)+.5,row+.5)/uCovO.w).r>.5)gl_FragDepthEXT=.999999;',
+      '#endif', ' }',
       ' vec2 p=vec2(vW.x,-vW.z);',
       ' float dOut=max(max(uBox.x-p.x,p.x-uBox.z),max(uBox.y-p.y,p.y-uBox.w));if(uTerrCut>.5&&dOut<0.)discard;dOut=mix(dOut,max(dOut,3000.),uFarBox);',   // far off: the town carries on across the Guide's box
       // inside the box this is only the floor under the Guide's own ground (its streets, lots and lamps are drawn on it): no city glow
@@ -444,6 +451,7 @@
       ['uHK', 'uPostSun', 'uShade', 'uBox', 'uFarBox', 'uBoxTint', 'uTownTint', 'uBoxBand', 'uTerrCut', 'uGlow', 'uDots', 'uHazeD', 'uHazeH', 'uHazeMix', 'uHaze', 'uHazeW', 'uAmb', 'uSun', 'uSunC', 'uFade', 'uNearK', 'uTime', 'uLampMean', 'uTgt', 'uOpenK', 'uBlt', 'uBltO', 'uBake', 'uBakeO', 'uDL', 'uDenMean', 'uNow', 'uShd', 'uShdO', 'uShdK', 'uRZ', 'uRA', 'uRB', 'uZen', 'uHor', 'uWarm', 'uWD', 'uBx'].forEach(function (k) { u[k] = U[k]; });
       if (d && d.wtr) { var wt2 = new T.DataTexture(d.wtr, d.WN, d.WN, T.RedFormat, T.UnsignedByteType); wt2.magFilter = T.LinearFilter; wt2.minFilter = T.LinearFilter; wt2.generateMipmaps = false; wt2.needsUpdate = true; if (VX && VX.freeTex) VX.freeTex(wt2); u.uWtr = { value: wt2 }; u.uWtrOn = { value: 1 }; }
       else { u.uWtr = { value: null }; u.uWtrOn = { value: 0 }; }
+      u.uGorge = U.uGorge;
       u.uBorn = { value: ctx.shot ? -100 : performance.now() / 1000 };
       if (d && d.dev) { var dt = new T.DataTexture(d.dev, d.N, d.N, T.RGBAFormat, T.UnsignedByteType); dt.magFilter = T.LinearFilter; dt.minFilter = T.LinearMipmapLinearFilter; dt.generateMipmaps = true; dt.needsUpdate = true; if (VX && VX.freeTex) VX.freeTex(dt); u.uDevT = { value: dt }; u.uDevOn = { value: 1 }; }
       else { u.uDevT = { value: null }; u.uDevOn = { value: 0 }; }
