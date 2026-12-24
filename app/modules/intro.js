@@ -231,7 +231,11 @@
      One large flat sheet (400 km square, following the point looked at) a little under the lowest ground of the valley, in the
      plain dusk ground colour with a faint grain, fogged like the terrain and marked as ground (alpha 0.5) so the sun pass
      lights it as ground. Every real surface lies above it, so it shows only where a tile has not arrived yet. It goes once
-     the view's ground is all in after the opening (see sheetCheck). */
+     the view's ground is all in after the opening (see sheetCheck).
+     BLACK CANYON (2026-12-23): in one box, the gorge from Hoover Dam to Lake Mohave, the real ground goes far deeper than the
+     sheet (the river about 240 m down at the dam). There the sheet has a hole, exactly that box, and a second sheet of the same
+     colour lies 600 m down, seen only through the hole. The box is read from its one home, engine/tiles.js (ctx.ground.canyon);
+     with &canyon=0 there is no box and no hole. */
   var sheet = null, sheetCalm = 0, sheetT = 0;
   function makeSheet() {
     var T3 = ctx.THREE || window.THREE; if (!T3 || sheet) return;
@@ -239,15 +243,25 @@
   }
   function sheetMesh(T3) {
     var u = T3.UniformsUtils.merge([T3.UniformsLib.fog]); u.uC = { value: new T3.Vector3(0.06, 0.059, 0.064) };
+    u.uGorge = { value: new T3.Vector4(1, 1, 0, 0) };   // the canyon box in the world: x and z of its north-west and south-east corners (this one is empty: no hole)
     var m = new T3.ShaderMaterial({ uniforms: u, fog: true, depthWrite: true, side: T3.DoubleSide,
       vertexShader: ['#include <fog_pars_vertex>', 'varying vec3 vW;', 'void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vec4 mvPosition=viewMatrix*w;gl_Position=projectionMatrix*mvPosition;', '#include <fog_vertex>', '}'].join('\n'),
-      fragmentShader: ['#include <fog_pars_fragment>', 'uniform vec3 uC;varying vec3 vW;',
+      fragmentShader: ['#include <fog_pars_fragment>', 'uniform vec3 uC;uniform vec4 uGorge;varying vec3 vW;',
         'float hh(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}',
         'float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hh(i),hh(i+vec2(1,0)),f.x),mix(hh(i+vec2(0,1)),hh(i+vec2(1,1)),f.x),f.y);}',
         'void main(){vec2 p=vW.xz;float fw=max(fwidth(p.x),1.);float n=mix(vn(p/420.)*.6+vn(p/97.)*.4,.5,smoothstep(20.,90.,fw));',
+        ' if(vW.y>-200.&&p.x>uGorge.x&&p.x<uGorge.z&&p.y>uGorge.y&&p.y<uGorge.w)discard;',   // the hole: the upper sheet only
         ' gl_FragColor=vec4(uC*(.92+.16*n),1.);', '#include <fog_fragment>', '#include <tonemapping_fragment>', ' gl_FragColor.a=.5;}'].join('\n') });
     var g = new T3.PlaneGeometry(400000, 400000, 1, 1); g.rotateX(-Math.PI / 2);
+    /* the second sheet, 525 m under the first (600 m down): the same four corners again in the same mesh, so both come and go as one */
+    var a = g.attributes.position.array, n = a.length / 3, P = new Float32Array(a.length * 2), I = Array.prototype.slice.call(g.index.array);
+    P.set(a); P.set(a, a.length); for (var i = 0; i < n; i++) P[a.length + i * 3 + 1] = -525;
+    g.dispose(); g = new T3.BufferGeometry(); g.setAttribute('position', new T3.BufferAttribute(P, 3)); g.setIndex(I.concat(I.map(function (k) { return k + n; })));
     var me = new T3.Mesh(g, m); me.name = 'intro-plain-ground'; me.renderOrder = -40; me.frustumCulled = false; me.position.y = -75;
+    /* the box is asked for just before the sheet is drawn: this file starts before the engine that owns it */
+    me.onBeforeRender = function () { var C = window.VDM && VDM.ctx, G = C && C.ground; if (!G || !C.geo) return; me.onBeforeRender = function () {};
+      var b = G.canyon; if (!b) return; var nw = C.geo.toWorld(b[0], b[3]), se = C.geo.toWorld(b[2], b[1]);
+      m.uniforms.uGorge.value.set(nw.x, nw.z, se.x, se.z); m.uniformsNeedUpdate = true; };
     return me;
   }
   /* THE OPENING OFF (&intro=0, turned off in the site's own settings, or the page opened on the dashboard): no logo and no move,
