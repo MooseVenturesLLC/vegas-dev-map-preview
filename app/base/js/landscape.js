@@ -597,9 +597,11 @@ function* steps(data,opts){
     // taxiways outside the box
     TWY_OUT.push([[700,-4555],[4600,-4555]],[[1600,-4935],[4550,-4935]],[[1520,-4107],[1520,-4555]],[[2150,-4107],[2150,-4555]],[[2600,-4350],[2600,-4935]],[[3500,-4350],[3500,-4935]],[[4400,-4350],[4400,-4935]],[[1700,-4555],[1700,-4935]],
       [[2450,-3600],[2450,-4350]],[[2450,-3600],[2860,-3600]]);
-    // Terminal 3 east of the box: apron + gates along the west face of the concourse
-    APRON_OUT.push([[2380,-3050],[2890,-3050],[2890,-3700],[2380,-3700]]);
-    for(var gy=-3110;gy>-3660;gy-=62)GATES.push({x:2890-25,y:gy,dx:1,dy:0,s:R()<.35?1.55:1});
+    // VDM (2026-12-23): the Guide guessed Terminal 3 here (an apron, nine gates, 160 lights, a pool); our map draws the real one from
+    // the map data, so the guess is no longer drawn. It keeps its places in the lists and draws the same random numbers (gone:1 =
+    // take the numbers, draw nothing), so every other plane, light and mast stays exactly as it was.
+    var T3_GONE=[[2380,-3050],[2890,-3050],[2890,-3700],[2380,-3700]];
+    for(var gy=-3110;gy>-3660;gy-=62)GATES.push({x:2890-25,y:gy,dx:1,dy:0,s:R()<.35?1.55:1,gone:1});
     // gates in the box: along terminal edges that face an apron
     var aprons=(data.paved||[]).filter(function(e){return e&&e.kind==='apron'&&e.p&&e.p.length>2});
     function inApron(x,y){for(var i=0;i<aprons.length;i++)if(inRing(x,y,aprons[i].p))return true;return false}
@@ -615,11 +617,11 @@ function* steps(data,opts){
           GATES.push({x:cx,y:cy,dx:-nx,dy:-ny,s:R()<.18?1.5:1});if(GATES.length>140)return}
         if(acc<0)acc=0}});
     // every stand has a floodlit apron in front of it
-    stats.gates=GATES.length;
-    GATES.forEach(function(gt){POOLS.push([gt.x-gt.dx*12,gt.y-gt.dy*12,32,.032,.03,.026,2])});
-    // apron floodlight masts: in the box aprons and Terminal 3
-    aprons.concat(APRON_OUT.map(function(p){return {p:p}})).forEach(function(a){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;a.p.forEach(function(q){x0=Math.min(x0,q[0]);y0=Math.min(y0,q[1]);x1=Math.max(x1,q[0]);y1=Math.max(y1,q[1])});
-      for(var x=x0+60;x<x1;x+=150)for(var y=y0+60;y<y1;y+=150){var px=x+(R()-.5)*50,py=y+(R()-.5)*50;if(!inRing(px,py,a.p)||R()<.3)continue;
+    stats.gates=GATES.filter(function(gt){return !gt.gone}).length;
+    GATES.forEach(function(gt){if(!gt.gone)POOLS.push([gt.x-gt.dx*12,gt.y-gt.dy*12,32,.032,.03,.026,2])});
+    // apron floodlight masts: in the box aprons (and the numbers of the guessed Terminal 3 apron, drawn as nothing)
+    aprons.concat(APRON_OUT.map(function(p){return {p:p}}),[{p:T3_GONE,gone:1}]).forEach(function(a){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;a.p.forEach(function(q){x0=Math.min(x0,q[0]);y0=Math.min(y0,q[1]);x1=Math.max(x1,q[0]);y1=Math.max(y1,q[1])});
+      for(var x=x0+60;x<x1;x+=150)for(var y=y0+60;y<y1;y+=150){var px=x+(R()-.5)*50,py=y+(R()-.5)*50;if(!inRing(px,py,a.p)||R()<.3)continue;if(a.gone){R();continue}
         pt(px,py,25,[1,.9,.72],4.5);POOLS.push([px,py,62+R()*20,.022,.019,.015])}});
     // runway lights
     RWYS.forEach(function(r){var L=Math.hypot(r.b[0]-r.a[0],r.b[1]-r.a[1]),dx=(r.b[0]-r.a[0])/L,dy=(r.b[1]-r.a[1])/L,nx=-dy,ny=dx,hw=r.w/2;
@@ -641,9 +643,8 @@ function* steps(data,opts){
       [-1,1].forEach(function(sd){AIR_RIB.push({p:[[r.a[0]+nx*hw*sd,r.a[1]+ny*hw*sd],[r.b[0]+nx*hw*sd,r.b[1]+ny*hw*sd]],hw:3,ik:.75,col:[1,.93,.8],inside:1})});AIR_RIB.push({p:[r.a,r.b],hw:1.6,ik:.35,col:[1,1,1],inside:1})});
     TWY_OUT.forEach(function(p){AIR_RIB.push({p:p,hw:7,ik:.12,col:[.25,.45,1]})});
     tw.forEach(function(t){if(t.p.length>1)[-1,1].forEach(function(sd){var q=[],hw=t.w/2+1;for(var i=0;i<t.p.length;i++){var A=t.p[Math.max(0,i-1)],B=t.p[Math.min(t.p.length-1,i+1)],dx=B[0]-A[0],dy=B[1]-A[1],l=Math.hypot(dx,dy)||1;q.push([t.p[i][0]-dy/l*hw*sd,t.p[i][1]+dx/l*hw*sd])}AIR_RIB.push({p:q,hw:1.6,ik:.05,col:[.4,.55,1],inside:1})})});
-    // Terminal 3 lights, garage, and a couple of tall airfield beacons
-    for(var k=0;k<160;k++){var x=2950+(R()-.5)*420,y=-3360+(R()-.5)*640;pt(x,y,6+R()*24,R()<.6?LED:WARMW,2.8)}
-    POOLS.push([3150,-3360,300,.03,.026,.02]);
+    // the guessed Terminal 3's 160 lights took four numbers each: taken, not drawn. Then a couple of tall airfield beacons
+    for(var k=0;k<160*4;k++)R();
     pt(2380,-2900,62,cmul(GRN,1.4),5,1,0,2.5,.05);pt(2380,-2900,62.5,cmul(WHT,1.4),5,1,.5,2.5,.05);
   })();}
 
@@ -773,6 +774,7 @@ function* steps(data,opts){
   if(ON('airport')&&GATES.length){(function(){
     // jet bridges from the building face to the forward door (left side of the nose)
     GATES.forEach(function(gt){var ex=gt.x+gt.dx*24,ey=gt.y+gt.dy*24,nx=-gt.dx,ny=-gt.dy,sx=-ny,sy=nx;var s=gt.s||1;
+      if(gt.gone){BLK.push({7:4,gone:1});for(var g=3*(1+Math.floor(R()*3));g>0;g--)R();return} // no bridge, no vehicles (one to three of them, three numbers each)
       var cx=ex+nx*9+sx*4.2*s,cy=ey+ny*9+sy*4.2*s,a=Math.atan2(nx,-ny);BLK.push([cx,cy,3,17,3.4,a,.2,4,1,1,1,2.6]);
       // service vehicles: amber beacons and headlights round the stand
       var k=1+Math.floor(R()*3);for(var i=0;i<k;i++){var o=(R()-.5)*30,f=6+R()*30,vx=gt.x-gt.dx*f*.5+sx*o,vy=gt.y-gt.dy*f*.5+sy*o;pt(vx,vy,2,cmul(AMB,1.3),1.4,1,R(),.9,.05);pt(vx+sx,vy+sy,1.2,cmul(WHT,.9),1.2)}
@@ -781,7 +783,7 @@ function* steps(data,opts){
     (data.buildings||[]).forEach(function(b){if(!b||!b.p||b.p.length<3)return;if(b.place&&b.place!=='airport')return;var c=b.p[0];if(!(b.place==='airport'||inRing(c[0],c[1],AIRPORT)))return;var ar=Math.abs(ringArea(b.p));if(ar<2500)return;
       var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;b.p.forEach(function(q){x0=Math.min(x0,q[0]);y0=Math.min(y0,q[1]);x1=Math.max(x1,q[0]);y1=Math.max(y1,q[1])});var h=+b.h||12;
       for(var i=0;i<Math.min(14,ar/2200);i++){var x=x0+R()*(x1-x0),y=y0+R()*(y1-y0);if(!inRing(x,y,b.p)||polyDist(x,y,b.p)<6)continue;BLK.push([x,y,3+R()*7,3+R()*6,1.4+R()*1.6,0,0,4,1,1,1,h])}});
-    stats.airportBlocks=BLK.length})();}
+    stats.airportBlocks=BLK.filter(function(b){return !b.gone}).length})();}
   // concourse glazing: a lit band of curtain wall round every terminal and pier in the box (one draw)
   if(ON('airport')){(function(){var P=[],Q=[],I=[];
     (data.buildings||[]).forEach(function(b){if(!b||!b.p||b.p.length<3)return;if(b.place&&b.place!=='airport')return;var c=b.p[0];if(!(b.place==='airport'||inRing(c[0],c[1],AIRPORT)))return;var h=+b.h||10;if(h<7||Math.abs(ringArea(b.p))<1200)return;
@@ -798,6 +800,7 @@ function* steps(data,opts){
         ' gl_FragColor=vec4(c,1.);','#include <fog_fragment>','#include <tonemapping_fragment>','}'].join('\n')});
     var mesh=noPick(new THREE.Mesh(g,m));mesh.name='airport-glazing';group.add(mesh);stats.glazingTris=I.length/3})();}
   if(opts.lite)BLK=BLK.filter(function(b,i){return b[7]||i%3===0});
+  BLK.forEach(function(b,i){b.no=i});BLK=BLK.filter(function(b){return !b.gone}); // a block's shade comes from its number: number them first, then drop the guessed Terminal 3's
   if(BLK.length){(function(){
     var g=new THREE.BoxGeometry(1,1,1);g.translate(0,.5,0);
     // drop the bottom face (never seen)
@@ -828,7 +831,7 @@ function* steps(data,opts){
     m.customProgramCacheKey=function(){return 'ls-blocks'};
     mesh=new THREE.InstancedMesh(g,m,n);var mt=new THREE.Matrix4(),q=new THREE.Quaternion(),sc=new THREE.Vector3(),ps=new THREE.Vector3(),ax=new THREE.Vector3(0,1,0),col=new THREE.Color();
     BLK.forEach(function(b,i){q.setFromAxisAngle(ax,b[5]);sc.set(b[2],b[4],b[3]);var y=b[11]!=null?b[11]:inBox(b[0],b[1],0)?0:floorH(b[0],b[1])-.3;ps.set(b[0],y,-b[1]);mt.compose(ps,q,sc);mesh.setMatrixAt(i,mt);
-      col.setRGB(b[8]||1,b[9]||1,b[10]||1);if(!b[7])col.setRGB(1,.6,.3);mesh.setColorAt(i,col);inf[i*4]=b[6];inf[i*4+1]=b[7];inf[i*4+2]=h01(i,77)*50;inf[i*4+3]=0});
+      col.setRGB(b[8]||1,b[9]||1,b[10]||1);if(!b[7])col.setRGB(1,.6,.3);mesh.setColorAt(i,col);inf[i*4]=b[6];inf[i*4+1]=b[7];inf[i*4+2]=h01(b.no,77)*50;inf[i*4+3]=0});
     g.setAttribute('iInfo',new THREE.InstancedBufferAttribute(inf,4));
     mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
     noPick(mesh);mesh.frustumCulled=false;mesh.name='blocks';group.add(mesh);
@@ -1051,7 +1054,7 @@ function* steps(data,opts){
     [-5.8,5.8].forEach(function(z){var e0=2.8,e1=-1.6,r=.95,y=1.7;var q=[[0,r],[r,0],[0,-r],[-r,0]];for(var k=0;k<4;k++){var a=q[k],b=q[(k+1)%4];quad([e0,y+a[0],z+a[1]],[e1,y+a[0],z+a[1]],[e1,y+b[0],z+b[1]],[e0,y+b[0],z+b[1]],3)}});
     var g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(Nn,3));g.setAttribute('aPart',new THREE.Float32BufferAttribute(A,1));
     var moving=PATHS?[[0,0],[0,.5],[1,.25]]:[];
-    var n=GATES.length+moving.length,mv=new Float32Array(n*4);
+    var stand=GATES.filter(function(gt){return !gt.gone}).length,n=stand+moving.length,mv=new Float32Array(n*4);
     var LIV=['#d8202a','#1d4fa0','#f2b632','#0f7d7a','#e5e7ea','#7a2a8c','#e0662a','#1a1a1a'].map(srgb);
     var m=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.55,metalness:.1});
     m.onBeforeCompile=function(sh){sh.uniforms.uTime=U.uTime;sh.uniforms.uWD=U.uWD;sh.uniforms.uPathA={value:PATHS?PATHS.A:[new THREE.Vector4(),new THREE.Vector4()]};sh.uniforms.uPathB={value:PATHS?PATHS.B:[new THREE.Vector4(1,1,1,0),new THREE.Vector4(1,1,1,0)]};
@@ -1063,14 +1066,14 @@ function* steps(data,opts){
         .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance=(vPart>1.5&&vPart<2.5?liv*.55+vec3(.08):vec3(.035,.035,.04))+vec3(1.,.85,.6)*.04*smoothstep(4.,1.,vY);totalEmissiveRadiance*=1.-.7*uWD;diffuseColor.rgb*=1.-.7*uWD;')};
     m.customProgramCacheKey=function(){return 'ls-aircraft'};
     var mesh=new THREE.InstancedMesh(g,m,n),mt=new THREE.Matrix4(),q=new THREE.Quaternion(),sc=new THREE.Vector3(),ps=new THREE.Vector3(),ax=new THREE.Vector3(0,1,0),col=new THREE.Color();
-    GATES.forEach(function(gt,i){var ang=Math.atan2(gt.dy,gt.dx);q.setFromAxisAngle(ax,ang);var s=gt.s*(.95+R()*.1);sc.set(s,s,s);ps.set(gt.x,0,-gt.y);mt.compose(ps,q,sc);mesh.setMatrixAt(i,mt);
+    var i=0;GATES.forEach(function(gt){if(gt.gone){R();R();if(R()<.45)R();return}var ang=Math.atan2(gt.dy,gt.dx);q.setFromAxisAngle(ax,ang);var s=gt.s*(.95+R()*.1);sc.set(s,s,s);ps.set(gt.x,0,-gt.y);mt.compose(ps,q,sc);mesh.setMatrixAt(i,mt);
       col.copy(LIV[Math.floor(R()*LIV.length)]);mesh.setColorAt(i,col);mv[i*4]=-1;
       // lights: beacon on some, nav lights, tail logo light
       var fx=gt.dx,fy=gt.dy,rx=fy,ry=-fx; // right of the nose (data coords)
       function L(lx,ly,lz,c,sz,ty,a,b,cc){pt(gt.x+fx*lx*s+rx*lz*s,gt.y+fy*lx*s+ry*lz*s,ly*s,c,sz,ty,a,b,cc)}
       if(R()<.45)L(0,5.4,0,cmul(RED,1.6),2.6,1,R(),1.1,0);
-      L(-7.4,3.1,-17.6,cmul(RED,.8),1.4);L(-7.4,3.1,17.6,cmul(GRN,.8),1.4)});
-    moving.forEach(function(mvv,k){var i=GATES.length+k;mt.identity();mesh.setMatrixAt(i,mt);col.copy(LIV[k%LIV.length]);mesh.setColorAt(i,col);mv[i*4]=mvv[0];mv[i*4+1]=mvv[1];
+      L(-7.4,3.1,-17.6,cmul(RED,.8),1.4);L(-7.4,3.1,17.6,cmul(GRN,.8),1.4);i++});
+    moving.forEach(function(mvv,k){var i=stand+k;mt.identity();mesh.setMatrixAt(i,mt);col.copy(LIV[k%LIV.length]);mesh.setColorAt(i,col);mv[i*4]=mvv[0];mv[i*4+1]=mvv[1];
       // attached lights (type 4): landing lights, beacon, nav, tail strobe
       [[8,1.4,2.8,2,WHT,9],[8,1.4,-2.8,2,WHT,9],[0,5.4,0,1,RED,3],[-7.4,3.1,-17.6,0,RED,1.8],[-7.4,3.1,17.6,0,GRN,1.8],[-23,4.5,0,3,WHT,2.6]].forEach(function(L){pt(0,0,0,cmul(L[4],L[3]===2?2.4:1.6),L[5],4,mvv[1],mvv[0],L[3],L[0],L[1],L[2],0)})});
     g.setAttribute('iMove',new THREE.InstancedBufferAttribute(mv,4));mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
@@ -1078,7 +1081,7 @@ function* steps(data,opts){
   })();}
 
   yield;
-  // ---- airfield surfaces outside the box (runways, taxiways, Terminal 3 apron) ----
+  // ---- airfield surfaces outside the box (runways, taxiways) ----
   if(ON('airport')&&RWYS.length){(function(){
     var P=[],Q=[],I=[];
     function strip(a,b,w,kind){var L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<1)return;var dx=(b[0]-a[0])/L,dy=(b[1]-a[1])/L,nx=-dy*w/2,ny=dx*w/2,o=P.length/3;

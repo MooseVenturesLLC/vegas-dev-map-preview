@@ -7,7 +7,7 @@ VDMModels.define('2236', {
   status: 'Under Construction',
   clear: 0,
   rot: 0,
-  offset: [0, 160],
+  offset: [0, 145],
   note: 'Research (notes-F.md): the "$385 million" north expansion adds "275,000 additional square feet" (press, 6 January ' +
     '2026, construction then starting, about 18 months) "on its northern parking lot": 36 bowling lanes, a movie theater on ' +
     'the second level, restaurants, a food hall and about 400 more slot machines. Map data shows that lot between the ' +
@@ -18,7 +18,7 @@ VDMModels.define('2236', {
     'with part of the roof deck on, a tower crane and a crawler crane, hoarding, site lights, machines; solid outline.',
   build: function (K, info) {
     var R = K.begin(info, { color: '#ffe2c0', material: { stone: '#c9b796', glass: '#33302c', coat: .3, light: '#ffe0b8', podium: '#c2ae8c' } });
-    var PI = Math.PI, uc = R.status === 'uc', H = 22, cy = 0, i;   // drawn round the wing's own centre line; offset stands it 160 m north of the map point
+    var PI = Math.PI, uc = R.status === 'uc', H = 22, cy = 0, i;   // drawn round the wing's own centre line; offset stands it 145 m north of the map point (2026-12-23: from 160 to 145, onto the site plan of June 2025)
     var Lst = R.L.concrete(.05, '#cdbb9a'), Lbr = R.L.paint('#5a4a3a', .12, '#ffd8b0');
     // the new wing on the former north parking lot: X -33..107, Y -60..60 here, i.e. 100..220 north of the map point, against the casino's north face
     var east = K.rect(72, cy, 70, 120, 0), west = { x: 2, y: cy, w: 70, d: 120, rot: 0 }, all = K.rect(37, cy, 140, 120, 0);
