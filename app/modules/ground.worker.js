@@ -260,13 +260,34 @@
 
   /* ================================================================ the builder ================================================================ */
   VDMW.define('vdm-ground', function (tile, env, params) {
-    if (params.mode === 'mid') return build(tile, env, params, null);
+    if (params.mode === 'mid') return gorgeNear(tile, env).then(function (far) { return build(tile, env, params, null, far); });
     var L = [];
     for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) if (dx || dy) L.push(neighbour(tile.z, tile.x + dx, tile.y + dy));
     return Promise.all(L).then(function (nb) { return build(tile, env, params, nb); });
   }, { layers: ['transportation', 'transportation_name', 'landuse', 'aeroway'] });
 
-  function build(tile, env, params, NBS) {
+  /* Black Canyon, the mid level: a tile's edge may cut a bridge in two. The rest of it is read from the neighbour on that side (a tile
+     the same level shows anyway), so both tiles know both ends of the bridge: [{ x: [], z: [], c: class }], tile-local, bridges only.
+     A tile without a cut bridge asks for nothing. */
+  function gorgeNear(tile, env) {
+    if (!env.canyon) return Promise.resolve(null);
+    var E = tile.size / 2, ask = {}, L = [];
+    (tile.layers.transportation || []).forEach(function (f) { if (f.type !== 2 || f.props.brunnel !== 'bridge') return;
+      f.rings.forEach(function (R) { for (var i = 0; i < R.length; i += 2) { var dx = R[i] > E ? 1 : R[i] < -E ? -1 : 0, dy = R[i + 1] > E ? 1 : R[i + 1] < -E ? -1 : 0; if (dx || dy) ask[dx + ',' + dy] = [dx, dy]; } }); });
+    for (var k in ask) L.push(neighbour(tile.z, tile.x + ask[k][0], tile.y + ask[k][1]).then((function (d) { return function (t) { return { d: d, t: t }; }; })(ask[k])));
+    if (!L.length) return Promise.resolve(null);
+    return Promise.all(L).then(function (list) { var out = [], S = 2 * E;
+      list.forEach(function (q) { var x0 = q.d[0] * S - E, z0 = q.d[1] * S - E, a = env.toLocal(env.toLngLat(0, 0)[0], env.toLngLat(0, q.d[1] * S - E)[1]); z0 = a[1];
+        ((q.t && q.t.transportation) || []).forEach(function (f) { if (f.props.brunnel !== 'bridge') return;
+          f.rings.forEach(function (R) { var cur = null, p = null;
+            for (var i = 0; i < R.length; i += 2) { var n = env.toLocal(R[i], R[i + 1]);
+              if (p) { var t = lb(p[0], p[1], n[0], n[1], [x0, z0, x0 + S, z0 + S]);
+                if (t) { if (!cur) { cur = { x: [p[0] + (n[0] - p[0]) * t[0]], z: [p[1] + (n[1] - p[1]) * t[0]], c: f.props['class'] }; out.push(cur); } cur.x.push(p[0] + (n[0] - p[0]) * t[1]); cur.z.push(p[1] + (n[1] - p[1]) * t[1]); if (t[1] < 1) cur = null; } else cur = null; }
+              p = n; } }); }); });
+      return out; });
+  }
+
+  function build(tile, env, params, NBS, GFAR) {
     var NEAR = params.mode !== 'mid', LOW = params.tier === 'low', TS = tile.size, E = TS / 2;
     var center = env.toLngLat(0, 0), sodP = sodiumShare(center[0], center[1]);
     var tseed = (tile.x * 7919 + tile.y * 104729) | 0;
@@ -276,7 +297,13 @@
     if (params.box) { var g0 = toLocalW(params.box[0], params.box[1]), g1 = toLocalW(params.box[2], params.box[3]); GR = [Math.min(g0[0], g1[0]), Math.min(g0[1], g1[1]), Math.max(g0[0], g1[0]), Math.max(g0[1], g1[1])]; }
     function inGuide(x, z, m) { m = m || 0; return GR && x > GR[0] + m && x < GR[2] - m && z > GR[1] + m && z < GR[3] - m; }
     /* the ground: real elevation, eased to the Guide's flat floor (y = 0) over the last 200 m before its box */
-    function gnd(x, z) { var h = env.ground(x, z); if (!GR) return h; var d = Math.max(GR[0] - x, x - GR[2], GR[1] - z, z - GR[3]); return d >= 200 ? h : d <= 0 ? 0 : h * sm(d / 200); }
+    /* A road keeps the height it has without the cut while it is within 12 m of a ground cut's edge (a road along the crest of a dam whose
+       wall stands in the cut); one that goes farther in lies on the cut's floor. Without cuts in this tile: env.ground as it is. */
+    var CUTG = env.cuts && function (x, z) {
+      if (env.inCut(x, z)) for (var c = 0; c < env.cuts.length; c++) { var r = env.cuts[c].ring, n = r.length;
+        for (var i = 0, j = n - 2; i < n; j = i, i += 2) { var dx = r[j] - r[i], dz = r[j + 1] - r[i + 1], t = Math.max(0, Math.min(1, ((x - r[i]) * dx + (z - r[i + 1]) * dz) / (dx * dx + dz * dz || 1))), ex = r[i] + dx * t - x, ez = r[i + 1] + dz * t - z; if (ex * ex + ez * ez < 144) return env.uncut(x, z); } }
+      return env.ground(x, z); };
+    function gnd(x, z) { var h = CUTG ? CUTG(x, z) : env.ground(x, z); if (!GR) return h; var d = Math.max(GR[0] - x, x - GR[2], GR[1] - z, z - GR[3]); return d >= 200 ? h : d <= 0 ? 0 : h * sm(d / 200); }
     var tileInBox = GR && inGuide(-E, -E, -1) && inGuide(E, E, -1);
     // the Guide's own roads that cross its box edge (main thread, world metres): converted once
     var GRD = [];
@@ -549,8 +576,14 @@
         for (var q = 0; q < l.length; q += 2) { var o = W[l[q]], v = l[q + 1]; if (o.id !== cur.id && o.id !== w.id && o.bridge && o.sp.cls === w.sp.cls && isEnd(o, v)) { next = o; na = v === 0 ? 1 : 0; break; } }
         if (!next) break; cur = next; at = na; d += cur.L;
       }
-      var i = at ? cur.n - 1 : 0, half = tile.size / 2 - 30; return { d: d, y: gnd(cur.x[i], cur.z[i]), cut: !NEAR && Math.max(Math.abs(cur.x[i]), Math.abs(cur.z[i])) > half };
+      var i = at ? cur.n - 1 : 0, half = tile.size / 2 - 30, x = cur.x[i], z = cur.z[i], cut = !NEAR && Math.max(Math.abs(x), Math.abs(z)) > half, k = cut ? null : cur.keys[i];
+      if (cut && GFAR) for (n = 0; n < 12; n++) {   // on into the neighbouring tile (gorgeNear)
+        var g = null, m = 0; for (q = 0; q < GFAR.length && !g; q++) { var f = GFAR[q]; m = f.x.length - 1; if (f.c !== w.p['class'] || f.seen === w) continue; if (Math.hypot(f.x[0] - x, f.z[0] - z) < 3) g = [f, m]; else if (Math.hypot(f.x[m] - x, f.z[m] - z) < 3) g = [f, 0]; }
+        if (!g) break; g[0].seen = w; for (var j = 0; j + 1 < g[0].x.length; j++) d += Math.hypot(g[0].x[j + 1] - g[0].x[j], g[0].z[j + 1] - g[0].z[j]);
+        x = g[0].x[g[1]]; z = g[0].z[g[1]]; cut = false; }
+      return { d: d, x: x, z: z, y: gnd(x, z), cut: cut, k: k };
     }
+    var GORGE = [];
     if (env.canyon) W.forEach(function (w) {
       if (!w.bridge || !w.raised || w.aero) return;
       var a = bridgeEnd(w, 0), b = bridgeEnd(w, 1), T = a.d + w.L + b.d, deep = 0;
@@ -558,9 +591,25 @@
       if (a.cut && !b.cut) a.y = b.y; else if (b.cut && !a.cut) b.y = a.y;
       for (var i = 0; i + 1 < w.n; i++) for (var k = 0; k < 8; k++) { var t = k / 8, s = w.S[i] + (w.S[i + 1] - w.S[i]) * t;
         deep = Math.max(deep, a.y + (b.y - a.y) * (a.d + s) / T - gnd(w.x[i] + (w.x[i + 1] - w.x[i]) * t, w.z[i] + (w.z[i + 1] - w.z[i]) * t)); }
-      if (deep > 40) w.span = { y: a.y, k: (b.y - a.y) / T, d: a.d };
+      if (deep > 40) { w.span = { y: a.y, k: (b.y - a.y) / T, d: a.d }; if (!a.cut && !b.cut) GORGE.push({ w: w, e: a.x < b.x ? [a, b] : [b, a] }); }
     });
-    function under(w, x, z, s) { var g = gnd(x, z); return w.span ? Math.max(g, w.span.y + w.span.k * (w.span.d + s)) : g; }
+    /* One bridge over the gorge that carries two roadways has ONE level deck: roadways of one class whose two ends lie within 60 m of each
+       other's share a straight line between the mean of their western ends and the mean of their eastern ends, read at the point's place
+       along that line, so straight across the bridge both stand at the same height. The roads that lead onto it rise to it on their own
+       ramps (their height at the bridge, hA or hB, takes the difference). farview.worker.js spanOf keeps the lights to the same line. */
+    var evened = {};
+    GORGE.forEach(function (s) {
+      var set = []; GORGE.forEach(function (o) { if (o.w.sp.cls !== s.w.sp.cls || gap(o, s) > 60) return; for (var i = 0; i < set.length; i++) if (gap(set[i], o) < 3) return; set.push(o); });   // (the pieces of one roadway count once)
+      if (set.length < 2) return;
+      function mean(i, f) { var v = 0; set.forEach(function (o) { v += o.e[i][f]; }); return v / set.length; }
+      var x = mean(0, 'x'), z = mean(0, 'z'), y = mean(0, 'y'), dx = mean(1, 'x') - x, dz = mean(1, 'z') - z;
+      s.w.span = { x: x, z: z, dx: dx, dz: dz, l2: dx * dx + dz * dz || 1, y: y, dy: mean(1, 'y') - y };
+      s.e.forEach(function (e) { if (!e.k || evened[e.k]) return; evened[e.k] = 1; var df = lineY(s.w.span, e.x, e.z) - e.y, l = NODE[e.k];
+        for (var q = 0; q < l.length; q += 2) { var o = W[l[q]]; if (o.bridge || !o.raised) continue; if (l[q + 1] === 0 && o.hA > 0) o.hA += df; else if (l[q + 1] === o.n - 1 && o.hB > 0) o.hB += df; } });
+    });
+    function gap(a, b) { return Math.max(Math.hypot(a.e[0].x - b.e[0].x, a.e[0].z - b.e[0].z), Math.hypot(a.e[1].x - b.e[1].x, a.e[1].z - b.e[1].z)); }
+    function lineY(S, x, z) { return S.y + S.dy * Math.max(0, Math.min(1, ((x - S.x) * S.dx + (z - S.z) * S.dz) / S.l2)); }
+    function under(w, x, z, s) { var g = gnd(x, z); return !w.span ? g : w.span.l2 ? Math.max(g - w.H + 0.5, lineY(w.span, x, z)) : Math.max(g, w.span.y + w.span.k * (w.span.d + s)); }   // (the level deck itself, w.H above this, only has to clear the ground)
 
     /* ---------- 3. junctions: where paint stops, crossings and stop bars ---------- */
     function isEnd(w, i) { return i === 0 || i === w.n - 1; }

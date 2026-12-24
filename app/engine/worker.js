@@ -29,6 +29,23 @@
   var FLOOR = -60, CANYON = null;
   function floored(h, lng, lat) { return h >= FLOOR || (CANYON && lng > CANYON[0] && lng < CANYON[2] && lat > CANYON[1] && lat < CANYON[3]) ? h : FLOOR; }
 
+  /* ground cuts (app/data/ground-cuts.json; the rule is told in tiles.js, which keeps the same two functions): null when there are none */
+  var CUTS = null;
+  function readCuts(d) {
+    var out = [], pts = 0;
+    if (Array.isArray(d)) for (var i = 0; i < d.length && out.length < 24; i++) { var c = d[i], r = c && c.ring, ok = !!c && typeof c.to === 'number' && isFinite(c.to) && Array.isArray(r) && r.length > 2 && pts + r.length <= 120, a = [], b = [1e9, 1e9, -1e9, -1e9];
+      for (var j = 0; ok && j < r.length; j++) { var x = +r[j][0], y = +r[j][1]; if (!isFinite(x) || !isFinite(y)) { ok = false; break; } a.push(x, y); b = [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)]; }
+      if (ok) { pts += r.length; out.push({ id: c.id, to: c.to, r: a, b: b }); } else console.warn('ground-cuts.json: entry ' + (i + 1) + ' is left out (it needs "to" and a "ring" of 3 or more points; at most 120 points in all)'); }
+    return out.length ? out : null;
+  }
+  function cutTo(lng, lat) {
+    var to = 1e9;
+    for (var i = 0; i < CUTS.length; i++) { var c = CUTS[i], b = c.b, r = c.r, n = r.length, q = false; if (c.to >= to || lng < b[0] || lng > b[2] || lat < b[1] || lat > b[3]) continue;
+      for (var j = 0, k = n - 2; j < n; k = j, j += 2) if ((r[j + 1] > lat) !== (r[k + 1] > lat) && lng < (r[k] - r[j]) * (lat - r[j + 1]) / (r[k + 1] - r[j + 1]) + r[j]) q = !q;
+      if (q) to = c.to; }
+    return to;
+  }
+
   self.VDMW = {
     define: function (name, fn, opts) { builders[name] = { fn: fn, layers: (opts && opts.layers) || null }; },
     builders: builders
@@ -49,12 +66,14 @@
   }
 
   /* ---------- the valley floor surface (app/data/ground-base.json) ---------- */
-  function loadBase(url) {
-    baseReady = fetch(url).then(function (r) { return r.json(); }).then(function (d) {
+  function loadBase(url, cutsUrl) {
+    var cuts = !cutsUrl ? null : fetch(cutsUrl).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) { CUTS = readCuts(d); }).catch(function (e) { warnOnce('cuts', 'ground-cuts.json could not be read, no cuts (' + (e && e.message || e) + ')'); });
+    var got = fetch(url).then(function (r) { return r.json(); }).then(function (d) {
       var bin = atob(d.data), n = bin.length >> 1, a = new Float32Array(n);
       for (var i = 0; i < n; i++) { var v = bin.charCodeAt(2 * i) | (bin.charCodeAt(2 * i + 1) << 8); a[i] = v > 32767 ? v - 65536 : v; }
       baseGrid = { w: d.west, n: d.north, nx: d.nx, ny: d.ny, dlng: d.dlng, dlat: d.dlat, v: a };
     }, function (e) { warnOnce('base', 'ground-base.json did not load (' + (e && e.message || e) + '); ground uses raw elevation minus 600 m'); });
+    baseReady = Promise.all([got, cuts]);   // every job waits for both: a cut arrives with the ground, never after it
     return baseReady;
   }
   function base(lng, lat) {
@@ -288,21 +307,29 @@
   function makeEnv(tile, D) {
     var F = frame(tile), masks = tile.masks || [], boxes = masks.map(function (r) {
       var b = [1e9, 1e9, -1e9, -1e9]; for (var i = 0; i < r.length; i += 2) { if (r[i] < b[0]) b[0] = r[i]; if (r[i] > b[2]) b[2] = r[i]; if (r[i + 1] < b[1]) b[1] = r[i + 1]; if (r[i + 1] > b[3]) b[3] = r[i + 1]; } return b; });
-    function groundRaw(lx, lz) {   // metres above the valley floor at a tile-local point, before the feather
+    function uncutRaw(lx, lz) {   // metres above the valley floor at a tile-local point, before the feather and before any ground cut
       if (!D) return 0;
       var mx = F.mx(lx), lng = mx * 360 - 180, lat = F.lat(lz);
       return floored(elevAt(D, mx, F.my(lz)) - base(lng, lat), lng, lat);
     }
+    /* with ground cuts: groundRaw and ground are the cut ground, uncut the ground as if there were none, inCut(x, z) says whether a point lies in a
+       cut, cuts are the rings that touch this tile in tile-local metres. Without cuts: ground and uncut are one and the same, cuts is null */
+    var groundRaw = !CUTS || !D ? uncutRaw : function (lx, lz) { return Math.min(uncutRaw(lx, lz), cutTo(F.mx(lx) * 360 - 180, F.lat(lz))); };
     var FT = tile.feather, ground = FT ? function (lx, lz) { return featherLocal(FT, lx, lz, groundRaw(lx, lz)); } : groundRaw;
+    var uncut = !CUTS || !D ? ground : FT ? function (lx, lz) { return featherLocal(FT, lx, lz, uncutRaw(lx, lz)); } : uncutRaw, cuts = null;
+    function local(lng, lat) { var s = tile.size, n = Math.pow(2, tile.z), x = (((lng + 180) / 360) * n - tile.x - 0.5) * s;
+      return [x, F.lin ? ((lat - tile.latN) / (tile.latS - tile.latN) - 0.5) * s : ((mercY(lat)) * n - tile.y - 0.5) * s]; }
+    if (CUTS && D) CUTS.forEach(function (c) { var a = local(c.b[0], c.b[3]), b = local(c.b[2], c.b[1]), hs = tile.size / 2; if (b[0] < -hs || a[0] > hs || b[1] < -hs || a[1] > hs) return;
+      var r = new Float64Array(c.r.length); for (var i = 0; i < r.length; i += 2) { var p = local(c.r[i], c.r[i + 1]); r[i] = p[0]; r[i + 1] = p[1]; } (cuts = cuts || []).push({ to: c.to, ring: r }); });
     return {
+      uncut: uncut, cuts: cuts, inCut: function (x, z) { return !!CUTS && cutTo(F.mx(x) * 360 - 180, F.lat(z)) < 1e8; },
       tile: tile, canyon: inCanyon(tile.x / Math.pow(2, tile.z), tile.y / Math.pow(2, tile.z), (tile.x + 1) / Math.pow(2, tile.z), (tile.y + 1) / Math.pow(2, tile.z)), earcut: earcut, classify: classify, area: function (r) { return Math.abs(signedArea(r)); }, signedArea: signedArea,
       centroid: centroid, rand: rand, clipRing: clipRing, clipLine: clipLine, ground: ground, groundRaw: groundRaw,
       elevation: function (lx, lz) { return D ? elevAt(D, F.mx(lx), F.my(lz)) : 0; },
       inMask: function (x, z) { for (var i = 0; i < masks.length; i++) { var b = boxes[i]; if (x < b[0] || x > b[2] || z < b[1] || z > b[3]) continue; if (inRing(x, z, masks[i])) return true; } return false; },
       toLngLat: function (lx, lz) { return [F.mx(lx) * 360 - 180, F.lat(lz)]; },
       /* tile-local x, z of a point (for data that comes as longitude and latitude) */
-      toLocal: function (lng, lat) { var s = tile.size, n = Math.pow(2, tile.z), x = (((lng + 180) / 360) * n - tile.x - 0.5) * s;
-        return [x, F.lin ? ((lat - tile.latN) / (tile.latS - tile.latN) - 0.5) * s : ((mercY(lat)) * n - tile.y - 0.5) * s]; }
+      toLocal: local
     };
   }
 
@@ -332,7 +359,7 @@
       var N = m.demSize, H = new Float32Array(N * N), E = new Float32Array(N * N), F = frame(tile);
       for (var j = 0; j < N; j++) {
         var lz = -tile.size / 2 + tile.size * j / (N - 1), my = F.my(lz), lat = F.lat(lz);   // rows equally spaced in local z
-        for (var i = 0; i < N; i++) { var mx = mx0 + (mx1 - mx0) * i / (N - 1), e = elevAt(D, mx, my), h = e - base(mx * 360 - 180, lat); E[j * N + i] = e; h = floored(h, mx * 360 - 180, lat);
+        for (var i = 0; i < N; i++) { var mx = mx0 + (mx1 - mx0) * i / (N - 1), e = elevAt(D, mx, my), h = e - base(mx * 360 - 180, lat); E[j * N + i] = e; h = floored(h, mx * 360 - 180, lat); if (CUTS) h = Math.min(h, cutTo(mx * 360 - 180, lat));
           H[j * N + i] = tile.feather ? featherLocal(tile.feather, -tile.size / 2 + tile.size * i / (N - 1), lz, h) : h; }
       }
       tile.dem = { n: N, heights: H }; tile.elev = E;
@@ -352,7 +379,7 @@
 
   function onMsg(ev) {
     var m = ev.data;
-    if (m.type === 'init') { template = m.template || template; if (m.maxFetch) maxFetch = m.maxFetch; if (m.demKeep) DEM_KEEP = m.demKeep; if (m.canyon) CANYON = m.canyon; if (m.groundBase && !baseReady) loadBase(m.groundBase); return; }
+    if (m.type === 'init') { template = m.template || template; if (m.maxFetch) maxFetch = m.maxFetch; if (m.demKeep) DEM_KEEP = m.demKeep; if (m.canyon) CANYON = m.canyon; if (m.groundBase && !baseReady) loadBase(m.groundBase, m.groundCuts); return; }
     if (m.type === 'template') { template = m.template; return; }
     if (m.type === 'script') {
       if (scripts[m.url]) return; scripts[m.url] = 1;

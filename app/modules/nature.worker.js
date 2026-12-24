@@ -126,6 +126,7 @@
     (tile.masks || []).forEach(function (r) { var b = bbox(r);
       if (G && Math.abs(b[0] - G[0]) < 2 && Math.abs(b[2] - G[2]) < 2 && Math.abs(b[1] - G[1]) < 2 && Math.abs(b[3] - G[3]) < 2) return;   // the Guide's box itself
       list.push({ r: r, b: b }); });
+    (this.env.cuts || []).forEach(function (c) { list.push({ r: c.ring, b: bbox(c.ring) }); });   // and no lawn, pond or wash in a ground cut
     this.clear = { G: G, list: list };
   };
   Mesh.prototype.cleared = function (x, z) { var C = this.clear; if (!C) return false; var G = C.G;
@@ -541,10 +542,10 @@
       return true;
     }
     var ghost = false;   // true: the place and the random numbers of a tree are used up but no tree is drawn, so every other tree of the tile stays where it was
-    function put(x, z, kind, h, r, lit) {
+    function put(x, z, kind, h, r, lit) {   // (in a ground cut nothing grows: a tree there is a ghost too)
       if (Math.abs(x) > e || Math.abs(z) > e || blocked(x, z)) return false;
       var key = Math.floor(x / 4) * 4096 + Math.floor(z / 4), L2 = occ.get(key); if (!L2) occ.set(key, L2 = []); L2.push(x, z, kind === 4 ? r * 0.6 : r * (kind < 2 ? 0.5 : 0.8));
-      var sd0 = rnd(); if (!ghost) trees.push(x, env.ground(x, z), z, kind, h, r, sd0, lit || 0); return true;
+      var sd0 = rnd(); if (!ghost && !(env.cuts && env.inCut(x, z))) trees.push(x, env.ground(x, z), z, kind, h, r, sd0, lit || 0); return true;
     }
     function broad(x, z, sc, lit) { var r = (3 + rnd() * 2.2) * sc; return put(x, z, 2, r * (1.55 + rnd() * 0.5), r, lit); }
     function fan(x, z, lit) { return put(x, z, 0, 12 + rnd() * 10, 2.3 + rnd() * 0.7, lit); }
@@ -727,8 +728,10 @@
     // the ground on the grid: relief (slope, hollows), absolute height (Joshua tree country), flats (dry lake beds)
     // with a margin of 9 cells: the elevation squares a tile loads reach well past its own edges (engine/worker.js demFor), so the relief is read
     // the same way on both sides of an edge. It used to be read one-sided there, and scrub and bare flats changed on the line
-    var GP = 9, gm = n + 2 * GP, G = new Float32Array(gm * gm), base0 = env.elevation(0, 0) - env.ground(0, 0);
-    for (var j = 0; j < gm; j++) for (var i = 0; i < gm; i++) G[j * gm + i] = env.ground(-e + (i - GP + 0.5) * cs, -e + (j - GP + 0.5) * cs);
+    var GP = 9, gm = n + 2 * GP, G = new Float32Array(gm * gm), base0 = env.elevation(0, 0) - env.uncut(0, 0);
+    // plants round a ground cut stand exactly as they would without it (env.uncut); in the cut itself nothing grows: a cell that touches it is left empty
+    function cellCut(x, z) { for (var a = -1; a <= 1; a++) for (var b = -1; b <= 1; b++) if (env.inCut(x + a * cs / 2, z + b * cs / 2)) return true; return false; }
+    for (var j = 0; j < gm; j++) for (var i = 0; i < gm; i++) G[j * gm + i] = env.uncut(-e + (i - GP + 0.5) * cs, -e + (j - GP + 0.5) * cs);
     function g(i, j) { return G[(j + GP) * gm + i + GP]; }
     // desert plants keep off sites (outlines) but not off the round clearing a model asks for round its point: that circle is for
     // the city's buildings and street trees, and as bare ground it would show as a disc in the desert
@@ -744,7 +747,7 @@
     var hasOf = function (bit) { for (var q = 0; q < R.length; q++) if (R[q] & bit) return true; return false; }, DY = hasOf(YARD) ? rDist(R, m2, cs, YARD) : null, DS = hasOf(SITE) ? rDist(R, m2, cs, SITE) : null;
     var out = new Uint8Array(n * n * 4), any = 0;
     for (var jj = 0; jj < n; jj++) for (var ii = 0; ii < n; ii++) {
-      var k = jj * n + ii, o = k * 4, kr = (jj + PD) * m2 + ii + PD; if (R[kr] & (DEV | YARD | SITE)) continue;
+      var k = jj * n + ii, o = k * 4, kr = (jj + PD) * m2 + ii + PD; if (R[kr] & (DEV | YARD | SITE)) continue; if (env.cuts && cellCut(-e + (ii + 0.5) * cs, -e + (jj + 0.5) * cs)) continue;
       // how far this cell may look: 30 m at the tile's edge (what lies farther off there is in the next tile, unknown here), more by every metre
       // inside. Every reach below stops at it, so both sides of an edge come to the same number and nothing shows where two tiles meet
       var toEdge = (Math.min(ii, n - 1 - ii, jj, n - 1 - jj) + 0.5) * cs, see = toEdge + PD * cs, wB = Math.min(140, see), wR = Math.min(170, see);
@@ -773,13 +776,13 @@
       console.error('PDBG7 ' + tile.z + '/' + tile.x + '/' + tile.y + ' ' + ll7[0].toFixed(3) + ',' + ll7[1].toFixed(3) + ' any ' + any + ' dev ' + nd + ' g ' + gmin.toFixed(1) + '..' + gmax.toFixed(1)); }
     if (!any) return null;
     // the ground's height on a 129 x 129 grid (corners): the bushes near the eye stand on exactly this ground
-    var HN = 129, hg = new Float32Array(HN * HN); for (var hj = 0; hj < HN; hj++) for (var hi = 0; hi < HN; hi++) hg[hj * HN + hi] = env.ground(-e + hi * tile.size / (HN - 1), -e + hj * tile.size / (HN - 1));
+    var HN = 129, hg = new Float32Array(HN * HN); for (var hj = 0; hj < HN; hj++) for (var hi = 0; hi < HN; hi++) hg[hj * HN + hi] = env.uncut(-e + hi * tile.size / (HN - 1), -e + hj * tile.size / (HN - 1));
     // the cover mesh: a coarse grid just above the ground, only where there are plants (the stipple is drawn on it)
     var gn = Math.ceil(tile.size / (params.phone ? 140 : 80)), gs = tile.size / gn, P = [], I = [], DV = [], vid = {};
     function envAt(x, z) {   // the highest ground within one cover cell of this corner (how far the ground may rise above the sheet)
       var m = HN - 1, s0 = tile.size / m, i0 = Math.max(0, Math.floor((x - gs + e) / s0)), i1 = Math.min(m, Math.ceil((x + gs + e) / s0)), j0 = Math.max(0, Math.floor((z - gs + e) / s0)), j1 = Math.min(m, Math.ceil((z + gs + e) / s0)), h = -1e9;
       for (var jj2 = j0; jj2 <= j1; jj2++) for (var ii2 = i0; ii2 <= i1; ii2++) h = Math.max(h, hg[jj2 * HN + ii2]); return h; }
-    function vtx(i, j) { var key = j * (gn + 1) + i; if (vid[key] !== undefined) return vid[key]; var x = -e + i * gs, z = -e + j * gs; var g0 = env.ground(x, z); P.push(x, g0 + 0.15, z); DV.push(Math.max(0, envAt(x, z) - g0)); vid[key] = P.length / 3 - 1; return vid[key]; }
+    function vtx(i, j) { var key = j * (gn + 1) + i; if (vid[key] !== undefined) return vid[key]; var x = -e + i * gs, z = -e + j * gs; var g0 = env.uncut(x, z); P.push(x, g0 + 0.15, z); DV.push(Math.max(0, envAt(x, z) - g0)); vid[key] = P.length / 3 - 1; return vid[key]; }
     var per = n / gn;
     for (var cj = 0; cj < gn; cj++) for (var ci = 0; ci < gn; ci++) {
       var has = false, a0 = Math.floor(ci * per), a1 = Math.min(n, Math.ceil((ci + 1) * per) + 1), b0 = Math.floor(cj * per), b1 = Math.min(n, Math.ceil((cj + 1) * per) + 1);

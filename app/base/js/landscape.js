@@ -65,7 +65,8 @@ var GL_SKY='uniform vec3 uZen;uniform vec3 uHor;uniform vec3 uWarm;\nvec3 lsSky(
   'float b=(ee-.045)/.045;c+=vec3(.06,.014,.03)*(.35+.65*east)*exp(-b*b);return c;}\n';
 var GL_HASH='float lh(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}\n';
 /* aircraft on approach / rollout. A = (thrX, thrZ, dirX, dirZ) in world xz, dir = landing direction;
-   B = (cycle s, approach length m, speed m/s, glide tangent). s < 0 before the threshold. */
+   B = (cycle s, approach length m, speed m/s, glide tangent). s < 0 before the threshold.
+   VDM: path 0 rolls out where our ground lies 0.8 to 1.8 m under the box's floor, so it sits 1.2 m lower. */
 var GL_PATH=['uniform vec4 uPathA[2];uniform vec4 uPathB[2];',
   'vec3 lsPath(float pid,float ph,out vec2 fwd,out float scl,out float air){',
   ' vec4 A=pid<.5?uPathA[0]:uPathA[1];vec4 B=pid<.5?uPathB[0]:uPathB[1];',
@@ -73,7 +74,7 @@ var GL_PATH=['uniform vec4 uPathA[2];uniform vec4 uPathB[2];',
   ' float tt=mod(uTime+ph*T,T);float s;scl=1.;air=0.;',
   ' if(tt<ta){s=-L+v*tt;air=1.;scl=smoothstep(0.,4.,tt);}',
   ' else{float u=tt-ta;float a=(v-7.)/D;float uu=min(u,D);s=300.+v*uu-.5*a*uu*uu+7.*max(0.,u-D);scl=1.-smoothstep(D+.5,D+4.5,u);}',
-  ' float h=max(0.,300.-s)*g;fwd=A.zw;return vec3(A.x+A.z*s,h,A.y+A.w*s);}'].join('\n');
+  ' float h=max(0.,300.-s)*g-(pid<.5?1.2:0.);fwd=A.zw;return vec3(A.x+A.z*s,h,A.y+A.w*s);}'].join('\n');
 
 /* ================================================================ */
 function* steps(data,opts){
@@ -571,10 +572,10 @@ function* steps(data,opts){
 
   yield;
   /* ================================================================
-     AIRPORT (Harry Reid): runways from the data finished outside the box, the two east-west
-     runways south of the box, taxiways, Terminal 3, lights, aircraft
+     AIRPORT (Harry Reid): runways from the data finished outside the box, taxiways, lights, aircraft.
+     The two east-west runways south of the box are not in this data: our map's ground draws them (modules/ground.worker.js)
      ================================================================ */
-  var RWYS=[],TWY_OUT=[],APRON_OUT=[],GATES=[],AIRF=[],AIR_RIB=[];
+  var RWYS=[],APRON_OUT=[],GATES=[],AIRF=[],AIR_RIB=[];
   if(ON('airport')){(function(){
     // chain the runway pieces in the data
     var pcs=(data.paved||[]).filter(function(e){return e&&e.kind==='runway'&&e.p&&e.p.length>1}).map(function(e){return {p:e.p.slice(),w:+e.w||45}});
@@ -590,13 +591,10 @@ function* steps(data,opts){
     edgeR.forEach(function(r,i){var real=i===edgeR.length-1?2978:2739;var L=Math.hypot(r.b[0]-r.a[0],r.b[1]-r.a[1]);var ext=Math.max(0,real-L);
       var endA=!inBox(r.a[0],r.a[1],-3),e=endA?r.a:r.b,o=endA?r.b:r.a,dx=(e[0]-o[0])/L,dy=(e[1]-o[1])/L;
       var ne=[e[0]+dx*ext,e[1]+dy*ext];r.out={from:[e[0],e[1]],to:ne};if(endA)r.a=ne;else r.b=ne;r.name=i===edgeR.length-1?'1R':'1L'});
-    // the east-west pair south of the box (approximate)
-    RWYS.push({a:[300,-4350],b:[4720,-4350],w:46,out:{from:[300,-4350],to:[4720,-4350]},name:'8L',als:[0,1]});
-    RWYS.push({a:[1450,-4760],b:[4660,-4760],w:46,out:{from:[1450,-4760],to:[4660,-4760]},name:'8R',als:[0,1]});
+    // VDM (2026-12-23): the Guide guessed two east-west runways here (at y -4350 and -4760), ten taxiway lines and a beacon at
+    // [2380,-2900]; our map's ground draws the real ones from the map data, so the guesses are gone. The ten taxiways' random numbers
+    // are still taken (below), so every other light and plane stays exactly as it was.
     RWYS.forEach(function(r){if(r.name==='1L'||r.name==='1R')r.als=[r.a[1]<r.b[1]?0:1]});
-    // taxiways outside the box
-    TWY_OUT.push([[700,-4555],[4600,-4555]],[[1600,-4935],[4550,-4935]],[[1520,-4107],[1520,-4555]],[[2150,-4107],[2150,-4555]],[[2600,-4350],[2600,-4935]],[[3500,-4350],[3500,-4935]],[[4400,-4350],[4400,-4935]],[[1700,-4555],[1700,-4935]],
-      [[2450,-3600],[2450,-4350]],[[2450,-3600],[2860,-3600]]);
     // VDM (2026-12-23): the Guide guessed Terminal 3 here (an apron, nine gates, 160 lights, a pool); our map draws the real one from
     // the map data, so the guess is no longer drawn. It keeps its places in the lists and draws the same random numbers (gone:1 =
     // take the numbers, draw nothing), so every other plane, light and mast stays exactly as it was.
@@ -634,27 +632,29 @@ function* steps(data,opts){
       (r.als||[]).forEach(function(end){var sg=end?1:-1,base=end?L:0;
         for(var d=30;d<=720;d+=30){var ss=base+sg*d;for(var k=-2;k<=2;k++)P(ss,k*1.05,cmul(WHT,1.2),1.8);if(d===300)for(var k2=-7;k2<=7;k2++)if(Math.abs(k2)>2)P(ss,k2*2.1,cmul(WHT,1.2),1.8);
           if(d>=330)P(ss,0,cmul(WHT,2.2),4,2,-(d-330)/390,.5)}})});
-    // taxiway lights: blue edges, green centre line (the data's taxiways and ours outside)
-    var tw=(data.paved||[]).filter(function(e){return e&&e.kind==='taxiway'&&e.p}).map(function(e){return {p:e.p,w:+e.w||23}}).concat(TWY_OUT.map(function(p){return {p:p,w:23}}));
+    // taxiway lights: blue edges, green centre line (the data's taxiways)
+    var tw=(data.paved||[]).filter(function(e){return e&&e.kind==='taxiway'&&e.p}).map(function(e){return {p:e.p,w:+e.w||23}});
     tw.forEach(function(t){var hw=t.w/2+1,acc=R()*30,p=t.p;for(var i=1;i<p.length;i++){var ax=p[i-1][0],ay=p[i-1][1],dx=p[i][0]-ax,dy=p[i][1]-ay,l=Math.hypot(dx,dy);if(l<1)continue;var nx=-dy/l,ny=dx/l;
       for(var s=acc;s<l;s+=50){var x=ax+dx*s/l,y=ay+dy*s/l;pt(x+nx*hw,y+ny*hw,.5,cmul(BLU,1.4),2.6);pt(x-nx*hw,y-ny*hw,.5,cmul(BLU,1.4),2.6);if((Math.round(s/50)&1)===0)pt(x,y,.4,cmul(GRN,.9),2.2)}acc=(acc-l)%50;if(acc<0)acc+=50}});
+    for(var k9=0;k9<10;k9++)R(); // the ten guessed taxiways took one number each: taken, not drawn
     // seen from a few km the edge lights merge into lines: give them a faint ribbon so they never break up
     RWYS.forEach(function(r){var L=Math.hypot(r.b[0]-r.a[0],r.b[1]-r.a[1]),nx=-(r.b[1]-r.a[1])/L,ny=(r.b[0]-r.a[0])/L,hw=r.w/2+1.5;
       [-1,1].forEach(function(sd){AIR_RIB.push({p:[[r.a[0]+nx*hw*sd,r.a[1]+ny*hw*sd],[r.b[0]+nx*hw*sd,r.b[1]+ny*hw*sd]],hw:3,ik:.75,col:[1,.93,.8],inside:1})});AIR_RIB.push({p:[r.a,r.b],hw:1.6,ik:.35,col:[1,1,1],inside:1})});
-    TWY_OUT.forEach(function(p){AIR_RIB.push({p:p,hw:7,ik:.12,col:[.25,.45,1]})});
     tw.forEach(function(t){if(t.p.length>1)[-1,1].forEach(function(sd){var q=[],hw=t.w/2+1;for(var i=0;i<t.p.length;i++){var A=t.p[Math.max(0,i-1)],B=t.p[Math.min(t.p.length-1,i+1)],dx=B[0]-A[0],dy=B[1]-A[1],l=Math.hypot(dx,dy)||1;q.push([t.p[i][0]-dy/l*hw*sd,t.p[i][1]+dx/l*hw*sd])}AIR_RIB.push({p:q,hw:1.6,ik:.05,col:[.4,.55,1],inside:1})})});
-    // the guessed Terminal 3's 160 lights took four numbers each: taken, not drawn. Then a couple of tall airfield beacons
+    // the guessed Terminal 3's 160 lights took four numbers each: taken, not drawn
     for(var k=0;k<160*4;k++)R();
-    pt(2380,-2900,62,cmul(GRN,1.4),5,1,0,2.5,.05);pt(2380,-2900,62.5,cmul(WHT,1.4),5,1,.5,2.5,.05);
   })();}
 
   yield;
   /* ---------------- aircraft (instanced; parked at gates, plus arrivals on final) ---------------- */
   var PATHS=null;
   if(ON('airport')){
-    var r26=RWYS.filter(function(r){return r.name==='8R'})[0],r1L=RWYS.filter(function(r){return r.name==='1L'})[0];
+    // VDM (2026-12-23): arrivals from the east come down on the REAL southern runway (8R/26L). It lies outside this file's data, so its two
+    // ends are written here as our map's ground draws it from the map data (OpenStreetMap), read from its threshold lights on 2026-12-23
+    // to about 0.1 m: a west end, b east end, 3201 m
+    var r26={a:[994.47,-4592.48],b:[4195.72,-4589.59]},r1L=RWYS.filter(function(r){return r.name==='1L'})[0];
     PATHS={A:[new THREE.Vector4(),new THREE.Vector4()],B:[new THREE.Vector4(),new THREE.Vector4()]};
-    if(r26){PATHS.A[0].set(r26.b[0],-r26.b[1],-1,0);PATHS.B[0].set(150,9000,72,.0524)}
+    {var L8=Math.hypot(r26.a[0]-r26.b[0],r26.a[1]-r26.b[1]);PATHS.A[0].set(r26.b[0],-r26.b[1],(r26.a[0]-r26.b[0])/L8,-(r26.a[1]-r26.b[1])/L8);PATHS.B[0].set(150,9000,72,.0524)}
     if(r1L){var lo=r1L.a[1]<r1L.b[1]?r1L.a:r1L.b,hi=lo===r1L.a?r1L.b:r1L.a,L=Math.hypot(hi[0]-lo[0],hi[1]-lo[1]);PATHS.A[1].set(lo[0],-lo[1],(hi[0]-lo[0])/L,-(hi[1]-lo[1])/L);PATHS.B[1].set(170,8000,70,.0524)}
   }
 
@@ -1081,7 +1081,7 @@ function* steps(data,opts){
   })();}
 
   yield;
-  // ---- airfield surfaces outside the box (runways, taxiways) ----
+  // ---- airfield surfaces outside the box (the ends of 1L and 1R) ----
   if(ON('airport')&&RWYS.length){(function(){
     var P=[],Q=[],I=[];
     function strip(a,b,w,kind){var L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<1)return;var dx=(b[0]-a[0])/L,dy=(b[1]-a[1])/L,nx=-dy*w/2,ny=dx*w/2,o=P.length/3;
@@ -1090,7 +1090,6 @@ function* steps(data,opts){
       // draw only the outside part; u measured from the runway's own a-end so markings line up
       var f=r.out.from,t=r.out.to,sf=Math.hypot(f[0]-r.a[0],f[1]-r.a[1]),st=Math.hypot(t[0]-r.a[0],t[1]-r.a[1]);var a=sf<st?f:t,b=sf<st?t:f;var s0=Math.min(sf,st);
       var o=P.length/3;strip(a,b,r.w,1);for(var k=o;k<P.length/3;k++){Q[k*4]+=s0;Q[k*4+2]=1+L/100000}});
-    TWY_OUT.forEach(function(p){strip(p[0],p[1],23,0)});
     APRON_OUT.forEach(function(p){var o=P.length/3;p.forEach(function(q){P.push(q[0],.04,-q[1]);Q.push(0,0,-1,0)});I.push(o,o+1,o+2,o,o+2,o+3)});
     var g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('aR',new THREE.Float32BufferAttribute(Q,4));g.setIndex(I);
     var m=new THREE.ShaderMaterial({fog:true,depthWrite:false,side:THREE.DoubleSide,extensions:{derivatives:true},uniforms:FOGU({}),

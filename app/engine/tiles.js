@@ -26,7 +26,7 @@
 (function () {
   'use strict';
   var SRC = (document.currentScript && document.currentScript.src) || location.href;
-  var WORKER_URL = new URL('worker.js', SRC).href, BASE_URL = new URL('../data/ground-base.json', SRC).href;
+  var WORKER_URL = new URL('worker.js', SRC).href, BASE_URL = new URL('../data/ground-base.json', SRC).href, CUTS_URL = new URL('../data/ground-cuts.json', SRC).href;
   var TILEJSON = 'https://tiles.openfreemap.org/planet', DEM_MAX = 13, OMT_MAX = 14, MAX_FETCH = 6;
 
   // picture mode: hold the clock from page start (the map's own loading runs in MapLibre's workers) until tiles settle
@@ -45,6 +45,26 @@
        &canyon=0: the limit everywhere, as before (for comparison pictures). */
     var FLOOR = -60, CANYON = ctx.query.get('canyon') === '0' ? null : [-114.79, 35.73, -114.575, 36.035];
     function floorAt(lng, lat) { return CANYON && lng > CANYON[0] && lng < CANYON[2] && lat > CANYON[1] && lat < CANYON[3] ? -1e4 : FLOOR; }
+    /* Ground cuts (2026-12-23): app/data/ground-cuts.json, a list of { "id", "to": height on the map in metres, "ring": [[lng, lat], ...], "why" }.
+       Inside a ring the ground is lowered to `to` wherever the height data lies above it (never raised), with an upright wall along the ring;
+       outside every ring nothing changes. A model that stands in a cut brings its own rock edges. The workers read the same file before
+       they build their first tile (worker.js; the ground as it is drawn: farview.worker.js, farview.js), so a cut arrives with the
+       ground. An empty list or no file: CUTS stays null and none of this runs. &gcuts=0: no cuts, for comparison pictures. */
+    var CUTS = null, CUTS_ON = ctx.query.get('gcuts') !== '0';
+    function readCuts(d) {
+      var out = [], pts = 0;
+      if (Array.isArray(d)) for (var i = 0; i < d.length && out.length < 24; i++) { var c = d[i], r = c && c.ring, ok = !!c && typeof c.to === 'number' && isFinite(c.to) && Array.isArray(r) && r.length > 2 && pts + r.length <= 120, a = [], b = [1e9, 1e9, -1e9, -1e9];
+        for (var j = 0; ok && j < r.length; j++) { var x = +r[j][0], y = +r[j][1]; if (!isFinite(x) || !isFinite(y)) { ok = false; break; } a.push(x, y); b = [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)]; }
+        if (ok) { pts += r.length; out.push({ id: c.id, to: c.to, r: a, b: b }); } else console.warn('ground-cuts.json: entry ' + (i + 1) + ' is left out (it needs "to" and a "ring" of 3 or more points; at most 120 points in all)'); }
+      return out.length ? out : null;
+    }
+    function cutTo(lng, lat) {
+      var to = 1e9;
+      for (var i = 0; i < CUTS.length; i++) { var c = CUTS[i], b = c.b, r = c.r, n = r.length, q = false; if (c.to >= to || lng < b[0] || lng > b[2] || lat < b[1] || lat > b[3]) continue;
+        for (var j = 0, k = n - 2; j < n; k = j, j += 2) if ((r[j + 1] > lat) !== (r[k + 1] > lat) && lng < (r[k] - r[j]) * (lat - r[j + 1]) / (r[k + 1] - r[j + 1]) + r[j]) q = !q;
+        if (q) to = c.to; }
+      return to;
+    }
     if (Q.save) MAX_FETCH = 4;   // phones: fewer tiles in the making at once, so less memory in flight (it was the peaks, not the rest, that ran high)
     var nW = Q.tier === 'low' ? 1 : 2, perWorker = Math.max(1, Math.floor(MAX_FETCH / nW)) + 1;
     var HIGHQ = Q.tier !== 'low', CACHE = !ctx.shot && ctx.query.get('keep') !== '0',   // &keep=0: the old way (drop at once), for comparison
@@ -68,7 +88,7 @@
       tag.onload = function () { px.real = window.VDMInlineWorker; px.real.onmessage = function (ev) { px.onmessage(ev); }; px.q.forEach(function (m) { px.real.postMessage(m); }); px.q = []; inlineLoading = false; ctx.requestFrame(); };
       tag.onerror = function () { inlineLoading = false; warnOnce('inl', 'worker.js did not load'); };
       document.head.appendChild(tag);
-      px.postMessage({ type: 'init', groundBase: BASE_URL, canyon: CANYON, maxFetch: MAX_FETCH }); px.onmessage = onMessage; workers.push(px);
+      px.postMessage({ type: 'init', groundBase: BASE_URL, groundCuts: CUTS_ON ? CUTS_URL : null, canyon: CANYON, maxFetch: MAX_FETCH }); px.onmessage = onMessage; workers.push(px);
     }
     for (var i = 0; i < (INLINE ? 0 : nW); i++) spawn(i);
     /* phones (Q.save): the worker is let go when nothing has been asked of it for 1.5 s, and made again when a tile is next wanted.
@@ -80,7 +100,7 @@
       var w = new Worker(WORKER_URL); w.jobs = 0; w.index = i;
       w.onmessage = function (ev) { onMessage(ev); };
       w.onerror = function (e) { warnOnce('werr', 'worker error: ' + (e && e.message || e)); };
-      w.postMessage({ type: 'init', groundBase: BASE_URL, canyon: CANYON, maxFetch: Math.max(1, Math.floor(MAX_FETCH / nW)), demKeep: Q.save ? 16 : 0 });
+      w.postMessage({ type: 'init', groundBase: BASE_URL, groundCuts: CUTS_ON ? CUTS_URL : null, canyon: CANYON, maxFetch: Math.max(1, Math.floor(MAX_FETCH / nW)), demKeep: Q.save ? 16 : 0 });
       if (template) w.postMessage({ type: 'template', template: template });
       (scriptUrls || []).forEach(function (u) { w.postMessage({ type: 'script', url: u }); });
       workers[i] = w; return w;
@@ -101,7 +121,8 @@
 
     /* ---------- the valley floor and the elevation seen so far (for ctx.ground) ---------- */
     var heightWaits = 0, baseLoading = true, baseGrid = null, demCache = {}, demOrder = [], DEM_KEEP = Q.save ? 24 : 96, demWait = {};
-    fetch(BASE_URL).then(function (r) { return r.json(); }).then(function (d) {
+    var cutsRead = !CUTS_ON ? Promise.resolve() : fetch(CUTS_URL).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) { CUTS = readCuts(d); ctx.ground.cuts = CUTS; }).catch(function (e) { warnOnce('cuts', 'ground-cuts.json could not be read, no cuts: ' + (e && e.message || e)); });
+    Promise.all([fetch(BASE_URL).then(function (r) { return r.json(); }), cutsRead]).then(function (r2) { var d = r2[0];   // (both are in before any height is answered)
       var bin = atob(d.data), n = bin.length >> 1, a = new Float32Array(n);
       for (var i = 0; i < n; i++) { var v = bin.charCodeAt(2 * i) | (bin.charCodeAt(2 * i + 1) << 8); a[i] = v > 32767 ? v - 65536 : v; }
       baseGrid = { w: d.west, n: d.north, nx: d.nx, ny: d.ny, dlng: d.dlng, dlat: d.dlat, v: a };
@@ -130,7 +151,8 @@
         gx = Math.max(0, Math.min(254.999, gx)); gy = Math.max(0, Math.min(254.999, gy));
         var i = gx | 0, j = gy | 0, u = gx - i, t = gy - j, k = j * 256 + i;
         var el = (e[k] * (1 - u) + e[k + 1] * u) * (1 - t) + (e[k + 256] * (1 - u) + e[k + 257] * u) * t, lng = mx * 360 - 180, lat = latOf(my), h = el - base(lng, lat), lo = h < FLOOR ? floorAt(lng, lat) : FLOOR;
-        return h < lo ? lo : h;
+        if (h < lo) h = lo; if (CUTS) h = Math.min(h, cutTo(lng, lat));
+        return h;
       }
       return null;
     }
@@ -158,7 +180,9 @@
           askDem({ type: 'dem', z: DEM_MAX, x: tx, y: ty }); holdCheck();
         });
       },
-      base: base, canyon: CANYON
+      base: base, canyon: CANYON, cuts: null,
+      /* the height a ground cut lowers the ground to at a world point, or null outside every cut */
+      cutAt: function (x, z) { if (!CUTS) return null; var m = toM(x, z), t = cutTo(m.mx * 360 - 180, latOf(m.my)); return t < 1e8 ? t : null; }
     };
 
     /* ---------- layers ---------- */
@@ -308,7 +332,9 @@
         var fx = Math.max(Math.abs(bx0 - cx), Math.abs(bx1 - cx)), fz = Math.max(Math.abs(bz0 - cz), Math.abs(bz1 - cz)), far = Math.sqrt(fx * fx + fz * fz);
         var key = L.z + '/' + x + '/' + y, t = L.tiles[key];
         if (near <= r && (!mr || far > mr)) { var e = byKey[key]; if (!e) { e = byKey[key] = { x: x, y: y, key: key, d: near }; want.push(e); } else if (near < e.d) e.d = near; }
-        else if (!passive && t && (!mr || far > mr / 1.3) && t.seen !== stamp) { t.seen = stamp; t.wanted = false; t.d = near; }
+        /* (a tile just out of range that is loaded stays; one that has nothing yet and still waits its turn is let go, 2026-12-23: kept, it was
+           never sent for, since the queue takes only wanted tiles, and stats() counted it as on its way for as long as the view stood) */
+        else if (!passive && t && (t.obj || t.state !== 'queued') && (!mr || far > mr / 1.3) && t.seen !== stamp) { t.seen = stamp; t.wanted = false; t.d = near; }
       }
       return true;
     }
@@ -544,7 +570,8 @@
       /* pv: of the queued and building ones, how many are wanted only by a prefetch (a view not shown), so a caller can tell
          whether the view on screen has all it needs while a prefetch is still loading (the opening uses it) */
       layers.forEach(function (L) { var o = { loaded: 0, building: 0, queued: 0, empty: 0, hidden: 0, pv: 0 };
-        for (var k in L.tiles) { var t = L.tiles[k]; if (t.hidden) { o.hidden++; continue; } if (t.state === 'loaded') { o.loaded++; if (!t.obj) o.empty++; } else if (t.state === 'building' || t.state === 'queued') { if (t.state === 'building') o.building++; else o.queued++; if (t.pvOnly) o.pv++; } }
+        for (var k in L.tiles) { var t = L.tiles[k]; if (t.hidden) { o.hidden++; continue; } if (t.state === 'loaded' || (t.state === 'queued' && t.obj && !t.wanted)) { o.loaded++; if (!t.obj) o.empty++; }   // (on screen and nobody waits for its new version: not on its way)
+           else if (t.state === 'building' || t.state === 'queued') { if (t.state === 'building') o.building++; else o.queued++; if (t.pvOnly) o.pv++; } }
         s.layers[L.id] = o; });
       return s;
     }

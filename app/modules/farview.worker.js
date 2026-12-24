@@ -45,8 +45,8 @@
      (tile.guide, tile-local metres) this module's own mesh and depth sink under the Guide's ground: -0.5 m at the edge,
      -2.5 m from 60 m in, so the Guide's ground, roads and lamps (drawn there without depth) are never covered. */
   function groundFn(tile, env, sinkBox) {
-    var B = sinkBox && tile.guide; if (!B) return env.ground;
-    return function (lx, lz) { var h = env.ground(lx, lz); if (lx <= B[0] || lx >= B[2] || lz <= B[1] || lz >= B[3]) return h;
+    var B = sinkBox && tile.guide, gr = env.uncut; if (!B) return gr;   // (uncut: a ground cut is a hole in this surface with its own floor and walls, cutPatch below)
+    return function (lx, lz) { var h = gr(lx, lz); if (lx <= B[0] || lx >= B[2] || lz <= B[1] || lz >= B[3]) return h;
       var dIn = Math.min(lx - B[0], B[2] - lx, lz - B[1], B[3] - lz) * (tile.kx || 1); return Math.min(h, -0.5 - 2 * clamp(dIn / 60, 0, 1)); };
   }
 
@@ -70,6 +70,45 @@
       o[j * n + i] = (S[(y1 + 1) * (n + 1) + x1 + 1] - S[y0 * (n + 1) + x1 + 1] - S[(y1 + 1) * (n + 1) + x0] + S[y0 * (n + 1) + x0]) / ((x1 - x0 + 1) * (y1 - y0 + 1)); }
     return o; }
   function closeArea(a, n, rc, re) { return morph(morph(morph(a, n, rc, true), n, rc, false), n, re, false); }
+
+  /* The ground cuts that touch a tile (env.cuts, app/data/ground-cuts.json). The tile's own surface stays as it is without them; the
+     shader leaves it out inside the rings (edges), and this patch stands there instead: a floor over the ring in cells of `cell` metres
+     and an upright wall along it. aT.x says what a corner is: 0 floor, 1 the wall's top; aT.y is the cut's height. The shader sets every
+     height itself (farview.js, CUTP): the top to the very surface drawn beside it, floor and wall's foot to the cut's height or to that
+     surface where it is lower, so the two meet at any distance. Null where no cut touches the tile. */
+  function cutPatch(env, h, cell) {
+    if (!env.cuts) return null;
+    var P = [], A = [], I = [], E = [];
+    function v(x, z, k, to) { P.push(x, to, z); A.push(k, to); return P.length / 3 - 1; }
+    env.cuts.forEach(function (c) {
+      var r = c.ring, n = r.length, b = [1e9, 1e9, -1e9, -1e9], i, k;
+      for (i = 0; i < n; i += 2) { b[0] = Math.min(b[0], r[i]); b[1] = Math.min(b[1], r[i + 1]); b[2] = Math.max(b[2], r[i]); b[3] = Math.max(b[3], r[i + 1]); k = (i + 2) % n; E.push(r[i], r[i + 1], r[k], r[k + 1]); }
+      E.push(1e9, 0, 1e9, 0);   // the end of one ring
+      b = [Math.max(-h, b[0]), Math.max(-h, b[1]), Math.min(h, b[2]), Math.min(h, b[3])];
+      var cs = cell; for (k = 0; k < 10 && (b[2] - b[0]) * (b[3] - b[1]) / (cs * cs) > 6000; k++) cs *= 2;   // (a very large ring: coarser cells)
+      var i0 = Math.floor((b[0] + h) / cs), i1 = Math.ceil((b[2] + h) / cs), j0 = Math.floor((b[1] + h) / cs), j1 = Math.ceil((b[3] + h) / cs);
+      for (var j = j0; j < j1; j++) for (i = i0; i < i1; i++) {
+        var q = clipTo(r, Math.max(-h, -h + i * cs), Math.max(-h, -h + j * cs), Math.min(h, -h + (i + 1) * cs), Math.min(h, -h + (j + 1) * cs)); if (!q) continue;
+        var t = env.earcut(q), v0 = P.length / 3; if (!t.length) continue;
+        for (k = 0; k < q.length; k += 2) v(q[k], q[k + 1], 0, c.to);
+        for (k = 0; k < t.length; k++) I.push(v0 + t[k]);
+      }
+      for (i = 0; i < n; i += 2) { k = (i + 2) % n;
+        env.clipLine([r[i], r[i + 1], r[k], r[k + 1]], h).forEach(function (s) {
+          var dx = s[2] - s[0], dz = s[3] - s[1], m = Math.max(1, Math.min(400, Math.ceil(Math.hypot(dx, dz) / cs)));
+          for (var g = 0; g <= m; g++) { var x = s[0] + dx * g / m, z = s[1] + dz * g / m, a = v(x, z, 0, c.to); v(x, z, 1, c.to); if (g) I.push(a - 2, a, a + 1, a - 2, a + 1, a - 1); } }); }
+    });
+    return I.length ? { position: new Float32Array(P), aT: new Float32Array(A), index: new Uint32Array(I), edges: new Float32Array(E) } : null;
+  }
+  /* a ring clipped to the box [x0,x1] x [z0,z1] (Sutherland-Hodgman), flat x, z list or null */
+  function clipTo(r, x0, z0, x1, z1) {
+    var p = r;
+    for (var s = 0; s < 4; s++) { var o = [], n = p.length; if (!n) return null;
+      for (var i = 0; i < n; i += 2) { var j = (i + 2) % n, ax = p[i], az = p[i + 1], bx = p[j], bz = p[j + 1], da = s === 0 ? x1 - ax : s === 1 ? ax - x0 : s === 2 ? z1 - az : az - z0, db = s === 0 ? x1 - bx : s === 1 ? bx - x0 : s === 2 ? z1 - bz : bz - z0;
+        if (da >= 0) o.push(ax, az); if ((da >= 0) !== (db >= 0)) { var t = da / (da - db); o.push(ax + (bx - ax) * t, az + (bz - az) * t); } }
+      p = o; }
+    return p.length >= 6 ? p : null;
+  }
 
   /* ---------------- terrain ---------------- */
   VDMW.define('fv-terrain', function (tile, env, P) {
@@ -132,7 +171,7 @@
     }
     if (hpx) {   // check: the shader's bilinear of hpx against env.ground at 400 random points (outside the feather, where both are the raw ground)
       var Rq = env.rand(tile.x * 31 + tile.y), Mx2 = npx + 2, ps2 = s / npx;
-      for (var t = 0; t < 400; t++) { var lx = (Rq() - 0.5) * s * 0.98, lz = (Rq() - 0.5) * s * 0.98, g1 = ground(lx, lz); if (g1 !== env.ground(lx, lz)) continue;   // (inside the Guide's box the mesh sinks on purpose)
+      for (var t = 0; t < 400; t++) { var lx = (Rq() - 0.5) * s * 0.98, lz = (Rq() - 0.5) * s * 0.98, g1 = ground(lx, lz); if (g1 !== env.uncut(lx, lz)) continue;   // (inside the Guide's box the mesh sinks on purpose)
         var gx = (lx + s / 2) / ps2 + 0.5, gz = (lz + s / 2) / ps2 + 0.5, ix = Math.floor(gx), iz = Math.floor(gz), fx = gx - ix, fz = gz - iz;
         var hb = (hpx[iz * Mx2 + ix] * (1 - fx) + hpx[iz * Mx2 + ix + 1] * fx) * (1 - fz) + (hpx[(iz + 1) * Mx2 + ix] * (1 - fx) + hpx[(iz + 1) * Mx2 + ix + 1] * fx) * fz;
         if (Math.abs(hb - g1) > gapMax) gapMax = Math.abs(hb - g1); nG++; }
@@ -207,6 +246,8 @@
     }
     if (hpx) { out.hpx = hpx; tr.push(hpx.buffer); }
     else if (P.depthGrid) { out.hgrid = H; out.hgN = N; tr.push(H.buffer); }   // the middle and far levels: their fine grid, for a smooth depth
+    var cut = cutPatch(env, s / 2, s / 2 / (npx || N - 1));   // cells of half an elevation step: the ground is flat enough within one
+    if (cut) { out.cut = cut; tr.push(cut.position.buffer, cut.aT.buffer, cut.index.buffer, cut.edges.buffer); }
     return { data: out, transfer: tr };
   }, { layers: ['water', 'transportation', 'building', 'landuse', 'aeroway'] });
 
@@ -229,8 +270,13 @@
             if (Math.abs(o.p[0] - x) + Math.abs(o.p[1] - z) < 3) { nx = o.p; e = 1; } else if (Math.abs(o.p[m - 2] - x) + Math.abs(o.p[m - 1] - z) < 3) { nx = o.p; e = 0; } }
           if (!nx) return [x, z]; q = nx; }
         return [q[e ? q.length - 2 : 0], q[e ? q.length - 1 : 1]]; }
-      var a = far(ln.p, 0), b = far(ln.p, 1), dx = b[0] - a[0], dz = b[1] - a[1], ya = env.ground(a[0], a[1]);
-      return { x: a[0], z: a[1], dx: dx, dz: dz, l2: dx * dx + dz * dz || 1, y: ya, dy: env.ground(b[0], b[1]) - ya };
+      function ends(q) { var a = far(q, 0), b = far(q, 1), e = a[0] < b[0] ? [a, b] : [b, a]; return e.map(function (p) { return [p[0], p[1], env.ground(p[0], p[1])]; }); }
+      function gap(a, b) { return Math.max(Math.hypot(a[0][0] - b[0][0], a[0][1] - b[0][1]), Math.hypot(a[1][0] - b[1][0], a[1][1] - b[1][1])); }
+      // two roadways of one bridge share one line, the mean of their ends (the road layer's rule, ground.worker.js)
+      var me = ends(ln.p), set = [me]; lines.forEach(function (o) { if (!o.bridge || o === ln || o.kind !== ln.kind) return; var e = ends(o.p); if (gap(e, me) > 60) return; for (var i = 0; i < set.length; i++) if (gap(set[i], e) < 3) return; set.push(e); });
+      function mean(i, k) { var v = 0; set.forEach(function (e) { v += e[i][k]; }); return v / set.length; }
+      var x = mean(0, 0), z = mean(0, 1), y = mean(0, 2), dx = mean(1, 0) - x, dz = mean(1, 1) - z;
+      return { x: x, z: z, dx: dx, dz: dz, l2: dx * dx + dz * dz || 1, y: y, dy: mean(1, 2) - y };
     }
     var s = tile.size, h = s / 2, L = tile.layers, R = env.rand((tile.x * 73856093) ^ (tile.y * 19349663) ^ 0x51f);
     var DN = 128, dst = s / DN, dark = new Uint8Array(DN * DN), use = new Uint8Array(DN * DN);   // 1 commercial, 2 industrial

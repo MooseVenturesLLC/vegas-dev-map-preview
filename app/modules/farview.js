@@ -251,15 +251,9 @@
         L.uCov = { value: L.covTex }; L.uCovO = { value: new T.Vector4(0, 0, 1, COV) }; L.uCovZ = { value: new Array(COV + 1).fill(0) }; }
     });
 
-    var TERR_VS = ['#include <fog_pars_vertex>', 'uniform float uHalf;uniform float uTexN;varying vec3 vE;varying vec3 vW;varying vec2 vUv;varying vec2 vL;varying vec4 vC0;varying vec4 vCY;',
-      'void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vL=position.xz;vUv=(position.xz/(2.*uHalf)+.5)*(uTexN-1.)/uTexN+.5/uTexN;',
-      ' vec4 mvPosition=viewMatrix*w;gl_Position=projectionMatrix*mvPosition;vE=(modelViewMatrix*vec4(position,1.)).xyz;vC0=gl_Position;vCY=projectionMatrix*viewMatrix*vec4(0.,1.,0.,0.);', '#include <fog_vertex>', '}'].join('\n');
-    var TERR_FS = ['#include <fog_pars_fragment>',
-      'uniform sampler2D uNrm;uniform sampler2D uDen;uniform vec4 uDenO;uniform sampler2D uCov;uniform vec4 uCovO;uniform float uCovOn;uniform float uCovZ[33];uniform sampler2D uDevT;uniform float uDevOn;uniform sampler2D uDevW;uniform vec2 uDevWk;uniform sampler2D uDevT0;uniform sampler2D uDevW0;uniform vec2 uDevK;uniform sampler2D uWtr;uniform float uWtrOn;uniform sampler2D uBlt;uniform vec4 uBltO;uniform sampler2D uBake;uniform vec4 uBakeO;uniform float uNow;uniform float uBorn;uniform float uHK;uniform sampler2D uDL;uniform vec4 uDenMean;',
-      'uniform vec4 uBox;uniform float uFarBox;uniform vec3 uBoxTint;uniform vec3 uTownTint;uniform float uBoxBand;uniform float uTerrCut;uniform float uGlow;uniform float uDots;uniform float uHazeD;uniform float uHazeH;uniform float uHazeMix;',
-      'uniform vec3 uHaze;uniform vec3 uHazeW;uniform vec3 uAmb;uniform vec3 uSun;uniform vec3 uSunC;uniform float uPostSun;uniform vec3 uShade;uniform vec2 uFade;uniform vec2 uNearK;uniform float uTime;uniform vec3 uLampMean;uniform vec2 uTgt;uniform float uOpenK;uniform sampler2D uShd;uniform vec4 uShdO;uniform float uShdK;uniform vec4 uRZ[8];uniform vec3 uRA[8];uniform vec3 uRB[8];',
-      'varying vec3 vE;varying vec3 vW;varying vec2 vUv;varying vec2 vL;varying vec4 vC0;varying vec4 vCY;',
-      '#ifdef EXACT', 'uniform sampler2D uHpx;uniform float uPxN;uniform float uPxOff;uniform float uPxSize;uniform float uHalf;uniform float uExactBias;uniform float uExactMax;uniform float uLvlBias;uniform float uOpenStride;uniform vec2 uTK;uniform mat4 uProj;uniform float uMidStride;uniform float uTownSink;uniform float uSkirtB;',
+    /* the height of the ground as it is drawn, fvH(tile-local x, z); the vertex shader of a cut's floor and walls reads the same one */
+    var GL_FVH = [
+      '#if defined(EXACT)||defined(CUTP)', 'uniform sampler2D uHpx;uniform float uPxN;uniform float uPxOff;uniform float uPxSize;uniform float uExactBias;uniform float uExactMax;uniform float uLvlBias;uniform float uOpenStride;uniform vec2 uTK;uniform mat4 uProj;uniform float uMidStride;uniform float uTownSink;uniform float uSkirtB;',
       'float hpx(vec2 q){return texture2D(uHpx,(q+.5)/uPxSize).r;}',
       'vec4 bsw(float t){float t2=t*t,t3=t2*t;return vec4((1.-t)*(1.-t)*(1.-t),3.*t3-6.*t2+4.,-3.*t3+3.*t2+3.*t+1.,t3)/6.;}',
       'vec4 crw(float t){float t2=t*t,t3=t2*t;return vec4(-t3+2.*t2-t,3.*t3-5.*t2+2.,-3.*t3+4.*t2+t,t3-t2)*.5;}',
@@ -279,7 +273,23 @@
       ' float hb=mix(mix(fvG(gi),fvG(gi+vec2(1.,0.)),gf.x),mix(fvG(gi+vec2(0.,1.)),fvG(gi+vec2(1.,1.)),gf.x),gf.y);',
       ' float k=.6,e=max(k-abs(h-hb),0.)/k;return min(h,hb)-e*e*k*.25;',
       '#endif',
-      '}', '#endif', GL_FOG, GL_TM, GL_HASH, GL_WIDE, GL_SKY, GL_VN, GL_WATER,
+      '}', '#endif'].join('\n');
+    /* ground cuts (farview.worker.js cutPatch): is a tile-local point inside one of the rings? The rings' edges one after another, an edge at x = 1e9 ends a ring.
+       A strip w metres wide along the inside of the edge does not count (a pixel or so, at most 2.5 m): there both surfaces are drawn, so no pinholes show between them */
+    var GL_CUT = ['#ifdef CUTE', 'uniform vec4 uCutE[CUTE];',
+      'bool fvCut(vec2 q,float w){bool c=false,a=false;float d=1e9;for(int i=0;i<CUTE;i++){vec4 e=uCutE[i];if(e.x>9e8){a=a||c;c=false;}else if((e.y>q.y)!=(e.w>q.y)&&q.x<(e.z-e.x)*(q.y-e.y)/(e.w-e.y)+e.x)c=!c;if(e.x<9e8){vec2 s=e.zw-e.xy,o=q-e.xy;o-=s*clamp(dot(o,s)/max(dot(s,s),1e-6),0.,1.);d=min(d,dot(o,o));}}return a&&d>w*w;}', '#endif'].join('\n');
+    var TERR_VS = ['#include <fog_pars_vertex>', 'uniform float uHalf;uniform float uTexN;varying vec3 vE;varying vec3 vW;varying vec2 vUv;varying vec2 vL;varying vec4 vC0;varying vec4 vCY;',
+      '#ifdef CUTP', 'attribute vec2 aT;uniform sampler2D uDevT;uniform float uDevOn;', GL_FVH, '#endif',
+      'void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vL=position.xz;vUv=(position.xz/(2.*uHalf)+.5)*(uTexN-1.)/uTexN+.5/uTexN;vec3 position1=position;',
+      // a cut's floor and walls: the wall's top on the ground drawn beside it, the rest at the cut's height (aT.y) or on that ground where it is lower
+      '#ifdef CUTP', ' {float g=fvH(vL)-uExactBias;position1.y=aT.x>.5?g:min(aT.y,g);position1.y-=uDevOn>.5?4.*texture2D(uDevT,vUv).b:0.;w=modelMatrix*vec4(position1,1.);vW=w.xyz;}', '#endif',
+      ' vec4 mvPosition=viewMatrix*w;gl_Position=projectionMatrix*mvPosition;vE=(modelViewMatrix*vec4(position1,1.)).xyz;vC0=gl_Position;vCY=projectionMatrix*viewMatrix*vec4(0.,1.,0.,0.);', '#include <fog_vertex>', '}'].join('\n');
+    var TERR_FS = ['#include <fog_pars_fragment>',
+      'uniform sampler2D uNrm;uniform sampler2D uDen;uniform vec4 uDenO;uniform sampler2D uCov;uniform vec4 uCovO;uniform float uCovOn;uniform float uCovZ[33];uniform sampler2D uDevT;uniform float uDevOn;uniform sampler2D uDevW;uniform vec2 uDevWk;uniform sampler2D uDevT0;uniform sampler2D uDevW0;uniform vec2 uDevK;uniform sampler2D uWtr;uniform float uWtrOn;uniform sampler2D uBlt;uniform vec4 uBltO;uniform sampler2D uBake;uniform vec4 uBakeO;uniform float uNow;uniform float uBorn;uniform float uHK;uniform sampler2D uDL;uniform vec4 uDenMean;',
+      'uniform vec4 uBox;uniform float uFarBox;uniform vec3 uBoxTint;uniform vec3 uTownTint;uniform float uBoxBand;uniform float uTerrCut;uniform float uGlow;uniform float uDots;uniform float uHazeD;uniform float uHazeH;uniform float uHazeMix;',
+      'uniform vec3 uHaze;uniform vec3 uHazeW;uniform vec3 uAmb;uniform vec3 uSun;uniform vec3 uSunC;uniform float uPostSun;uniform vec3 uShade;uniform vec2 uFade;uniform vec2 uNearK;uniform float uTime;uniform vec3 uLampMean;uniform vec2 uTgt;uniform float uOpenK;uniform sampler2D uShd;uniform vec4 uShdO;uniform float uShdK;uniform vec4 uRZ[8];uniform vec3 uRA[8];uniform vec3 uRB[8];',
+      'varying vec3 vE;varying vec3 vW;varying vec2 vUv;varying vec2 vL;varying vec4 vC0;varying vec4 vCY;',
+      'uniform float uHalf;', GL_FVH, GL_CUT, GL_FOG, GL_TM, GL_HASH, GL_WIDE, GL_SKY, GL_VN, GL_WATER,
       'float dlAt(vec2 w,float b){vec2 uv=(w-uDenO.xy)*uDenO.z;if(uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.)return 0.;return texture2D(uDL,uv,b).r;}',
       // the city density where its light tile has arrived; elsewhere (and under a tile that is fading in) the baked town with the town's typical density
       'float bakeK(vec2 w){vec2 ku=(w-uBakeO.xy)*uBakeO.zw;return (ku.x>0.&&ku.y>0.&&ku.x<1.&&ku.y<1.)?texture2D(uBake,ku).r:0.;}',
@@ -304,6 +314,7 @@
       '  for(int it=0;it<3;it++){float h=fvH(PL.xz)-uExactBias-sk;PL+=dL*((h-PL.y)/dL.y);}',
       '#ifdef FVFLAT', '  PL=P0+dL*((FVFLAT-P0.y)/dL.y);', '#endif',
       '  vec3 dd=PL-P0;float m=abs(dd.y);if(m>uExactMax)PL=P0+dd*(uExactMax/m);',   // clamp the correction, never fall back
+      '  #ifdef CUTE\n  if(fvCut(PL.xz,clamp(1.2*max(fwidth(vW.x),fwidth(vW.z)),.2,2.5)))discard;\n  #endif',   // inside a ground cut this surface is not there: the cut's own floor and walls are
       '  vec3 dP=vec3((PL.x-P0.x)*uTK.x,PL.y-P0.y,(PL.z-P0.z)*uTK.y),Pw=vW+dP;fvHx=PL.y;',
       '  if(uFarBox>0.&&max(max(uBox.x-Pw.x,Pw.x-uBox.z),max(uBox.y+Pw.z,-Pw.z-uBox.w))<0.&&fract(sin(dot(floor(gl_FragCoord.xy),vec2(12.9898,78.233)))*43758.5453)<uFarBox)dP.y=max(dP.y,35.-vW.y);',   // over the Guide's floor and its low buildings (its towers still stand through: the Strip's spine); the far lights are lifted over this inside the box   // far off: over the Guide's ground (a screen-door fade)
       '  vec4 cp=uProj*vec4(vE+mat3(viewMatrix)*dP,1.);gl_FragDepthEXT=cp.z/cp.w*.5+.5+uLvlBias;',
@@ -315,6 +326,7 @@
       // levels meet, which a straight-down view shows as a thin straight line across the land
       ' if(uCovOn>.5){float cx=(vW.x-uCovO.x)*uCovO.z;float row=-1.,rz=0.;for(int i=0;i<32;i++){if(vW.z>=uCovZ[i]&&vW.z<uCovZ[i+1]){row=float(i);rz=min(vW.z-uCovZ[i],uCovZ[i+1]-vW.z);}}',
       '  float mg=3.*max(max(fwidth(vW.x),fwidth(vW.z)),.5);float fx=fract(cx);float rx=min(fx,1.-fx)/uCovO.z;',
+      '#ifdef CUTP', '  mg=-1.;', '#endif',   // (a cut's floor and walls: only one level's)
       '  if(cx>=0.&&cx<uCovO.w&&row>=0.&&min(rx,rz)>mg&&texture2D(uCov,vec2(floor(cx)+.5,row+.5)/uCovO.w).r>.5)discard;',
       // in Black Canyon the coarse level cannot follow the narrow gorge and lies far above the finer one: there its part of that
       // band goes behind everything, or it stands over the river as a wall
@@ -327,6 +339,7 @@
       ' float outK=smoothstep(0.,200.,dOut);',
       ' float db=length(max(vec2(uBox.x-p.x,uBox.y-p.y),max(vec2(p.x-uBox.z,p.y-uBox.w),0.)));',
       ' vec4 tx=texture2D(uNrm,vUv);vec2 nxz=tx.rg*2.-1.;vec3 N=normalize(vec3(nxz.x,sqrt(max(1.-dot(nxz,nxz),0.)),nxz.y));float cav=tx.b*2.-1.;float wa=uWtrOn>.5?texture2D(uWtr,(vL+uHalf)/(2.*uHalf)).r:tx.a;float wat=smoothstep(.25,.75,wa+(lh(floor(p*.7))-.5)*.04);',
+      '#ifdef CUTP', ' N=normalize(cross(dFdx(vW),dFdy(vW)));if(dot(N,cameraPosition-vW)<0.)N=-N;cav=0.;wat*=step(.5,N.y);', '#endif',   // its own facing, and no water painted on a wall
       ' vec4 den=denAt(vW.xz,0.);vec4 denW=denAt(vW.xz,4.);float lw=lsWide(p);',
       ' float cd=length(vW-cameraPosition);float carpet=(uFade.y>0.?smoothstep(uFade.x,uFade.y,cd):1.)*smoothstep(uNearK.x,uNearK.y,cd);',
       // the Guide's floor: the scene's ground tone, warmed by the city's light; house and yard lights as a dot field
@@ -406,7 +419,7 @@
       ' float fw=fwidth(p.x);float tex=mix(vn(p/90.)*.5+vn(p/23.)*.5,.5,smoothstep(8.,40.,fw));',
       ' float sky=.5+.5*N.y;float west=max(0.,dot(N,normalize(vec3(-1.,.25,.1))));float key=max(0.,dot(N,normalize(vec3(-.45,.8,.35))));',
       ' vec3 toC=normalize(vec3(800.-p.x,0.,-(1500.-p.y)));float faceC=max(0.,dot(normalize(vec3(N.x,0.,N.z)+1e-4),toC))*(1.-N.y*.6);',
-      ' vec2 nb=texture2D(uNrm,vUv,2.5).rg*2.-1.;float slB=1.-sqrt(max(1.-dot(nb,nb),0.));float vM=smoothstep(.003,.22,mix(1.-N.y,slB,.6)+.01*smoothstep(400.,1600.,vW.y));',
+      ' vec2 nb=texture2D(uNrm,vUv,2.5).rg*2.-1.;\n#ifdef CUTP\n nb=N.xz;\n#endif\n float slB=1.-sqrt(max(1.-dot(nb,nb),0.));float vM=smoothstep(.003,.22,mix(1.-N.y,slB,.6)+.01*smoothstep(400.,1600.,vW.y));',
       ' float crest=smoothstep(.15,.9,vM)*smoothstep(300.,1600.,vW.y);',
       ' vec3 rock=vec3(.018,.03,.06)*(.55+.5*tex)*(.4+.6*sky)*(.82+.36*(cav*.5+.5))+vec3(.05,.07,.13)*key*.18+vec3(.1,.06,.04)*west*.1;',
       ' rock+=vec3(.07,.045,.03)*faceC*.12*(.6+.4*tex);',
@@ -462,7 +475,15 @@
         u.uExactBias = d.hpx ? U.uExactBias : { value: 0 }; u.uExactMax = { value: d.hpx ? 30 : L.i === 1 ? 200 : 500 }; u.uLvlBias = { value: L.i * 1e-6 }; u.uOpenStride = { value: +(ctx.query.get('fvstride') || 8) }; u.uTownSink = U.uTownSink; u.uSkirtB = { value: d.hpx && ED.on ? 5e-7 : 0 }; u.uMidStride = { value: d.hpx ? Math.max(1, d.npx / 256 * 8) : 1 }; u.uTK = { value: new T.Vector2(tq ? tq.kx : 1, tq ? tq.kz : 1) }; u.uProj = U.uProj; }
       var m = new T.ShaderMaterial({ uniforms: u, vertexShader: TERR_VS, fragmentShader: TERR_FS, fog: true, side: T.FrontSide, extensions: { derivatives: true, fragDepth: ex }, defines: Object.assign(ex ? (cubic ? { EXACT: 1, CUBIC: 1 } : { EXACT: 1 }) : {}, DBG ? { FVDBG: DBG } : {}, ctx.query.get('fvflat') ? { FVFLAT: ctx.query.get('fvflat') } : {}),
         polygonOffset: true, polygonOffsetFactor: 1 + L.i * 2, polygonOffsetUnits: 2 + L.i * 2 });
+      if (ex && d.cut) { u.uCutE = { value: d.cut.edges }; m.defines.CUTE = d.cut.edges.length / 4; }
       return m;
+    }
+    /* a ground cut's floor and walls in this tile (d.cut), drawn with the tile's own material and uniforms */
+    function cutMesh(L, d, m, sphere) {
+      var g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(d.cut.position, 3)); g.setAttribute('aT', new T.BufferAttribute(d.cut.aT, 2)); g.setIndex(new T.BufferAttribute(d.cut.index, 1)); g.boundingSphere = sphere;
+      var df = Object.assign({}, m.defines, { CUTP: 1 }); delete df.EXACT; delete df.CUTE;
+      var o = new T.Mesh(g, new T.ShaderMaterial({ uniforms: m.uniforms, vertexShader: TERR_VS, fragmentShader: TERR_FS, fog: true, side: T.DoubleSide, extensions: { derivatives: true }, defines: df, polygonOffset: true, polygonOffsetFactor: m.polygonOffsetFactor, polygonOffsetUnits: m.polygonOffsetUnits }));
+      o.name = L.id + '-cut'; o.renderOrder = -30; return o;
     }
 
     /* ---------- the ground across tile edges (near level, 2026-12-23) ----------
@@ -649,6 +670,7 @@
           var G = d.G, orig = new Float32Array(G * G); for (var i = 0; i < G * G; i++) orig[i] = d.position[i * 3 + 1];
           g.boundingSphere = new T.Sphere(new T.Vector3(0, 0, 0), tile.size * 0.75 + 3000);
           var mesh = new T.Mesh(g, terrMat(L, tex, tile.size / 2, d.N, d, tinfo(tile))); mesh.name = L.id; mesh.renderOrder = -30;   // with the Guide's own terrain: before its ground (-20), which writes no depth mesh.frustumCulled = true;
+          if (mesh.material.defines.CUTE) mesh.add(cutMesh(L, d, mesh.material, g.boundingSphere));
           var e = { key: tile.key, z: tile.z, x: tile.x, y: tile.y, info: tile, q: tinfo(tile), G: G, orig: orig, cur: new Float32Array(orig), pos: d.position, attr: pa, border: d.border, mesh: mesh, tex: tex };
           L.reg[tile.key] = e; markAround(L, e); L.changed = true; mesh.userData.fvE = e; e.fadeEnd = ctx.shot ? 0 : performance.now() + 470; FV._fading = true;
           if (L.i === 0) edAdd(tile, d, mesh);
@@ -660,6 +682,7 @@
         onRemove: function (tile, obj) {
           var e = L.reg[tile.key]; if (e && e.mesh === obj) { delete L.reg[tile.key]; markAround(L, e); L.changed = true; }
           if (L.i === 0) edDrop(tile, obj);
+          obj.children.forEach(function (c) { c.geometry.dispose(); c.material.dispose(); });   // a ground cut's floor and walls
           obj.geometry.dispose(); obj.material.uniforms.uNrm.value.dispose(); if (obj.material.uniforms.uDevT.value) obj.material.uniforms.uDevT.value.dispose(); if (obj.material.uniforms.uWtr.value) obj.material.uniforms.uWtr.value.dispose(); if (obj.material.uniforms.uHpx) obj.material.uniforms.uHpx.value.dispose(); obj.material.dispose();
         } });
     });
@@ -682,7 +705,7 @@
     }
     /* the height of the land as it is drawn at a world point (the finest level that has a tile there), or null before any has
        arrived: core-guide.js keeps the eye above it */
-    FV.surface = function (x, z) { for (var i = 0; i < LV.length; i++) { var h = LV[i].reg ? levelHeight(LV[i], x, z) : null; if (h !== null) return h; } return null; };
+    FV.surface = function (x, z) { for (var i = 0; i < LV.length; i++) { var h = LV[i].reg ? levelHeight(LV[i], x, z) : null; if (h !== null) { var c = ctx.ground.cuts ? ctx.ground.cutAt(x, z) : null; return c === null ? h : Math.min(h, c); } } return null; };
     /* bend a tile's edges onto the next coarser level where its neighbour at its own level is missing (no crack, no step) */
     function settle(L, e) {
       var G = e.G, band = (G - 1) / 4, C = LV[L.i + 1], P = e.pos, info = e.info, s = info.size, cell = s / (G - 1), q = e.q, sink = L.sink;
