@@ -2,6 +2,8 @@
  * Load this file BEFORE the page calls VDM.boot (it hooks the Guide's data), after the kit and after core-guide.js.
  * - Outside the Guide's own area: clears the general city off each site with a mask.
  * - Inside it: takes the Guide's plain blocks (and its two plain site models) off the site before the Guide builds its scene.
+ * - Inside it, a project (manifest "drop": [[lng, lat], ...]) or a landmark (modules/landmarks.js, "box": 1 and "drop") may instead name
+ *   the plain blocks it replaces, one by one: each is hidden only in the frames in which that model is drawn (VDM.box below).
  * - Builds models near the camera a few at a time, stands them on the ground, hides them when far, and tells the
  *   interface how tall each one is.
  * - Phones (VX.SAVE, app/PERFORMANCE.md "Phones"): only the models near the view are built, and one that the view has left is taken
@@ -12,7 +14,7 @@
   var LON0 = -115.1725, LAT0 = 36.115, KX = 89900, KY = 111000;
   var REPLACES = { '1483': 'hard-rock-site', '1979': 'ballpark-site' };   // the Guide's plain site models that a development model stands in for
   var MAN = [];
-  try { var x = new XMLHttpRequest(); x.open('GET', HERE + 'models/manifest.json?v=1223161139', false); x.send(); MAN = JSON.parse(x.responseText); }
+  try { var x = new XMLHttpRequest(); x.open('GET', HERE + 'models/manifest.json?v=1223163416', false); x.send(); MAN = JSON.parse(x.responseText); }
   catch (e) { console.error('devmodels: no manifest: ' + e.message); }
   var BY = {}; MAN.forEach(function (m) { BY[m.id] = m; var o = m.offset || [0, 0]; m.clng = m.lng + o[0] / 89900; m.clat = m.lat + o[1] / 111000;   /* where the model really stands: the clearing follows it */
     m.gx = (m.clng - LON0) * KX; m.gy = (m.clat - LAT0) * KY; });
@@ -29,7 +31,66 @@
       for (var j = 0; j < inBox.length; j++) { var m = inBox[j]; if (m.clear > 0 && Math.hypot(cx - m.gx, cy - m.gy) < m.clear) return false; }
       return true; });
     VDM.devSitesCleared = before - data.buildings.length;
+    /* For VDM.box below: the plain blocks whose middle lies within 3 m of a drop point
+       (x east, y north, metres). Nothing is taken out of the data here: the block must come back when its model does not stand, and a
+       building's look is drawn from its number in the list, so one taken out would change every building after it. Never a hero, a named
+       place or a resort. Worked out only when asked, so with no such entry this costs nothing. The numbers are the ones
+       base/js/strip.js writes into the merged shapes (its buildings(): base, top, seed). */
+    var list = data.buildings;
+    VDM.boxBlocks = function (x, y) {
+      var out = [];
+      list.forEach(function (b, i) {
+        var p = b && b.p; if (!p || p.length < 3) return;
+        var cx = 0, cy = 0, x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+        p.forEach(function (q) { cx += q[0]; cy += q[1]; x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); });
+        if (Math.hypot(cx / p.length - x, cy / p.length - y) > 3) return;
+        if (b.hero || b.place) { console.warn('devmodels: a drop point lies on ' + (b.place || b.hero) + ', a place of the Strip: it stays'); return; }
+        var base = Math.max(0, +b.b || 0), top = +b.h || 0; if (!(top > 0)) top = base + (b.kind === 'parking' ? 12 : 9); if (top < base + 1) top = base + 3;
+        out.push({ i: i, x0: x0, y0: y0, x1: x1, y1: y1, base: base, top: top, seed: (VX.hash(i) % 997) / 997 }); });
+      return out; };
   };
+
+  /* Plain blocks of the Strip's box that a model replaces (projects here, landmarks in modules/landmarks.js).
+     take(ctx, name, drop, drawn): name the blocks at the drop points; drawn() says whether the model that replaces them is drawn now.
+     cut(ctx, save): each block becomes a small mesh of its own (same material, same numbers, same far cut as the merged mesh it comes
+       from). Called in init: later (modules/labels.js) a phone lets the page's copy of the merged shapes go.
+     swap(ctx): every frame, after the building: a block is hidden exactly while a model that replaces it is drawn. So it stands while the
+       file loads, when it fails, when a phone does not load the model or takes it down, and from too far to draw the model.
+     With no drop point anywhere nothing here runs. */
+  VDM.box = { by: {}, all: [],
+    take: function (ctx, name, drop, drawn) {
+      var B = this; if (!VDM.boxBlocks) throw new Error('the Strip\'s data was not seen');
+      (Array.isArray(drop) ? drop : []).forEach(function (q) {
+        var w = q && isFinite(+q[0]) && isFinite(+q[1]) ? ctx.geo.toWorld(+q[0], +q[1]) : null, L = w ? VDM.boxBlocks(w.x, -w.z) : [];
+        if (!L.length) console.warn('box: ' + name + ': no plain block to replace at ' + JSON.stringify(q));
+        L.forEach(function (b) { var k = B.by[b.i]; if (!k) { k = B.by[b.i] = { b: b, name: name, owners: [], meshes: [], cut: false, show: true }; B.all.push(k); } k.owners.push(drawn); }); }); },
+    cut: function (ctx, save) {
+      var B = this, T = ctx.THREE, S = window.VX.strip.scene, todo = B.all.filter(function (k) { return !k.cut; }), cuts = []; if (!todo.length) return;
+      var src = S.children.filter(function (m) { var A = m.isMesh && m.name === 'context' && m.geometry.attributes; return A && A.position && A.aInfo && A.aMisc; });
+      // first find everything, then change anything: a fault half way must leave the Strip whole
+      try { src.forEach(function (m) { var A = m.geometry.attributes, P = A.position.array, I = A.aInfo.array, M = A.aMisc.array, n = A.position.count;
+        if (P.length !== n * 3 || I.length !== n * 4 || M.length !== n * 3) throw new Error('the merged shapes are no longer on the page');
+        todo.forEach(function (k) { var b = k.b, base = Math.fround(b.base), top = Math.fround(b.top), seed = Math.fround(b.seed), e = 0.05, tri = [];
+          for (var v = 0; v < n; v += 3) { if (M[v * 3 + 1] !== seed || I[v * 4 + 2] !== base || I[v * 4 + 3] !== top) continue;
+            var ok = true; for (var c = v; c < v + 3; c++) { var x = P[c * 3], y = -P[c * 3 + 2]; if (x < b.x0 - e || x > b.x1 + e || y < b.y0 - e || y > b.y1 + e) ok = false; }
+            if (ok) tri.push(v); }
+          if (tri.length) cuts.push({ m: m, k: k, tri: tri }); }); }); }
+      catch (e) { B.all = B.all.filter(function (k) { return k.cut; }); todo.forEach(function (k) { delete B.by[k.b.i]; }); throw e; }
+      cuts.forEach(function (q) { var g0 = q.m.geometry, g = new T.BufferGeometry(), lod = g0.userData.lod;
+        Object.keys(g0.attributes).forEach(function (n) { var a = g0.attributes[n], s = a.itemSize, o = new Float32Array(q.tri.length * 3 * s); q.tri.forEach(function (v, j) { o.set(a.array.subarray(v * s, (v + 3) * s), j * 3 * s); }); g.setAttribute(n, new T.BufferAttribute(o, s)); });
+        g.boundingSphere = g0.boundingSphere.clone(); g.userData.lod = 3 * q.tri.filter(function (v) { return v < lod; }).length;   // the merged mesh's own sphere: its low walls come and go at the same distance as the neighbours'
+        var b = new T.Mesh(g, q.m.material); b.name = 'context-box-block'; b.onBeforeRender = q.m.onBeforeRender; b.renderOrder = q.m.renderOrder; b.layers.mask = q.m.layers.mask; Object.assign(b.userData, q.m.userData);
+        S.add(b); q.k.meshes.push(b); if (save) window.VX.freeObj(b); });
+      cuts.forEach(function (q) { var P = q.m.geometry.attributes.position.array; q.tri.forEach(function (v) { for (var j = 0; j < 3; j++) P[v * 3 + 3 + j] = P[v * 3 + 6 + j] = P[v * 3 + j]; }); });   // the merged mesh keeps its layout: those triangles become points
+      /* sent to the graphics card again as a new shape on the same lists (nothing copied): on a phone a list is let go once it is up,
+         and an old one marked as up would be let go before the change got there */
+      src.forEach(function (m) { if (!cuts.some(function (q) { return q.m === m; })) return; var g0 = m.geometry, g = new T.BufferGeometry();
+        Object.keys(g0.attributes).forEach(function (n) { var a = g0.attributes[n]; g.setAttribute(n, new T.BufferAttribute(a.array, a.itemSize, a.normalized)); });
+        g.boundingSphere = g0.boundingSphere; g.userData = g0.userData; g.drawRange = g0.drawRange; m.geometry = g; g0.dispose(); });
+      todo.forEach(function (k) { k.cut = true; if (!k.meshes.length) console.warn('box: ' + k.name + ': a plain block it replaces is not drawn by the Strip'); }); },
+    swap: function (ctx) {
+      for (var i = 0; i < this.all.length; i++) { var k = this.all[i], show = !k.owners.some(function (f) { return f(); });
+        if (k.show === show) continue; k.show = show; k.meshes.forEach(function (m) { m.visible = show; }); if (ctx.sunDirty) ctx.sunDirty(); ctx.requestFrame(); } } };
 
   /* phones: the model stands: the names layer reads its outline from its shape, then the page's own copy of the shape can go */
   function slim(it, r) { if (VDM.modelOutline) { try { VDM.modelOutline(it.m.id); } catch (e) { console.warn('devmodels: outline of ' + it.m.id + ': ' + e.message); } } window.VX.freeObj(r.group); }
@@ -45,6 +106,9 @@
         m.inGuide = !!(gb && w.x > gb.x0 && w.x < gb.x1 && w.z > gb.z0 && w.z < gb.z1);
         if (!m.inGuide && m.clear > 0) ctx.mask.addCircle(m.clng, m.clat, m.clear, 'dev');
         self.items[m.id] = { m: m, state: 0, r: null, node: null }; });
+      var bx = MAN.filter(function (m) { return Array.isArray(m.drop) && m.drop.length && (m.inGuide || (console.warn('devmodels: ' + m.id + ' has drop points but stands outside the Strip\'s box: they are left out'), false)); });
+      if (bx.length) { try { bx.forEach(function (m) { var it = self.items[m.id]; VDM.box.take(ctx, 'project ' + m.id, m.drop, function () { return it.state === 3 && it.node && it.node.parent.visible; }); }); VDM.box.cut(ctx, !!ctx.quality.save); }
+        catch (e) { console.error('devmodels: the plain blocks in the Strip\'s box could not be cut out, they stay: ' + (e && e.message || e)); } }
       this.ctx = ctx; this.queue = []; this.loading = 0; this.sel = null;
       ctx.on('select', function (p) { var id = p && String(p.id); if (self.sel && self.items[self.sel] && self.items[self.sel].r) self.items[self.sel].r.setHover(false);
         self.sel = id || null; var it = id && self.items[id]; if (it) { if (it.r) it.r.setHover(true); else self.want(it, true); } ctx.requestFrame(); });
@@ -56,7 +120,7 @@
       var self = this, VM = window.VDMModels, id = it.m.id; it.state = 2; this.loading++;
       function done() { self.loading--; self.build(it); }
       if (VM.has(id)) { done(); return; }
-      var s = document.createElement('script'); s.src = HERE + 'models/' + VM.file(id) + '?v=1223161139'; s.onload = done; s.onerror = function () { self.loading--; it.state = 9; console.warn('devmodels: no file for ' + id); }; document.head.appendChild(s);
+      var s = document.createElement('script'); s.src = HERE + 'models/' + VM.file(id) + '?v=1223163416'; s.onload = done; s.onerror = function () { self.loading--; it.state = 9; console.warn('devmodels: no file for ' + id); }; document.head.appendChild(s);
     },
     build: function (it) {
       var ctx = this.ctx, m = it.m, again = !!it.masked, r = window.VDMModels.build(m.id, { id: m.id, name: m.name, category: m.category, status: m.status, description: m.description });
@@ -131,6 +195,7 @@
       if (!SAVE && !ctx.shot && !this.queue.length && !this.loading && (this._idle = (this._idle || 0) + 1) > 20) { this._idle = 0; for (var j = 0; j < ids.length; j++) { var o = this.items[ids[j]]; if (o.state === 0) { this.want(o); break; } } }
       var budget = ctx.shot ? 60 : SAVE ? ((this._n = (this._n || 0) + 1) % 5 ? 0 : 1) : 2;   /* phones: one model every fifth frame, so the browser can clear up after each */
       while (this.queue.length && budget-- > 0 && this.loading < 4) this.load(this.queue.shift());
+      VDM.box.swap(ctx);   // after this frame's building and taking down
       if (this.release && !this.queue.length && !this.loading && !near.length) { var rel = this.release; this.release = null; setTimeout(rel, 120); }
     },
     /* phones: at most MAX models stand at once, the nearest; one leaves a frame, none while the camera flies (the picture on the way stays whole) */

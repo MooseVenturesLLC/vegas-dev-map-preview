@@ -11,14 +11,19 @@
  * - Computers: while the camera flies somewhere (ctx.flightView), "near" is also measured from where it will land, so the
  *   landmarks there are read and built on the way, not after. The same ones as before, only sooner. Phones wait as they did.
  * - Phones (app/PERFORMANCE.md "Phones"): near is 6 km, not 9, and a landmark the view has left is taken down again.
- * - Inside the Strip's own box (ctx.guideBox, the Guide's scene) nothing is placed. */
+ * - Inside the Strip's own box (ctx.guideBox, the Guide's scene) nothing is placed, except an entry of the list marked for it:
+ *     { "id": "L-<name>", "lng": ..., "lat": ..., "box": 1, "drop": [[lng, lat], ...] }
+ *   drop: the middles (average of the corners) of the plain blocks of base/data/strip.json it replaces, to 3 m. It clears nothing
+ *   (no circle, no masks) and stands on the Strip's own flat ground. Its blocks are cut out of the Strip's merged buildings into
+ *   small meshes of their own when the page starts, and one is hidden only in the frames in which its landmark is drawn: while the
+ *   file loads, when it fails, when a phone does not load it or takes it down, and from too far to draw it, the plain block stands. */
 (function () {
   'use strict';
   if (!window.VDM) return;
   if (new URLSearchParams(location.search).get('landmarks') === '0') return;
   var HERE = (document.currentScript && document.currentScript.src || '').replace(/modules\/landmarks\.js.*$/, '');
   var IDS = [];
-  try { var x = new XMLHttpRequest(); x.open('GET', HERE + 'models/landmarks.json?v=1223161139', false); x.send();
+  try { var x = new XMLHttpRequest(); x.open('GET', HERE + 'models/landmarks.json?v=1223163416', false); x.send();
     if (x.status === 200) { var j = JSON.parse(x.responseText); if (Array.isArray(j)) IDS = j.filter(function (s) {
       if (typeof s === 'string') return /^L-[a-z0-9-]+$/.test(s);
       /* an entry may also be { "id": "L-...", "lng": ..., "lat": ... }: its own place (not the rough point downtown) decides when
@@ -40,15 +45,19 @@
       var w0 = ctx.geo.toWorld(ROUGH.lng, ROUGH.lat);
       this.items = IDS.map(function (e) {
         if (typeof e === 'string') return { id: e, state: 0, wx: w0.x, wz: w0.z, rough: true, r: null, node: null };
-        var we = ctx.geo.toWorld(+e.lng, +e.lat); return { id: e.id, own: true, state: 0, wx: we.x, wz: we.z, rough: false, r: null, node: null }; });
+        var we = ctx.geo.toWorld(+e.lng, +e.lat); return { id: e.id, own: true, state: 0, wx: we.x, wz: we.z, rough: false, r: null, node: null, box: !!e.box, drop: e.box && Array.isArray(e.drop) ? e.drop : null }; });
+      var bx = this.items.filter(function (it) { return it.box; });   // their plain blocks: modules/devmodels.js, "Plain blocks of the Strip's box"
+      if (bx.length) { try { if (!VDM.box) throw new Error('modules/devmodels.js is not loaded');
+          bx.forEach(function (it) { VDM.box.take(ctx, it.id, it.drop, function () { return it.inBox && it.state === 3 && it.node && it.node.parent.visible; }); }); VDM.box.cut(ctx, !!ctx.quality.save); }
+        catch (e) { bx.forEach(function (it) { it.state = 9; }); console.error('landmarks: the plain blocks in the Strip\'s box could not be cut out, its landmarks are not placed: ' + (e && e.message || e)); } }
       if (ctx.shot && this.items.length) this.release = ctx.hold();
     },
     load: function (it) {
       var self = this, VM = window.VDMModels; it.state = 2; this.loading++;
       function done() { self.loading--; self.placeDef(it); }
       if (VM.has(it.id)) { done(); return; }
-      var s = document.createElement('script'); s.src = HERE + 'models/' + fileOf(it.id) + '?v=1223161139'; s.onload = done;
-      s.onerror = function () { self.loading--; it.state = 9; };   // not built yet: skipped quietly
+      var s = document.createElement('script'); s.src = HERE + 'models/' + fileOf(it.id) + '?v=1223163416'; s.onload = done;
+      s.onerror = function () { self.loading--; it.state = 9; if (it.box) console.warn('landmarks: no file for ' + it.id + ': its plain block stays'); };   // not built yet: skipped quietly
       document.head.appendChild(s);
     },
     /* the file is read: its place is known; clear the city there and wait until the camera is near enough to build */
@@ -56,8 +65,10 @@
       var ctx = this.ctx, d = window.VDMModels.defs[it.id];
       if (!d || typeof d.build !== 'function' || !isFinite(+d.lng) || !isFinite(+d.lat)) { console.error('landmarks: ' + it.id + ' has no build, lng or lat'); it.state = 9; return; }
       var w = ctx.geo.toWorld(+d.lng, +d.lat), gb = ctx.guideBox; it.wx = w.x; it.wz = w.z; it.rough = false; it.def = d;
-      if (gb && w.x > gb.x0 && w.x < gb.x1 && w.z > gb.z0 && w.z < gb.z1) { it.state = 9; return; }   // the Strip's own box: the Guide's scene draws it
-      if (+d.clear > 0) this.clear(function () { ctx.mask.addCircle(+d.lng, +d.lat, +d.clear, 'landmark'); });
+      it.inBox = !!(gb && w.x > gb.x0 && w.x < gb.x1 && w.z > gb.z0 && w.z < gb.z1);
+      if (it.inBox && !it.box) { it.state = 9; return; }   // the Strip's own box: the Guide's scene draws it
+      if (it.box && !it.inBox) console.warn('landmarks: ' + it.id + ' is marked for the Strip\'s box but stands outside it: placed as any other');
+      if (!it.inBox && +d.clear > 0) this.clear(function () { ctx.mask.addCircle(+d.lng, +d.lat, +d.clear, 'landmark'); });
       it.state = 4;   // read, waiting to be near
     },
     /* ground to clear is handed over in one go, when every file asked for is read and every landmark waiting is built, or after
@@ -73,16 +84,16 @@
       it.r = r; it.node = ctx.addLocal(r.group, +d.lng, +d.lat, { rot: r.rot || 0, y: 0 }); it.state = 3; this.built++; var again = !!it.masked; it.masked = true;
       if (ctx.query.get('cuts') !== '0') { var UMW = ctx.THREE.Object3D.prototype.updateMatrixWorld; it.node.parent.updateMatrixWorld = function (force) { if (this.visible || force) UMW.call(this, force); }; }
       // outlines the model declares itself (r.masks: rings in the model's own metres, [east, north]): the general city keeps off them too
-      if (!again && r.masks && r.masks.length) { try { r.group.updateMatrixWorld(true); var v4 = new ctx.THREE.Vector3();
+      if (!again && !it.inBox && r.masks && r.masks.length) { try { r.group.updateMatrixWorld(true); var v4 = new ctx.THREE.Vector3();
         r.masks.forEach(function (ring) { if (!ring || ring.length < 3) return; var LL = ring.map(function (q) { v4.set(q[0], 0, -q[1]).applyMatrix4(r.group.matrixWorld); var g = ctx.geo.toLngLat(v4.x, v4.z); return [g.lng, g.lat]; });
           self.clear(function () { ctx.mask.add(LL, 'landmark'); }); }); }
         catch (e) { console.error('landmarks: masks of ' + it.id + ': ' + e.message); } }
       // a landmark's own plants-only clearings (r.plants: rings like r.masks), as project models have them: nothing grows there, but the city stays and the far ground is NOT lowered
-      if (!again && r.plants && r.plants.length) { try { r.group.updateMatrixWorld(true); var v6 = new ctx.THREE.Vector3();
+      if (!again && !it.inBox && r.plants && r.plants.length) { try { r.group.updateMatrixWorld(true); var v6 = new ctx.THREE.Vector3();
         r.plants.forEach(function (ring) { if (!ring || ring.length < 3) return; var PL = ring.map(function (q) { v6.set(q[0], 0, -q[1]).applyMatrix4(r.group.matrixWorld); var g = ctx.geo.toLngLat(v6.x, v6.z); return [g.lng, g.lat]; }); self.clear(function () { ctx.mask.add(PL, 'plants'); }); }); } catch (e) { console.error('landmarks: plants of ' + it.id + ': ' + e.message); } }
       try { r.group.updateMatrixWorld(true); var bx = new ctx.THREE.Box3(); r.group.traverse(function (o) { if (o.isMesh && o.userData.casts && o.geometry) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); bx.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld)); } });
         if (!bx.isEmpty()) it.h = Math.max(12, bx.max.y - bx.min.y); } catch (e) {}
-      if (ctx.ground.heightAt) this.seat(it);
+      if (it.inBox) { if (this.save) window.VX.freeObj(r.group); } else if (ctx.ground.heightAt) this.seat(it);   // the box's ground is flat, at 0: nothing to seat
       if (ctx.sunDirty) ctx.sunDirty(); ctx.requestFrame();
     },
     /* the same seating as devmodels.js: the whole model to the ground at its centre (+0.1 m), and everything within 4 m of the
@@ -124,6 +135,7 @@
       /* nearest first, to the middle of the view (in a flight: of the view it lands on), so what the visitor looks at is built before the rest */
       if (this.queue.length > 1) { var at = land ? land.target : V.target; this.queue.sort(function (a, b) { return Math.hypot(a.wx - at.x, a.wz - at.z) - Math.hypot(b.wx - at.x, b.wz - at.z); }); }
       var budget = ctx.shot ? 20 : this.save && (this._n = (this._n || 0) + 1) % 5 ? 0 : 1; while (this.queue.length && budget-- > 0) this.build(this.queue.shift());
+      if (VDM.box) VDM.box.swap(ctx);   // after this frame's building: a landmark and its plain block never stand together, nor both not
       if (this.toClear.length && (!this.loading && !this.queue.length || performance.now() - this.clearT > 700)) { var tc = this.toClear; this.toClear = []; for (var c = 0; c < tc.length; c++) tc[c](); }
       if (this.release && !waiting && !this.queue.length && !this.loading && !this.pending) {
         // in a picture: let go once every landmark near the camera is built and seated (or none is near)
