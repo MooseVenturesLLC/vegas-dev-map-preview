@@ -479,14 +479,21 @@ function* build(data){
       [0,r.p.length-1].forEach(function(i){var q=r.p[i];if(onEdge(q)){var b=r.p[i?i-1:1];VX.edgeDecks.push({x:+q[0].toFixed(1),y:+q[1].toFixed(1),H:r.H,level:r.level,w:r.w,c:r.c,name:r.name||'',out:[+(q[0]-b[0]).toFixed(1),+(q[1]-b[1]).toFixed(1)]})}})}});
     function elev(r,u){if(!(r.level>0))return 0;var y=r.H;if(r.e0)y=Math.min(y,r.H*clamp(u/90,0,1));if(r.e1)y=Math.min(y,r.H*clamp((r.L-u)/90,0,1));return Math.max(.4,y)}
     out.elev=elev;
-    function push(L,a,c,vl,vr,hw,y0,y1,r,kind){var cls=r.c+(r.blvd?10:0),g=[r.lanes,cls,r.oneway?1:0,r.level>0?1:0];
+    function push(L,a,c,vl,vr,hw,y0,y1,r,kind){var cls=(r.turn||r.c)+(r.blvd?10:0),g=[r.lanes,cls,r.oneway?1:0,r.level>0?1:0];
       GB.v(L,a.lx,y0,a.ly,[kind,a.u,vl,hw],g);GB.v(L,a.rx,y0,a.ry,[kind,a.u,vr,hw],g);GB.v(L,c.lx,y1,c.ly,[kind,c.u,vl,hw],g);
       GB.v(L,a.rx,y0,a.ry,[kind,a.u,vr,hw],g);GB.v(L,c.rx,y1,c.ry,[kind,c.u,vr,hw],g);GB.v(L,c.lx,y1,c.ly,[kind,c.u,vl,hw],g)}
     // verges: sidewalks along primary and secondary roads, a wide sidewalk and a planted median on the Blvd
     list.forEach(function(r){if(r.level>0)return;var sw=r.blvd?7:r.c===2?3.4:r.c===3?2.6:r.c===4&&r.w>=8?1.8:0;if(!sw)return;var hw=r.w/2;
       var wl=hw+(r.blvd&&r.oneway?6.5:sw),wr=hw+sw;
       ribbon2(r.p,wl,wr,0,function(a,c){push('verge',a,c,wl,-wr,hw,0,0,r,8)})});
-    list.forEach(function(r){
+    /* turn lanes: the map data files them as ramps, but a ramp at street level that touches no freeway and no bridge is a lane of the
+       street it leaves. It takes that street's asphalt (r.turn = its class) and is laid under the streets, so it never lies across their lanes. */
+    (function(){var J={},R=list.filter(function(r){return r.c===1}),main={};function k(p){return Math.round(p[0]*2)+','+Math.round(p[1]*2)}
+      list.forEach(function(r){if(r.c===0||r.c===2||r.c===3||r.c===4)r.p.forEach(function(p){var q=k(p);main[q]=Math.min(main[q]==null?9:main[q],r.level>0&&r.c!==0?8:r.c)})});
+      R.forEach(function(r){r.fw=r.level>0;r.st=9;[r.p[0],r.p[r.p.length-1]].forEach(function(p){var q=k(p),m=main[q];(J[q]||(J[q]=[])).push(r);if(m===0)r.fw=true;else if(m<5)r.st=Math.min(r.st,m)})});
+      for(var g=0,ch=1;g<60&&ch;g++){ch=0;Object.keys(J).forEach(function(q){var fw=false,st=9;J[q].forEach(function(r){fw=fw||r.fw;st=Math.min(st,r.st)});J[q].forEach(function(r){if(fw&&!r.fw){r.fw=true;ch=1}if(st<r.st){r.st=st;ch=1}})})}
+      R.forEach(function(r){if(!r.fw&&r.st<5)r.turn=r.st})})();
+    list.filter(function(r){return r.turn}).concat(list.filter(function(r){return !r.turn})).forEach(function(r){
       if(r.level>0){var yf=function(i,u){return elev(r,u)};ribbon(r.p,r.w,yf,function(a,c,hw){push('deck',a,c,hw,-hw,hw,a.y,c.y,r,7)})}
       else ribbon(r.p,r.w,0,function(a,c,hw){push('road',a,c,hw,-hw,hw,0,0,r,7)})});
     out.roadList=list;
@@ -643,38 +650,193 @@ function* build(data){
       (LG[gx+','+gy]||(LG[gx+','+gy]=[])).push([x,y,yl]);return false}
   }
 
-  /* ---------------- traffic ----------------
-     Cars follow the road graph (ways chained at shared end points), keep to their lane counted from
-     the right kerb, follow the car ahead, and stop at the Blvd's signals. Drawn as one instanced quad
-     each: head and tail lamps up close, a soft blob of the same energy from far away. */
+  /* ---------------- traffic (rebuilt 2026-12-25) ----------------
+     Cars follow the road graph (ways chained at shared end points), keep to their lane counted from the right kerb and follow
+     the car ahead. Drawn as one instanced quad each: head and tail lamps up close, a soft blob of the same energy from far away.
+     Four rules keep a car out of another car:
+     1. BOXES. Every junction at street level is a box with a stop line on each road (the Blvd's nodes with their signals, and the
+        crossings away from the Blvd found by crossBoxes(), which give way by turns). A car commits to a box only when its side has
+        the go, nobody from the other side is still in it, and there is room for it past the far line; else it waits at its line.
+     2. MERGES. Where several lanes run into one, the cars within 60 m take turns by their distance to the join.
+     3. Exit and entry ramps start and end on the middle of the road they serve in the map data: cars take them from the outside
+        lane and stay in that lane's line until the ramp itself has reached it.
+     4. THE GUARD. No car is moved onto the footprint of another one: a car whose next place is taken stays where it is. It looks
+        only into the few 10 m cells round the car, never over all cars.
+     Cost: each car is touched once a step; there is no sorting. */
+  function crossBoxes(ways,nodes,elev){
+    // where two roads that carry cars cross at street level, away from the Blvd's own nodes
+    var W=ways.filter(function(r){return r.c>0}),cell=80,grid={},hits=[],J=[];
+    function each(a,b,f){for(var gx=Math.floor(Math.min(a[0],b[0])/cell);gx<=Math.floor(Math.max(a[0],b[0])/cell);gx++)for(var gy=Math.floor(Math.min(a[1],b[1])/cell);gy<=Math.floor(Math.max(a[1],b[1])/cell);gy++)f(gx+','+gy)}
+    function ends(r,q){return Math.min(Math.hypot(r.p[0][0]-q[0],r.p[0][1]-q[1]),Math.hypot(r.p[r.p.length-1][0]-q[0],r.p[r.p.length-1][1]-q[1]))<1}
+    W.forEach(function(r,ri){for(var i=1;i<r.p.length;i++)each(r.p[i-1],r.p[i],function(k){(grid[k]||(grid[k]=[])).push([ri,i])})});
+    W.forEach(function(ra,ai){for(var i=1;i<ra.p.length;i++){var a=ra.p[i-1],b=ra.p[i],seen={};
+      each(a,b,function(k){(grid[k]||[]).forEach(function(e){if(e[0]<=ai)return;var id=e[0]+':'+e[1];if(seen[id])return;seen[id]=1;
+        var rb=W[e[0]],c=rb.p[e[1]-1],d=rb.p[e[1]],rx=b[0]-a[0],ry=b[1]-a[1],sx=d[0]-c[0],sy=d[1]-c[1],den=rx*sy-ry*sx;if(Math.abs(den)<1e-6)return;
+        var la=Math.hypot(rx,ry),lb=Math.hypot(sx,sy),cs=Math.abs(rx*sx+ry*sy)/(la*lb),t=((c[0]-a[0])*sy-(c[1]-a[1])*sx)/den,u=((c[0]-a[0])*ry-(c[1]-a[1])*rx)/den;
+        if(cs>.8||t<-1/la||t>1+1/la||u<-1/lb||u>1+1/lb)return;var q=[a[0]+rx*t,a[1]+ry*t],za=elev(ra,ra.cum[i-1]+clamp(t,0,1)*la),zb=elev(rb,rb.cum[e[1]-1]+clamp(u,0,1)*lb);if(Math.abs(za-zb)>1.7)return;
+        if((ra.c===1||rb.c===1)&&cs>.5&&(ends(ra,q)||ends(rb,q)))return; // a ramp leaving or joining, not a crossing
+        hits.push({x:q[0],y:q[1],z:za,a:ra,b:rb,ad:[rx/la,ry/la],bd:[sx/lb,sy/lb]})})})}});
+    nodes.forEach(function(nd){J.push({x:nd.x,y:nd.y,b:nd.b,k:nd.k,B0:nd.B0-4.5,B1:nd.B1+4.5,K0:nd.K0-4.5,K1:nd.K1+4.5,z:0,nd:nd})});
+    var nn=J.length;
+    hits.forEach(function(h){var i,j;
+      for(i=0;h.z<1.7&&i<nn;i++){j=J[i];var B=(h.x-j.x)*j.b[0]+(h.y-j.y)*j.b[1],K=(h.x-j.x)*j.k[0]+(h.y-j.y)*j.k[1];if(B>j.B0-8&&B<j.B1+8&&K>j.K0-8&&K<j.K1+8)return}
+      var big=h.a.w>=h.b.w?h.ad:h.bd;
+      for(i=nn;i<J.length;i++){j=J[i];if(Math.hypot(j.x-h.x,j.y-h.y)<42&&Math.abs(j.z-h.z)<2){j.h.push(h);j.x+=(h.x-j.x)/j.h.length;j.y+=(h.y-j.y)/j.h.length;return}}
+      J.push({x:h.x,y:h.y,b:big,k:[big[1],-big[0]],z:h.z,h:[h],nd:null})});
+    J.forEach(function(j,i){j.i=i;j.in=[0,0];j.ap=[];j.cnt=[];j.w0=[];j.w1=[];if(j.nd)return;j.B0=j.K0=1e9;j.B1=j.K1=-1e9;
+      j.h.forEach(function(h){[[h.a,h.ad],[h.b,h.bd]].forEach(function(e){var hw=e[0].w/2,nx=-e[1][1]*hw,ny=e[1][0]*hw,B=(h.x-j.x)*j.b[0]+(h.y-j.y)*j.b[1],K=(h.x-j.x)*j.k[0]+(h.y-j.y)*j.k[1],
+        db=Math.abs(nx*j.b[0]+ny*j.b[1]),dk=Math.abs(nx*j.k[0]+ny*j.k[1]);j.B0=Math.min(j.B0,B-db-5);j.B1=Math.max(j.B1,B+db+5);j.K0=Math.min(j.K0,K-dk-5);j.K1=Math.max(j.K1,K+dk+5)})});j.h=null});
+    return J}
   function* traffic(S,list,nodes,elev,out){
     var ways=list.filter(function(r){return r.blvd||r.c<=3});if(!ways.length)return;
-    var small=Math.min(VX.W,VX.H)<700,R3=VX.rng(5);
-    ways.forEach(function(r,i){r.ti=i;r.stops=[[],[]];r.lpd=r.oneway?r.lanes:Math.max(1,Math.floor(r.lanes/2));r.lw=clamp((r.oneway?r.w:r.w/2)/r.lpd,2.6,3.7);
-      r.v0=r.blvd?10:r.c===0?28:r.c===1?16:r.c===2?14:12;r.gap=r.blvd?24:r.c===0?20:r.c===1?90:r.c===2?95:200});
-    nodes.forEach(function(nd){nd.stops.forEach(function(st){if(st.r.ti==null)return;st.r.stops[st.dir>0?0:1].push({p:st.dir>0?st.s:st.r.L-st.s,nd:nd,axis:st.axis})})});
-    // graph
+    var small=Math.min(VX.W,VX.H)<700,R3=VX.rng(5),LEN=5.1;
+    ways.forEach(function(r,i){r.ti=i;r.lpd=r.oneway?r.lanes:Math.max(1,Math.floor(r.lanes/2));r.lw=clamp((r.oneway?r.w:r.w/2)/r.lpd,2.6,3.7);
+      r.use=[r.lpd,r.lpd];r.v0=r.blvd?10:r.c===0?28:r.c===1?16:r.c===2?14:12;r.gap=r.blvd?24:r.c===0?20:r.c===1?90:r.c===2?95:200;
+      r.Q=[[],[]];for(var d=0;d<2;d++)for(var l=0;l<r.lpd;l++)r.Q[d].push({q:[],feed:0,zip:false,dc:0,mq:[],pend:0,inb:[],sep:0,sib:null})});
+    // graph: r.nx[way end] = the ways that go on from there {r, dir, w: weight, m: lane here -> lane there (-1 = not from this lane)}
     var at={};function K(p){return Math.round(p[0]*2)+','+Math.round(p[1]*2)}
     ways.forEach(function(r){[0,1].forEach(function(e){var k=K(e?r.p[r.p.length-1]:r.p[0]);(at[k]||(at[k]=[])).push({r:r,e:e})})});
     function headOut(r,dir){var o=sampleAt(r.p,r.cum,dir>0?r.L-.1:.1);return dir>0?[o.dx,o.dy]:[-o.dx,-o.dy]}
     function headIn(r,dir){var o=sampleAt(r.p,r.cum,dir>0?.1:r.L-.1);return dir>0?[o.dx,o.dy]:[-o.dx,-o.dy]}
     ways.forEach(function(r){r.nx=[null,null];[1,-1].forEach(function(dir){if(r.oneway&&dir<0)return;var pt=dir>0?r.p[r.p.length-1]:r.p[0],d=headOut(r,dir),c=[],tw=0;
       (at[K(pt)]||[]).forEach(function(e){if(e.r===r)return;var nd=e.e===0?1:(e.r.oneway?0:-1);if(!nd)return;var h=headIn(e.r,nd),cs=d[0]*h[0]+d[1]*h[1];if(cs<-.3)return;
-        var w=Math.pow((cs+1)/2,8)*(e.r.name&&e.r.name===r.name?4:1)*(e.r.c===r.c?2:1)*(e.r.c>r.c+1?.3:1)+.002;c.push({r:e.r,dir:nd,w:w});tw+=w});
-      if(c.length){c.tw=tw;r.nx[dir>0?0:1]=c}})});
-    function pick(c){var x=R3()*c.tw;for(var i=0;i<c.length;i++){x-=c[i].w;if(x<=0)return c[i]}return c[c.length-1]}
-    // spawn
-    var tot=0;ways.forEach(function(r){r.sw=r.L*r.lpd*(r.oneway?1:2)/r.gap*(small?.55:1);tot+=r.sw});
-    var N=Math.min(VX.LITE?2600:small?3600:8500,Math.round(tot)),cars=[];
-    function spawnWay(){var x=R3()*tot;for(var i=0;i<ways.length;i++){x-=ways[i].sw;if(x<=0)return ways[i]}return ways[ways.length-1]}
-    function setNext(c){var n=c.r.nx[c.dir>0?0:1];c.nn=n?pick(n):null}
-    function spawn(c,r){r=r||spawnWay();c.r=r;c.dir=r.oneway?1:(R3()<.5?1:-1);c.s=R3()*r.L;c.lane=Math.floor(R3()*r.lpd);c.v0=r.v0*(.8+R3()*.4);c.v=c.v0*.6;c.seg=1;c.off=null;c.a=0;setNext(c)}
-    for(var i=0;i<N;i++){var c={tint:R3()};spawn(c);c.a=1;cars.push(c)}
+        var w=Math.pow((cs+1)/2,8)*(e.r.name&&e.r.name===r.name?4:1)*(e.r.c===r.c?2:1)*(e.r.c>r.c+1?.3:1)+.002;c.push({r:e.r,dir:nd,w:w,cs:cs,h:h});tw+=w});
+      if(c.length){c.tw=tw;c.sort(function(a,b){return b.w-a.w||a.r.ti-b.r.ti});r.nx[dir>0?0:1]=c}})});
+    function D(dir){return dir>0?0:1}
+    // ramps: the line of the road they leave (or join), and how far the ramp is from it: ofs[i] = metres to its right, every 5 m
+    function line(o,fwd,len){var pts=[],L=0,h=0;for(;o&&L<len&&h<12;h++){var q=o.dir>0?o.r.p:o.r.p.slice().reverse();if(!fwd)q=q.slice().reverse();q.forEach(function(p){var l=pts[pts.length-1];if(!l||Math.hypot(l[0]-p[0],l[1]-p[1])>.05)pts.push(p)});L+=o.r.L;
+      o=fwd?(o.r.nx[D(o.dir)]||[])[0]:prev(o)}return pts}
+    function prev(o){var b=null,pt=o.dir>0?o.r.p[0]:o.r.p[o.r.p.length-1];(at[K(pt)]||[]).forEach(function(e){if(e.r===o.r||e.r.c===1)return;var dir=e.e===1?1:(e.r.oneway?0:-1);if(!dir)return;
+      var n=e.r.nx[D(dir)];if(n&&n[0].r===o.r&&(!b||e.r.w>b.r.w))b={r:e.r,dir:dir}});return b}
+    function ramp(r,dir,main,fwd){ // fwd: leaving main at r's start; else joining main at r's end
+      var pts=line(main,fwd,170),cu,ofs=[],n=Math.min(32,Math.floor(r.L/5)),side=0;if(pts.length<2)return null;cu=cumOf(pts);
+      for(var i=0;i<=n;i++){var p=fwd?i*5:r.L-i*5,o=sampleAt(r.p,r.cum,dir>0?p:r.L-p),q=closestOn(pts,cu,o.x,o.y),sg=(o.x-q.x)*q.dy-(o.y-q.y)*q.dx>0?1:-1;if(!fwd)sg=-sg;var v=sg*q.d;ofs.push(v);if(!side&&Math.abs(v)>1)side=sg}
+      if(!side)return null;return {ofs:ofs,side:side,main:main.r,mu:main.r.use[D(main.dir)]}}
+    /* Lanes left out: where two opposite carriageways lie so close in the map data that their inner lanes cover each other, the
+       inner lane of the wider one carries no cars (r.use = lanes in use, counted from the right). */
+    var bxT=out.bbox;
+    /* points of every lane line, 6 m apart, in 8 m cells: two(i, f) calls f(j) for the points of other lines in the cells round point i */
+    var PT={n:0,o:[]},PW=Math.ceil((bxT.x1-bxT.x0)/8)+20,PH=Math.ceil((bxT.y1-bxT.y0)/8)+20,PG=new Int32Array(PW*PH).fill(-1),PN=[];
+    function pc(x,y){return clamp(Math.floor((y-bxT.y0)/8)+10,1,PH-2)*PW+clamp(Math.floor((x-bxT.x0)/8)+10,1,PW-2)}
+    ways.forEach(function(r){var o={};r.Q.forEach(function(Q,d){if(r.oneway&&d)return;var n=Math.max(1,Math.round(r.L/6)),dr=d?-1:1;
+      for(var i=0;i<=n;i++){var p=r.L*i/n;sampleAt(r.p,r.cum,d?r.L-p:p,o);var z=elev(r,d?r.L-p:p),dx=o.dx*dr,dy=o.dy*dr;
+        for(var l=0;l<r.lpd;l++){var f=baseOff(r,l),x=o.x+dy*f,y=o.y-dx*f,c=pc(x,y);PT.o.push({r:r,d:d,l:l,p:p,z:z,x:x,y:y,dx:dx,dy:dy});PN.push(PG[c]);PG[c]=PT.n++}}})});
+    yield;
+    function two(i,f){var a=PT.o[i],c=pc(a.x,a.y),cx=Math.floor((a.x-bxT.x0)/8)*8+bxT.x0,cy=Math.floor((a.y-bxT.y0)/8)*8+bxT.y0,x0=a.x-cx<4.6?-1:0,x1=a.x-cx>3.4?1:0,y0=a.y-cy<4.6?-1:0,y1=a.y-cy>3.4?1:0;
+      for(var v=y0;v<=y1;v++)for(var u=x0;u<=x1;u++)for(var j=PG[c+v*PW+u],g=0;j>=0&&g<400;j=PN[j],g++)if(PT.o[j].r!==a.r)f(a,PT.o[j])}
+    (function(){function joint(r,s){var a=r.p[0],b=r.p[r.p.length-1],c=s.p[0],d=s.p[s.p.length-1],k=[K(a),K(b)];return k.indexOf(K(c))>=0||k.indexOf(K(d))>=0}
+      var ch=1;function facing(a,b){if(a.dx*b.dx+a.dy*b.dy>-.85||b.l>=b.r.use[b.d]||a.l>=a.r.use[a.d]||Math.abs(a.z-b.z)>1.7)return;var X=b.x-a.x,Y=b.y-a.y;if(Math.abs(X*a.dx+Y*a.dy)>4.2||Math.abs(Y*a.dx-X*a.dy)>2)return;
+        if(joint(a.r,b.r)&&Math.min(a.p,a.r.L-a.p)<14)return;var w=a.r.use[a.d]>=b.r.use[b.d]?a:b;if(w.l<1)w=w===a?b:a;if(w.l<1)return;w.r.use[w.d]=w.l;ch=1}
+      for(var pass=0;pass<6&&ch;pass++){ch=0;for(var i=0;i<PT.n;i++)if(PT.o[i].l===PT.o[i].r.use[PT.o[i].d]-1)two(i,facing)}})();
+    PT=PG=PN=null;
+    yield;
+    ways.forEach(function(r){r.lv=[null,null];r.jn=[null,null]});
+    /* who feeds a way: its major feeder first; forks and joins: the minor way hugs the major one's outside lane while they overlap */
+    ways.forEach(function(r){[1,-1].forEach(function(dir){var c=r.nx[D(dir)];if(c)c.forEach(function(o){o.m=[];o.turn=o.cs<.5;var f=o.r.fd||(o.r.fd=[[],[]]);f[D(o.dir)].push({r:r,dir:dir,o:o})})})});
+    ways.forEach(function(r){[1,-1].forEach(function(dir){var d=D(dir),c=r.nx[d];if(c)c.forEach(function(o,i){if(i&&!o.turn&&!c[0].turn&&!o.r.lv[D(o.dir)])o.r.lv[D(o.dir)]=ramp(o.r,o.dir,c[0],true)});
+      var f=r.fd&&r.fd[d];if(f&&f.length>1){f.sort(function(a,b){return b.o.cs*b.r.use[D(b.dir)]*(b.r.c===1?.3:1)-a.o.cs*a.r.use[D(a.dir)]*(a.r.c===1?.3:1)});for(var i=1;i<f.length;i++)if(!f[i].o.turn&&!f[0].o.turn)f[i].r.jn[D(f[i].dir)]=ramp(f[i].r,f[i].dir,f[0],false)}})});
+    ways.forEach(function(r){[1,-1].forEach(function(dir){var d=D(dir),c=r.nx[d];if(!c)return;var a=r.use[d],l;
+      c.forEach(function(o,i){var e=D(o.dir),b=o.r.use[e],f=o.r.fd[e],t;for(l=0;l<a;l++)o.m.push(Math.min(l,b-1));
+        if(c[0].turn){ // a road that ends at another: the right lanes turn right, the left ones left
+          if(c.length>1&&a>1){var oh=headOut(r,dir),rt=oh[0]*o.h[1]-oh[1]*o.h[0]<0;for(l=0;l<a;l++)if(rt?l>=Math.ceil(a/2):l<Math.floor(a/2))o.m[l]=-1}return}
+        if(i){if(o.turn){for(l=0;l<a;l++)o.m[l]=-1;return}
+          var lv=o.r.lv[e],sd=lv?lv.side:1;for(l=0;l<a;l++)o.m[l]=sd>0?(l<b?l:-1):(l>=a-b?l-Math.max(0,a-b):-1);return}
+        // the way straight on: lanes it no longer has go off with the fork beside it; lanes a joining way brings are left to it
+        var ex=0;for(t=1;t<c.length;t++)if(!c[t].turn&&c[t].r.lv[D(c[t].dir)]&&c[t].r.lv[D(c[t].dir)].side>0)ex=c[t].r.use[D(c[t].dir)];
+        var drop=Math.min(ex,Math.max(0,a-b));
+        if(f[0].r===r){var add=0;for(t=1;t<f.length;t++)if(f[t].r.jn[D(f[t].dir)]&&f[t].r.jn[D(f[t].dir)].side>0&&!f[t].o.turn)add=f[t].r.use[D(f[t].dir)];add=drop?0:Math.min(add,Math.max(0,b-a));for(l=0;l<a;l++)o.m[l]=l<drop?-1:Math.min(l-drop+add,b-1)}
+        else{var jn=r.jn[d];if(jn&&jn.side<0)for(l=0;l<a;l++)o.m[l]=Math.max(0,b-a+l)}})})});
+    ways.forEach(function(r){r.nx.forEach(function(c,d){if(!c)return;for(var l=0;l<r.use[d];l++){var any=false;c.forEach(function(o){if(o.m[l]>=0)any=true});if(!any)c[0].m[l]=Math.min(l,c[0].r.use[D(c[0].dir)]-1)}
+      c.forEach(function(o){var f=o.r.Q[D(o.dir)];o.m.forEach(function(t){if(t>=0)f[t].feed++})})})});
+    function baseOff(r,l){return r.w/2-r.lw*(l+.5)-.3}
+    /* where the car should be across the road, metres to the right of the middle line in its direction */
+    function tgtOff(c,p){var r=c.r,d=D(c.dir),l=c.lane,t=baseOff(r,l),e,i,u,M,x;
+      e=r.lv[d];if(e){x=p/5;i=Math.max(0,Math.floor(x));if(i<e.ofs.length-1){u=lerp(e.ofs[i],e.ofs[i+1],clamp(x-i,0,1));M=baseOff(e.main,e.side>0?l:Math.max(0,e.mu-r.use[d]+l))-u;t=e.side>0?Math.max(t,M):Math.min(t,M)}}
+      e=r.jn[d];if(e){x=(r.L-p)/5;i=Math.max(0,Math.floor(x));if(i<e.ofs.length-1){u=lerp(e.ofs[i],e.ofs[i+1],clamp(x-i,0,1));M=baseOff(e.main,e.side>0?l:Math.max(0,e.mu-r.use[d]+l))-u;t=e.side>0?Math.max(t,M):Math.min(t,M)}}
+      else if(c.nn&&(x=r.L-p)<32&&c.nn.pre[l])t=lerp(baseOff(c.nn.r,Math.max(0,c.nn.m[l])),t,VX.smooth(2,32,x));
+      return t}
+    yield;
+    // boxes: for each way and direction the stretches inside a box, then for each way that may follow, the boxes ahead (to 130 m past its end)
+    var J=crossBoxes(ways,nodes,elev),JG={};out.boxes=J;
+    J.forEach(function(j){var R=Math.hypot(Math.max(j.B1,-j.B0),Math.max(j.K1,-j.K0));for(var gx=Math.floor((j.x-R)/100);gx<=Math.floor((j.x+R)/100);gx++)for(var gy=Math.floor((j.y-R)/100);gy<=Math.floor((j.y+R)/100);gy++)(JG[gx+','+gy]||(JG[gx+','+gy]=[])).push(j)});
+    function inBox(j,x,y,m){var B=(x-j.x)*j.b[0]+(y-j.y)*j.b[1],Q=(x-j.x)*j.k[0]+(y-j.y)*j.k[1];return B>j.B0-m&&B<j.B1+m&&Q>j.K0-m&&Q<j.K1+m}
+    ways.forEach(function(r){r.iv=[[],[]];if(r.c===0)return;[1,-1].forEach(function(dir){if(r.oneway&&dir<0)return;var open={},o={},n=Math.max(2,Math.ceil(r.L/1.5)),I=r.iv[D(dir)];
+      for(var i=0;i<=n;i++){var p=r.L*i/n;sampleAt(r.p,r.cum,dir>0?p:r.L-p,o);var L=JG[Math.floor(o.x/100)+','+Math.floor(o.y/100)]||[];
+        for(var k=0;k<L.length;k++){var j=L[k];if(inBox(j,o.x,o.y,0)&&(!(r.level>0)&&j.z<1.7||Math.abs(elev(r,dir>0?p:r.L-p)-j.z)<2.2)){var e=open[j.i];if(!e){e=open[j.i]={j:j,er:r,ed:D(dir),a:p,b:p,ax:Math.abs(o.dx*j.b[0]+o.dy*j.b[1])>.707?0:1,s0:i===0,e0:false};I.push(e)}e.b=p;e.e0=i===n}
+          else if(open[j.i])open[j.i]=null}}
+      I.sort(function(a,b){return a.a-b.a})})});
+    ways.forEach(function(r){r.ev=[null,null];[1,-1].forEach(function(dir){if(r.oneway&&dir<0)return;var c=r.nx[D(dir)];
+      r.ev[D(dir)]=(c||[null]).map(function(first,fk){var E=[],base=0,cur={r:r,dir:dir},nxt=first,ch=[];
+        for(var h=0;h<14&&cur&&base<r.L+130;h++){cur.r.iv[D(cur.dir)].forEach(function(v){var l=null;for(var q=E.length-1;q>=0;q--)if(E[q].j===v.j){l=E[q];break}
+            if(l&&l.open&&v.s0){l.b=base+v.b;l.open=v.e0;l.xr=cur.r;l.xd=D(cur.dir);l.xp=v.b;l.ch=ch.slice()}
+            else E.push({j:v.j,ax:v.ax,ent:v,ek:h?0:fk,id:-1,a:base+v.a,b:base+v.b,s0:v.s0,open:v.e0,xr:cur.r,xd:D(cur.dir),xp:v.b,ch:ch.slice()})});
+          base+=cur.r.L;if(!nxt)break;ch.push(nxt);cur=nxt;nxt=(cur.r.nx[D(cur.dir)]||[])[0]}
+        return E.filter(function(e){return !(e.s0&&e.a<.01)&&!(e.open&&!nxt)}).sort(function(a,b){return a.a-b.a})})})});
+    /* the ways through a box, and which of them run into each other: ap = one per way in (and way out), cf = the pairs that may not be in the box together */
+    ways.forEach(function(r){r.ev.forEach(function(L){if(L)L.forEach(function(E){E.forEach(function(e){var j=e.j,v=e.ent,k=e.ek;if(!v.id)v.id=[];if(v.id[k]==null){v.id[k]=j.ap.length;j.ap.push({r:v.er,d:v.ed,k:k,a:v.a,pts:[]});j.cnt.push(0);j.w0.push(0);j.w1.push(-99)}e.id=v.id[k];
+      if(e.er==null)j.ap[e.id].len=Math.max(j.ap[e.id].len||0,e.b-e.a)})})})});
+    J.forEach(function(j){j.ap.forEach(function(A){var cur={r:A.r,dir:A.d?-1:1},p=A.a,left=A.len,k=A.k,o={};A.all=[];
+        for(var g=0;g<96&&left>=-14&&cur;g++){sampleAt(cur.r.p,cur.r.cum,cur.dir>0?p:cur.r.L-p,o);for(var l=0;l<cur.r.use[D(cur.dir)];l++){var f=baseOff(cur.r,l);var px=o.x+o.dy*cur.dir*f,py=o.y-o.dx*cur.dir*f;A.all.push(px,py);if(left>=0)A.pts.push(px,py)}
+          p+=3;left-=3;for(var h=0;h<9&&cur&&p>cur.r.L;h++){p-=cur.r.L;cur=(cur.r.nx[D(cur.dir)]||[])[k];k=0}}});
+      var n=j.ap.length;j.cf=new Uint8Array(n*n);for(var a=0;a<n;a++)for(var b=a+1;b<n;b++){var A=j.ap[a],B=j.ap[b],x=0;if(A.r===B.r&&A.d===B.d)continue;for(var u=0;u<A.pts.length&&!x;u+=2)for(var v=0;v<B.pts.length;v+=2){var X=A.pts[u]-B.pts[v],Y=A.pts[u+1]-B.pts[v+1];if(X*X+Y*Y<6.3){x=1;break}}j.cf[a*n+b]=j.cf[b*n+a]=x}
+      // a stop line that lies in the way of another road's cars (skewed crossings): the cars wait further back
+      j.ap.forEach(function(A){A.back=0;var o={};function clear(bk){for(var p=A.a-bk-.5;p>=Math.max(0,A.a-bk-6.6);p-=2){sampleAt(A.r.p,A.r.cum,A.d?A.r.L-p:p,o);for(var l=0;l<A.r.use[A.d];l++){var f=baseOff(A.r,l)*(A.d?-1:1),x=o.x+o.dy*f,y=o.y-o.dx*f;
+          for(var q=0;q<j.ap.length;q++){var B=j.ap[q];if(B.r===A.r&&B.d===A.d||B.r.nx[B.d]&&B.r.nx[B.d][B.k].turn)continue;for(var v=0;v<B.all.length;v+=2){var X=x-B.all[v],Y=y-B.all[v+1];if(X*X+Y*Y<6.3)return false}}}}return true}
+        for(var bk=0;bk<=18;bk+=3)if(clear(bk)){A.back=bk;break}});
+      j.ap.forEach(function(A){A.pts=A.all=null})});
+    ways.forEach(function(r){r.ev.forEach(function(L){if(L)L.forEach(function(E){E.forEach(function(e){e.a-=e.j.ap[e.id].back})})})});
+    // merges: lanes fed by more than one lane, outside the boxes; dc = how far before the join the lines already run into each other
+    ways.forEach(function(r){[0,1].forEach(function(d){if(r.oneway&&d)return;var q=d?r.p[r.p.length-1]:r.p[0],bx=(JG[Math.floor(q[0]/100)+','+Math.floor(q[1]/100)]||[]).some(function(j){return r.c>0&&inBox(j,q[0],q[1],0)&&Math.abs(elev(r,d?r.L:0)-j.z)<2.2});
+      r.Q[d].forEach(function(l){l.zip=l.feed>1&&!bx;l.dc=4})})});
+    ways.forEach(function(r){[1,-1].forEach(function(dir){var e=r.jn[D(dir)],c=r.nx[D(dir)];if(!e||!c)return;var n=0;while(n<e.ofs.length-1&&n<28&&Math.abs(e.ofs[n])<e.main.w/2+2.2)n++;
+      c.forEach(function(o){o.m.forEach(function(t){if(t>=0)o.r.Q[D(o.dir)][t].dc=Math.min(140,Math.max(o.r.Q[D(o.dir)][t].dc,n*5))})})})});
+    // forks: cars that left one lane for two ways follow each other until the ways are clear of each other (sep), and the way straight on keeps its line that long
+    ways.forEach(function(r){r.nx.forEach(function(c,d){if(!c||c.length<2)return;c.forEach(function(o,i){var v=o.r.lv[D(o.dir)];o.hold=0;if(!i||o.turn||!v||v.main!==c[0].r)return;
+      for(var l=0;l<r.use[d];l++){if(o.m[l]<0)continue;var M=Math.abs(baseOff(c[0].r,v.side>0?0:c[0].r.use[D(c[0].dir)]-1)),n=0;while(n<v.ofs.length-1&&Math.abs(v.ofs[n])<M+2.3)n++;var B=o.r.Q[D(o.dir)][o.m[l]],s=n*5+3;B.sep=Math.max(B.sep,s);c[0].hold=Math.max(c[0].hold||0,Math.min(40,s));
+        for(var k=Math.max(0,l-1);k<=l+1&&k<r.use[d];k++)if(c[0].m[k]>=0){var A=c[0].r.Q[D(c[0].dir)][c[0].m[k]];if(k===l){A.sep=Math.max(A.sep,s);(A.sib||(A.sib=[])).push(B);(B.sib||(B.sib=[])).push(A)}}}})})});
+    // the last 32 m before a join ease to the next way's lane line, except toward a fork, out of a two-way road, or where lanes run together in a box
+    ways.forEach(function(r){r.nx.forEach(function(c,d){if(c)c.forEach(function(o){var e=D(o.dir);o.pre=o.m.map(function(t){if(t<0||o.turn||o.r.lv[e]||(!r.oneway&&o.r.oneway))return false;if(r.oneway&&!o.r.oneway)return true;if(c.some(function(s){return s!==o&&s.r.lv[D(s.dir)]}))return false;var q=o.r.Q[e][t];if(q.feed>1){if(!q.zip)return false;q.dc=Math.max(q.dc,30)}return true})})})});
+    yield;
+    // cars
+    var tot=0;ways.forEach(function(r){r.sw=r.L*(r.use[0]+(r.oneway?0:r.use[1]))/r.gap*(small?.55:1);tot+=r.sw});
+    var N=Math.min(VX.LITE?2600:small?3600:8500,Math.round(tot)),cars=[],T=0,tick=0;
+    var iP=new Float32Array(N*3),iD=new Float32Array(N*4),iT=new Float32Array(N*2);
+    var acc=[],sum=0;ways.forEach(function(r){sum+=r.sw;acc.push(sum)});
+    function spawnWay(){var x=R3()*tot,lo=0,hi=acc.length-1;for(var g=0;g<32&&lo<hi;g++){var m=(lo+hi)>>1;if(acc[m]<x)lo=m+1;else hi=m}return ways[lo]}
+    // the guard's cells: which cars stand in each 10 m square
+    var GS=10,gw=Math.ceil((bxT.x1-bxT.x0)/GS)+40,gh=Math.ceil((bxT.y1-bxT.y0)/GS)+40,head=new Int32Array(gw*gh).fill(-1),nxtC=new Int32Array(N).fill(-1),prvC=new Int32Array(N).fill(-1),cellC=new Int32Array(N).fill(-1);
+    var PX=new Float64Array(N),PY=new Float64Array(N),PZ=new Float64Array(N),HX=new Float64Array(N),HY=new Float64Array(N),HL=new Float64Array(N);
+    function gi(x){return clamp(Math.floor((x-bxT.x0)/GS)+20,0,gw-1)}function gj(y){return clamp(Math.floor((y-bxT.y0)/GS)+20,0,gh-1)}
+    function cellOff(i){var c=cellC[i];if(c<0)return;if(prvC[i]>=0)nxtC[prvC[i]]=nxtC[i];else head[c]=nxtC[i];if(nxtC[i]>=0)prvC[nxtC[i]]=prvC[i];cellC[i]=-1}
+    function place(i,x,y,z,hx,hy){PX[i]=x;PY[i]=y;PZ[i]=z;HX[i]=hx;HY[i]=hy;var c=gj(y)*gw+gi(x);if(c===cellC[i])return;cellOff(i);cellC[i]=c;prvC[i]=-1;nxtC[i]=head[c];if(head[c]>=0)prvC[head[c]]=i;head[c]=i}
+    var MW=.9; // half a car's width with a little air
+    /* is this place taken by another car? (two turned rectangles; a car already touching may still draw away) */
+    function taken(i,x,y,z,hx,hy,more){var R=5.4+more,x0=gi(x-R),x1=gi(x+R),y0=gj(y-R),y1=gj(y+R),h=HL[i]+more;
+      for(var a=y0;a<=y1;a++)for(var b=x0;b<=x1;b++)for(var j=head[a*gw+b],g=0;j>=0&&g<60;j=nxtC[j],g++){if(j===i)continue;var X=PX[j]-x,Y=PY[j]-y;if(X*X+Y*Y>R*R)continue;var dz=PZ[j]-z;if(dz>1.7||dz<-1.7)continue;
+        var c=Math.abs(hx*HX[j]+hy*HY[j]),s=Math.abs(hx*HY[j]-hy*HX[j]);
+        if(Math.abs(X*hx+Y*hy)<h+HL[j]*c+MW*s&&Math.abs(Y*hx-X*hy)<MW+MW*c+HL[j]*s&&Math.abs(X*HX[j]+Y*HY[j])<HL[j]+h*c+MW*s&&Math.abs(Y*HX[j]-X*HY[j])<MW+MW*c+h*s)return j+1}
+      return 0}
+    // a point on a way at progress p in direction dir, off metres to the right of the middle line; the last piece is remembered (c.k)
+    var smp={x:0,y:0,dx:0,dy:0,k:1};
+    function pt(r,dir,p,k){var s=dir>0?p:r.L-p,cu=r.cum,n=cu.length-1;if(k<1||k>n)k=1;for(var g=0;g<n&&k<n&&cu[k]<s;g++)k++;for(g=0;g<n&&k>1&&cu[k-1]>s;g++)k--;
+      var a=r.p[k-1],b=r.p[k],l=(cu[k]-cu[k-1])||1,f=(s-cu[k-1])/l,dx=(b[0]-a[0])/l,dy=(b[1]-a[1])/l;smp.x=a[0]+(b[0]-a[0])*f;smp.y=a[1]+(b[1]-a[1])*f;smp.dx=dx*dir;smp.dy=dy*dir;smp.k=k;return smp}
+    function setNext(c){var o=c.r.nx[D(c.dir)],l=c.lane,k=0;c.nk=0;c.nn=null;if(o&&c.bx.length&&o[0].m[l]>=0)c.nn=o[0];else if(o){var x=0,i;for(i=0;i<o.length;i++)if(o[i].m[l]>=0)x+=o[i].w;x*=R3();for(i=0;i<o.length;i++){if(o[i].m[l]<0)continue;k=i;x-=o[i].w;if(x<=0)break}c.nk=k;c.nn=o[k]}
+      c.ev=c.r.ev[D(c.dir)][c.nk]}
+    function intoLane(c,l){var q=l.q,i=q.length;while(i>0&&q[i-1].p<c.p)i--;q.splice(i,0,c);c.q=l}
+    function unzip(c){if(c.mq){var i=c.mq.mq.indexOf(c);if(i>=0)c.mq.mq.splice(i,1);c.mq=null}}
+    function leave(c){var i=c.q?c.q.q.indexOf(c):-1;if(i>=0)c.q.q.splice(i,1);c.q=null;unzip(c);while(c.bx.length)freeBox(c,0);cellOff(c.i)}
+    function freeBox(c,i){var b=c.bx[i];b.j.in[b.ax]--;b.j.cnt[b.id]--;b.xl.pend--;var n=b.xl.inb.indexOf(b);if(n>=0)b.xl.inb.splice(n,1);c.bx.splice(i,1)}
+    /* put a car on the road where there is room; a car that finds none stays off the road and tries again */
+    function spawn(c,tries){for(var g=0;g<tries;g++){var r=spawnWay(),dir=r.oneway?1:(R3()<.5?1:-1),d=D(dir),p=R3()*r.L,l=Math.floor(R3()*r.use[d]),Q=r.Q[d][l],ok=true,i;
+        for(i=0;i<r.iv[d].length&&ok;i++){var v=r.iv[d][i];if(p>v.a-1&&p<v.b+1)ok=false}if(!ok||(!r.nx[d]&&p>r.L-30))continue;if(tick)for(i=Q.q.length-1;i>=0&&ok;i--){var a=Q.q[i];if(a.p>p&&a.p<p+90&&a.v<2)ok=false}if(!ok)continue; // not into a queue
+        c.r=r;c.dir=dir;c.lane=l;c.p=p;c.k=1;c.nn=null;var off=tgtOff(c,p),o=pt(r,dir,p,1),x=o.x+o.dy*off,y=o.y-o.dx*off,z=elev(r,dir>0?p:r.L-p);
+        if(taken(c.i,x,y,z,o.dx,o.dy,2.5))continue;
+        c.v0=r.v0*(.8+R3()*.4);c.v=c.v0*.6;c.off=off;c.a=0;c.st=0;c.hid=false;c.hold=0;c.by=-1;c.bt=0;place(c.i,x,y,z,o.dx,o.dy);intoLane(c,Q);setNext(c);return true}
+      c.hid=true;return false}
+    for(var i=0;i<N;i++){var c={i:i,tint:R3(),bx:[],q:null,mq:null,hid:true,brake:0,a:0,v:0,v0:0,st:0,tk:0,bt:0,wb:-9,hold:0,r:null,dir:1,lane:0,p:0,k:1,off:0,nk:0,nn:null,ev:null,ld:null,xl:null,by:-1,col:CARCOL[carColour(R3())],sz:R3()>.8?1.1:1};HL[i]=2.2*c.sz+.04;cars.push(c);iT[i*2]=.75+.5*c.tint;iT[i*2+1]=R3();spawn(c,12);if(!c.hid)c.a=1;if(i%1500===1499)yield}
     out.carCount=N;
     // instanced quad
     var qg=new THREE.InstancedBufferGeometry();qg.setAttribute('position',new THREE.BufferAttribute(new Float32Array([-1,-1,0, 1,-1,0, 1,1,0, -1,1,0]),3));qg.setIndex([0,1,2,0,2,3]);
-    var iP=new Float32Array(N*3),iD=new Float32Array(N*4),iT=new Float32Array(N*2);
-    cars.forEach(function(c,i){iT[i*2]=.75+.5*c.tint;iT[i*2+1]=R3()});
     var aP=new THREE.InstancedBufferAttribute(iP,3),aD=new THREE.InstancedBufferAttribute(iD,4);aP.setUsage(THREE.DynamicDrawUsage);aD.setUsage(THREE.DynamicDrawUsage);
     qg.setAttribute('iPos',aP);qg.setAttribute('iDir',aD);qg.setAttribute('iTint',new THREE.InstancedBufferAttribute(iT,2));qg.instanceCount=N;
     var m=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,fog:true,side:THREE.DoubleSide,
@@ -701,42 +863,95 @@ function* build(data){
     pointMats.push(m);
     var mesh=new THREE.Mesh(qg,m);mesh.frustumCulled=false;mesh.renderOrder=6;S.add(mesh);out.traffic=mesh;
     // solid bodies under the lamps for the cars near the camera
-    cars.forEach(function(c){c.col=CARCOL[carColour(R3())];c.sz=R3()>.8?1.1:1});
     var TB=carMesh(S,VX.LITE?500:1400,'traffic-bodies'),tcap=VX.LITE?500:1400;
     out.views.push(function(cam){var cp=cam.position,n=0;if(cp.y<1100){var R2=950*950;
       for(var i=0;i<N&&n<tcap;i++){if(iD[i*4+3]<.4)continue;var x=iP[i*3],y=iP[i*3+1],z=iP[i*3+2],dx=x-cp.x,dy=y-cp.y,dz=z-cp.z;if(dx*dx+dy*dy+dz*dz>R2)continue;
         var c=cars[i];TB.a[n*4]=x;TB.a[n*4+1]=y-.75;TB.a[n*4+2]=z;TB.a[n*4+3]=Math.atan2(iD[i*4+1],iD[i*4]);TB.b[n*4]=c.col[0];TB.b[n*4+1]=c.col[1];TB.b[n*4+2]=c.col[2];TB.b[n*4+3]=c.sz;n++}}
       TB.g.instanceCount=n;TB.ia.needsUpdate=true;TB.ib.needsUpdate=true;TB.mesh.visible=n>0});
     // simulation
-    var order=cars.map(function(c,i){return i}),keyv=new Float64Array(N),first={},T=0,smp={};
-    function prog(c){return c.dir>0?c.s:c.r.L-c.s}
-    function stopAhead(c,p,t){var best=1e9,st=c.r.stops[c.dir>0?0:1];
-      for(var i=0;i<st.length;i++){var d=st[i].p-p;if(d>-.5&&d<best&&d<90){var sg=signal(st[i].nd,st[i].axis,t);if(sg===2||(sg===1&&d>14))best=d}}
-      if(c.nn){var rest=c.r.L-p,st2=c.nn.r.stops[c.nn.dir>0?0:1];for(var j=0;j<st2.length;j++){var d2=rest+st2[j].p;if(d2>-.5&&d2<best&&d2<90){var sg2=signal(st2[j].nd,st2[j].axis,t);if(sg2===2||(sg2===1&&d2>14))best=d2}}}
-      return best}
-    function step(dt){T+=dt;var i,c,n=cars.length;
-      for(i=0;i<n;i++){c=cars[i];keyv[i]=((c.r.ti*2+(c.dir>0?0:1))*8+Math.min(c.lane,7))*1e5+prog(c)}
-      for(i=1;i<n;i++){var x=order[i],kx=keyv[x],j=i-1;while(j>=0&&keyv[order[j]]>kx){order[j+1]=order[j];j--}order[j+1]=x}
-      first={};for(i=n-1;i>=0;i--){var kk=Math.floor(keyv[order[i]]/1e5);first[kk]=order[i]}
-      for(i=0;i<n;i++){var ci=order[i];c=cars[ci];var p=prog(c),kc=Math.floor(keyv[ci]/1e5),gap=1e9;
-        if(i+1<n&&Math.floor(keyv[order[i+1]]/1e5)===kc)gap=keyv[order[i+1]]-keyv[ci]-4.8;
-        else if(c.nn){var kn=(c.nn.r.ti*2+(c.nn.dir>0?0:1))*8+Math.min(c.lane,c.nn.r.lpd-1,7),fj=first[kn];if(fj!=null)gap=c.r.L-p+(keyv[fj]-kn*1e5)-4.8}
-        gap=Math.min(gap,stopAhead(c,p,T)-1.5);
-        var vt=Math.min(c.v0,Math.sqrt(Math.max(0,2*3.2*(gap-1.8))));var brake=vt<c.v-.3||c.v<.6;
-        if(vt<c.v)c.v=Math.max(vt,c.v-8*dt);else c.v=Math.min(vt,c.v+2.4*dt);if(gap<.3)c.v=0;
-        c.brake=brake?1:0;c.s+=c.v*c.dir*dt;
-        if(!c.nn&&prog(c)>c.r.L-25)c.a=Math.max(0,c.a-dt*1.2);else c.a=Math.min(1,c.a+dt*1.5);
-        var pp=prog(c);if(pp>c.r.L){var over=pp-c.r.L;if(c.nn&&c.a>.05){var nn=c.nn;c.r=nn.r;c.dir=nn.dir;c.s=nn.dir>0?over:nn.r.L-over;c.lane=Math.min(c.lane,nn.r.lpd-1);c.seg=1;setNext(c)}else spawn(c)}}
+    function flowing(l,from,far){ // free metres past a point of a lane before the first standing car, less the room the moving cars between will need; 1e9 = open
+      var q=l.q;for(var i=q.length-1;i>=0;i--){var o=q[i];if(o.p<from)continue;if(o.p-from>far)return 1e9;if(o.v<5)return o.p-from-LEN*.5-FL.m*7;FL.m++}return -1}
+    var FL={m:0};
+    /* room past the far line for this car and all that are already in the box for the same lane */
+    function room(c,e){var l=c.lane,i,n;for(i=0;i<e.ch.length;i++){n=e.ch[i].m[l];l=n<0?0:n}var xl=e.xr.Q[e.xd][l],from=e.xp,r=e.xr,d=e.xd,done=0;c.xl=xl;FL.m=0;
+      // the next stop line within 55 m counts as the end of the road unless that box is letting this side through
+      var ix=c.ev.indexOf(e),nx=c.ev[ix+1],lim=55;if(nx&&nx.a-e.b<55&&nx.a-e.b>=7){if(nx.j.nd)i=signal(nx.j.nd,nx.ax,T)!==0||signal(nx.j.nd,nx.ax,T+7)!==0;else{i=false;for(var u=0,w=nx.j.cnt.length;u<w;u++)if(nx.j.cf[nx.id*w+u]&&(nx.j.cnt[u]>0||T-nx.j.w1[u]<.6))i=true}if(i)lim=nx.a-e.b}
+      for(var h=0;h<5&&done<lim;h++){var f=flowing(r.Q[d][l],from,lim-done);if(f>=1e8)break;if(f!==-1)return f+done>=7*(xl.pend+1);done+=r.L-from;from=-20;n=r.nx[d];if(!n)return true;l=Math.max(0,n[0].m[l]);
+        // the lane runs into another one there: there must be room before the join, or hardly anybody else making for it
+        var z=n[0].r.Q[D(n[0].dir)][l];if(z.zip){if(done>=7*(xl.pend+FL.m+1))return true;if(z.mq.length>1+xl.pend)return false}
+        r=n[0].r;d=D(n[0].dir)}
+      return lim>=55||lim>=7*(xl.pend+FL.m+1)}
+    /* may the car go into the box now? */
+    function mayGo(c,e){var j=e.j,id=e.id,n=j.cnt.length,i;
+      if(j.nd&&(signal(j.nd,e.ax,T)!==0||j.in[1-e.ax]>0))return false;
+      if(!room(c,e))return false;
+      if(T-j.w1[id]>.6)j.w0[id]=T;j.w1[id]=T; // since when this side has been asking
+      for(i=0;i<n;i++)if(j.cf[id*n+i]&&(j.cnt[i]>0||(T-j.w1[i]<.6&&T-j.w0[i]>14&&j.w0[i]<j.w0[id])))return false;
+      return true}
+    function boxes(c,gap){var E=c.ev,p=c.p,i,k,e,d,held;
+      for(i=0;i<E.length;i++){e=E[i];d=e.a-p;if(d<-.5)continue;if(d>60)break;held=false;for(k=0;k<c.bx.length;k++)if(c.bx[k].j===e.j)held=true;if(held)continue;
+        // the car ahead in the lane has not gone in yet: just follow it
+        if(c.ld&&c.ld.p<e.a&&!c.ld.bx.some(function(b){return b.j===e.j}))return gap;
+        var near=d<=c.v*c.v/6.4+4.6,ok=mayGo(c,e),last=i,xs=[c.xl];
+        // a second box right behind the first: both or neither
+        for(k=i+1;ok&&k<E.length&&k<i+4&&E[k].a-E[k-1].b<7;k++){ok=mayGo(c,E[k]);last=k;xs.push(c.xl)}
+        if(!ok){if(last>i)e.j.w1[e.id]=-99;c.wb=tick;return Math.min(gap,d-1.5)}
+        if(!near)return gap;
+        // lanes that run together in the box: go in only when the gap for this car is there, so that no car stands inside waiting for one
+        for(k=0,held=e.b-p+2.6;c.st<25&&k<xs[0].inb.length;k++){var q=xs[0].inb[k];if(q.j===e.j&&q.c.q!==c.q&&q.rem>held-LEN-2&&q.rem<held+9)return Math.min(gap,d-1.5)}
+        for(k=i;k<=last;k++){var x=xs[k-i];E[k].j.in[E[k].ax]++;E[k].j.cnt[E[k].id]++;E[k].j.w0[E[k].id]=T;x.pend++;c.bx.push({j:E[k].j,ax:E[k].ax,id:E[k].id,rem:E[k].b-p+2.6,xl:x,c:c});x.inb.push(c.bx[c.bx.length-1])}
+        i=last}
+      return gap}
+    function move(c,dt){var lost=c.st>150||c.bt>14,r=c.r,d=D(c.dir),p=c.p,gap=1e9,i,o,b,q,rest=r.L-p,stat=c.v<.05;
+      if(c.ld)gap=c.ld.p-p-LEN;
+      else if(c.nn){ // first in its lane: the last car of the lane it runs into, a few ways ahead
+        var n=c.nn,l=c.lane,far=rest;
+        for(i=0;n&&i<6&&far<75;i++){l=Math.max(0,(i?n.m[l]:n.m[l]));q=n.r.Q[D(n.dir)][l].q;if(q.length){gap=far+q[q.length-1].p-LEN;break}far+=n.r.L;o=n.r.nx[D(n.dir)];n=o&&o[0]}
+        o=r.nx[d];if(o.length>1&&rest<40)for(i=0;i<o.length;i++){if(o[i]===c.nn||o[i].m[c.lane]<0)continue;q=o[i].r.Q[D(o[i].dir)][o[i].m[c.lane]];b=Math.max(7,q.sep);q=q.q;if(q.length&&q[q.length-1].p<b)gap=Math.min(gap,rest+q[q.length-1].p-LEN)}}
+      if(c.q.sib&&p<c.q.sep)for(i=0;i<c.q.sib.length;i++){q=c.q.sib[i].q;for(b=q.length-1;b>=0;b--){o=q[b];if(o.p<p||(o.p===p&&o.i<c.i))continue;if(o.p<c.q.sep)gap=Math.min(gap,o.p-p-LEN);break}}
+      // merging lanes take turns
+      if(c.nn&&rest<170){var z=c.nn.r.Q[D(c.nn.dir)][c.nn.m[c.lane]];if(z&&z.zip&&rest<z.dc+30){if(c.mq!==z){unzip(c);z.mq.push(c);c.mq=z}
+        for(i=0;i<z.mq.length;i++){o=z.mq[i];if(o===c||o.q===c.q)continue;var od=o.r.L-o.p;if(o.st>2&&(od>z.dc||tick-o.wb<2))continue;if(od<rest||(od===rest&&o.i<c.i))gap=Math.min(gap,rest-od-LEN+.6*Math.max(0,od-z.dc))}}}
+      if(c.st>1)for(i=c.bx.length-1;i>=0;i--)if(c.bx[i].rem<3.5)freeBox(c,i); // stands past the far line: the box is free
+      gap=boxes(c,gap);
+      // in a box: cars bound for the same lane keep behind each other, whatever lane they came from
+      for(i=0;i<c.bx.length;i++){b=c.bx[i];q=b.xl.inb;for(var g=0;g<q.length;g++){o=q[g];if(o.c!==c&&o.j===b.j&&(o.rem<b.rem||(o.rem===b.rem&&o.c.i<c.i)))gap=Math.min(gap,b.rem-o.rem-LEN)}}
+      var vt=Math.min(c.v0,Math.sqrt(Math.max(0,6.4*(gap-1.8))));c.brake=vt<c.v-.3||c.v<.6?1:0;
+      if(vt<c.v)c.v=Math.max(vt,c.v-8*dt);else c.v=Math.min(vt,c.v+2.4*dt);if(gap<.3)c.v=0;
+      var ds=Math.min(c.v*dt,Math.max(0,gap-.25));
+      if(!c.nn&&rest<25)c.a=Math.max(0,c.a-dt*1.2);else if(lost)c.a=Math.max(0,c.a-dt*1.2);else c.a=Math.min(1,c.a+dt*1.5);
+      if(c.a<=0&&(lost||!c.nn)){if(lost)out.unstuck=(out.unstuck||0)+1;leave(c);spawn(c,3);return}
+      if(ds<1e-4){c.v=0;c.st+=dt;c.by=-1;c.bt=0;return}
+      /* the new place; if it is taken, try it once without the sideways move and once moving a little away from the other car */
+      var over=p+ds>=r.L&&c.nn,ease=c.hold>0?0:Math.min(1,ds*.14),t=tgtOff(c,p+ds),lat=clamp((t-c.off)*ease,-.3*ds,.3*ds),np,nr,dir,lane,off,k,s,x,y,hx,hy,zz,ax,ay,hit=0;
+      for(var g2=0;g2<3;g2++){np=p+ds;nr=r;dir=c.dir;lane=c.lane;off=c.off+lat;s=pt(r,dir,np,c.k);x=s.x+s.dy*off;y=s.y-s.dx*off;
+        if(over){nr=c.nn.r;dir=c.nn.dir;lane=Math.max(0,c.nn.m[c.lane]);k=dir>0?1:nr.p.length-1;s=pt(nr,dir,0,k);ax=x-s.x;ay=y-s.y;np=clamp(ax*s.dx+ay*s.dy,-14,Math.min(14,nr.L*.8));s=pt(nr,dir,np,k);ax=x-s.x;ay=y-s.y;off=ax*s.dy-ay*s.dx;x=s.x+s.dy*off;y=s.y-s.dx*off}
+        var he=Math.min(1,ds*.3);hx=HX[c.i]+(s.dx-HX[c.i])*he;hy=HY[c.i]+(s.dy-HY[c.i])*he;var hl=Math.hypot(hx,hy);if(hl<.2){hx=s.dx;hy=s.dy}else{hx/=hl;hy/=hl}
+        zz=elev(nr,dir>0?np:nr.L-np);hit=taken(c.i,x,y,zz,hx,hy,0);if(!hit)break;
+        if(!g2)lat=0;else if(g2===1){var rs=(PX[hit-1]-x)*s.dy-(PY[hit-1]-y)*s.dx;lat=(rs>0?-1:1)*.25*ds;if(Math.abs(c.off+lat-t)>2.2)break}}
+      if(hit){c.v=0;c.brake=1;c.st+=dt;c.by=hit-1;o=cars[hit-1];if(o.bt>0||(o.q!==c.q&&!(c.nn&&c.nn.r===o.r)))c.bt+=dt;
+        // two cars nose to nose where lanes run together: one of them backs up a little and lets the other through
+        if((o.by===c.i?c.i<o.i:o.by<0&&o.st>2&&o.r===r&&o.q!==c.q)&&c.bt>1.5&&c.bt<6&&p>.5){np=p-.8*dt;s=pt(r,c.dir,np,c.k);x=s.x+s.dy*c.off;y=s.y-s.dx*c.off;if(!taken(c.i,x,y,PZ[c.i],HX[c.i],HY[c.i],0)){place(c.i,x,y,PZ[c.i],HX[c.i],HY[c.i]);c.p=np;for(i=0;i<c.bx.length;i++)c.bx[i].rem+=.8*dt}}
+        return}
+      c.st=0;c.by=-1;c.bt=0;k=s.k;place(c.i,x,y,zz,hx,hy);
+      if(over){c.hold=c.nn.hold||0;q=c.q.q;i=q.indexOf(c);if(i>=0)q.splice(i,1);unzip(c);c.r=nr;c.dir=dir;c.lane=lane;c.p=np;c.v0=c.v0/r.v0*nr.v0;intoLane(c,nr.Q[D(dir)][lane]);setNext(c)}
+      if(c.hold>0)c.hold-=ds;
+      c.p=np;c.off=off;c.k=k;
+      for(i=c.bx.length-1;i>=0;i--){c.bx[i].rem-=ds;if(c.bx[i].rem<=0)freeBox(c,i)}}
+    var lanesAll=[];ways.forEach(function(r){r.Q.forEach(function(q){q.forEach(function(l){lanesAll.push(l)})})});
+    function step(dt){T+=dt;tick++;var i,k,q,c,n;
+      for(i=0,n=lanesAll.length;i<n;i++){q=lanesAll[i].q;if(!q.length)continue;
+        for(k=0;k<q.length;){c=q[k];if(c.tk===tick){k++;continue}c.tk=tick;c.ld=k?q[k-1]:null;move(c,dt);if(q[k]===c)k++}}
+      for(i=0,n=cars.length;i<n;i++)if(cars[i].hid)spawn(cars[i],1);
       write()}
     /* VDM (our pages, VX.TRAFFIC_EDGE = [from, to] metres inside the box): cars fade out toward the box edge, where the streamed traffic takes over */
-    var TE=VX.TRAFFIC_EDGE||null,bxT=out.bbox;
+    var TE=VX.TRAFFIC_EDGE||null;
     function write(){
-      for(var i=0;i<cars.length;i++){var c=cars[i],r=c.r,o=sampleAt(r.p,r.cum,clamp(c.s,0,r.L),smp);
-        var tgt=c.dir*(r.w/2-r.lw*(c.lane+.5)-.3);if(c.off==null)c.off=tgt;else c.off+=(tgt-c.off)*.04;
-        iP[i*3]=o.x+o.dy*c.off;iP[i*3+1]=elev(r,c.s)+.75;iP[i*3+2]=-(o.y-o.dx*c.off);
-        iD[i*4]=o.dx*c.dir;iD[i*4+1]=o.dy*c.dir;iD[i*4+2]=(c.brake||0)+(c.r.blvd?2:0);iD[i*4+3]=c.a*(TE?VX.smooth(TE[0],TE[1],Math.min(o.x-bxT.x0,bxT.x1-o.x,o.y-bxT.y0,bxT.y1-o.y)):1)}
+      for(var i=0;i<N;i++){var c=cars[i];if(c.hid){iD[i*4+3]=0;continue}
+        var x=PX[i],y=PY[i];iP[i*3]=x;iP[i*3+1]=PZ[i]+.75;iP[i*3+2]=-y;
+        iD[i*4]=HX[i];iD[i*4+1]=HY[i];iD[i*4+2]=(c.brake||0)+(c.r.blvd?2:0);iD[i*4+3]=c.a*(TE?VX.smooth(TE[0],TE[1],Math.min(x-bxT.x0,bxT.x1-x,y-bxT.y0,bxT.y1-y)):1)}
       aP.needsUpdate=true;aD.needsUpdate=true}
-    yield;for(var w=0;w<30;w++){step(.5);yield} // settle into queues and gaps
+    yield;for(var w=0;w<60;w++){step(.25);if(w%2)yield} // settle into queues and gaps
     /* VDM (balanced and light levels, app/PERFORMANCE.md): the traffic is worked out every 2nd frame from 2.5 km camera distance and
        every 4th from 6 km, with the time of the frames left out (at most 0.12 s), so a car moves less than about half a screen pixel
        between updates: about 3 ms a frame on a slow processor saved. Full level, pictures and &cuts=0: every frame as before. */
@@ -1069,10 +1284,6 @@ function* build(data){
         '  float shm=step(.55,hh(sc+1.7))*(1.-smoothstep(sr*.35,sr+fw*.5,length(sf)));',
         '  shm=mix(shm,.45*.43*3.14*.7*.7/42.,smoothstep(.12,.45,fw/1.4))*(1.-paved);',
         '  alb=mix(alb,vec3(.035,.042,.03),shm*.85);',
-        // stored trailers and containers in rows on some of the bare yards near development
-        '  {vec2 yc=floor(p/70.);float yh=hh(yc+17.3);if(yh<.16&&dev>.2){vec2 yf=p-yc*70.-vec2(8.,8.);float ri=floor(yf.y/4.2);vec2 tf=vec2(mod(yf.x,15.)-7.5,mod(yf.y,4.2)-2.1);',
-        '   float on=step(0.,yf.x)*step(yf.x,54.)*step(0.,yf.y)*step(yf.y,50.)*step(.3,hh(vec2(floor(yf.x/15.),ri)+yc));float tr=clamp(.5-rbox(tf,vec2(6.3,1.25),.1)/max(fw,1e-3),0.,1.)*on;',
-        '   tr=mix(tr,on*.62,smoothstep(.5,1.4,fw));vec3 tc=mix(vec3(.3,.3,.29),vec3(.2,.14,.1),step(.6,hh(vec2(floor(yf.x/15.),ri)+yc*3.)));alb=mix(alb,tc,tr*(1.-paved*.5));}}',
         ' }else if(k<1.5){', // surface parking: aged asphalt, stall paint, parked cars, lit by the pole grid in the light map
         '  vec2 ax=vK.yz;vec2 d=p-vG.xy;vec2 q=vec2(dot(d,ax),dot(d,vec2(-ax.y,ax.x)));float qL=vG.z,rL=vG.w,seed=floor(vK.w),dens=fract(vK.w);',
         '  vec2 fq=fwidth(q);float fwq=max(max(fq.x,fq.y),1e-4);',
@@ -1192,8 +1403,11 @@ function* build(data){
         '  float v=vK.z,hw=vK.w;float fv=fwidth(v);alb=vec3(.34,.315,.28)*(.88+.24*bn(vec2(vK.y*.7,v),3.,max(fv,fw)));',
         '  alb=mix(alb,vec3(.05,.05,.055),clamp(ln(v-hw*.8,hw*.25,fv),0.,1.)*.8);',
         ' }else{', // intersection markings
-        '  float x=vK.y,y=vK.z,mk=vK.w;float fx=fwidth(x),fy=fwidth(y);alb=vec3(.1,.1,.104)*(.9+.2*bn(p,8.,fw));',
-        '  if(mk>1.5){}',
+        '  float x=vK.y,y=vK.z,mk=vK.w;float fx=fwidth(x),fy=fwidth(y);',
+        // the roads' own asphalt, in the shade every main road starts and ends with, so the junction is one surface with its lanes
+        '  float jt=hh(vec2(0.,6.));alb=vec3(.088,.088,.092)*(jt<.25?.72:jt<.6?1.:jt<.85?1.2:.88)*(.9+.2*bn(p*vec2(.6,.6),8.,fw))*(.96+.08*bn(p+7.,1.5,fw));',
+        // the lamps, the signs and both streets' traffic all light the middle of a junction: held back so it stays the shade of its lanes, with the tyre marks of both streets
+        '  if(mk>1.5){alb*=vec3(.73,.69,.64)*(.84+.32*bn(vec2(x,y*.07),1.7,fx))*(.92+.16*bn(vec2(x*.07,y)+31.,1.7,fy));}',
         '  else if(mk>.5){alb=mix(alb,PAINT,.88);}',
         '  else{float dd=abs(fract(x/1.2)-.5)*1.2;float z=ln(dd,.3,fx);z=mix(z,.5,smoothstep(.3,.8,fx));z*=1.-smoothstep(vG.y*.5-.35,vG.y*.5-.05,abs(y));alb=mix(alb,PAINT,z*.9*(.8+.2*bn(p*3.,2.,fw)));}',
         ' }',

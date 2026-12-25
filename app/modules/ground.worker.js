@@ -9,22 +9,32 @@
  *   mid  (zoom 13 tiles): drape, simple road ribbons, lamp heads, traffic on the main roads, airport lights.
  * The roads' mesh and the solid mesh are laid out in 8 x 8 cells a tile (inCells), of which the main thread sends the ones in view.
  * (&cells=0: the old layout, the mid tiles' triangles in four quadrant groups.)
+ * The near level also sends the centre lines of the roads that carry traffic (tw: trafficWays), from which the main thread builds the network
+ * its cars drive on (ground.js trafficSim); with &traffic2=0 it does not, and everything is as before.
  * Everything is in tile-local metres (X east, Y up, Z south), heights from env.ground at each vertex.
  * Road vertices carry aA = (u along: paint phase, v across (+ left of travel), half width, class) and
  * aB = (lanes or lot seed, flags, metres past the junction behind, metres before the junction ahead),
- * aC = (Guide class, sidewalk width, traffic phase coordinate (anchored like the cars' flow), 0). */
+ * aC = (Guide class, sidewalk width, traffic phase coordinate (anchored like the cars' flow), with roads2 the lift of the layer, else 0).
+ * roads2 (ROADS-48, 2026-12-25; &roads2=0: the roads as before), the near level only, except that turn lanes are dark in both:
+ *   streets()  the map data runs one line round a corner from one street into another: cut at every shared point and joined again straight on,
+ *              roundabouts found as rings, ends that lost their shared point tied to the street they touch.
+ *   layers     what lies beside a road (sidewalks, medians) is a layer of its own under every road, so where roads meet their asphalt is one
+ *              clean shape, a side street opens the main road's kerb, and no sidewalk ever lies on a lane.
+ *   knots()    where streets of tertiary class or higher cross, all their meeting points are one junction: every road is cut off square at its
+ *              stop bar and patch() lays one asphalt shape with its corners, sidewalks, crossings and bars.
 /* global VDMW, Pbf */
 (function () {
   'use strict';
   // classes (also read by the shader in ground.js)
   var MOT = 0, TRK = 1, PRI = 2, SEC = 3, TER = 4, MIN = 5, SRV = 6, LOT = 7, RAIL = 8, RWY = 9, TWY = 10, APR = 11, WALL = 12, RACE = 13, DRAPE = 14, MONO = 15;
+  var PAINT = 16;            // crossings and stop bars (roads2)
   var RANK = [9, 8, 7, 6, 5, 4, 3, 2, 1, 10, 3, 1, 0, 4, 0, 1];
-  var FL_ONE = 1, FL_CWA = 2, FL_CWB = 4, FL_BRG = 8, FL_RAMP = 16, FL_BULB = 32, FL_BLVD = 64, FL_DIRT = 128, FL_TONE = 256;   // FL_TONE: one-way in the map data (the mid level draws every main road as one-way)
+  var FL_ONE = 1, FL_CWA = 2, FL_CWB = 4, FL_BRG = 8, FL_RAMP = 16, FL_BULB = 32, FL_BLVD = 64, FL_DIRT = 128, FL_TONE = 256, FL_UND = 512, FL_MED = 1024, FL_PLAIN = 2048;   // FL_TONE: one-way in the map data (the mid level draws every main road as one-way)
   var LON0 = -115.1725, LAT0 = 36.115, KX = 89900, KY = 111000;
   var PP = 12, PT = 192;     // the paint period and the traffic period every piece is anchored to at tile and box edges
 
   /* ---------- road classes in the Guide's terms: carriageway width and lanes (both directions), sidewalks ---------- */
-  function spec(p, mid) {
+  function spec(p, mid, r2) {
     var c = p['class'], one = p.oneway == 1 || p.oneway === true, ramp = p.ramp == 1, sv = p.service;
     var s = { cls: 0, gc: -1, w: 10, lanes: 2, one: one, ramp: ramp, sw: 0 };
     function set(cls, gc, w1, l1, w2, l2) { s.cls = cls; s.gc = gc; if (s.one) { s.w = w1; s.lanes = l1; } else { s.w = w2; s.lanes = l2; } }
@@ -49,6 +59,7 @@
       default: return null;
     }
     if ((s.cls === SRV || s.cls === MIN) && /unpaved|gravel|dirt|ground|compacted|sand|earth/.test(p.surface || '')) { s.dirt = true; s.gc = 5; }
+    s.dgc = s.gc; if (r2 && ramp && s.gc === 1 && (c === 'primary' || c === 'secondary' || c === 'tertiary')) { s.link = true; s.dgc = c === 'primary' ? 2 : 3; }   // a turn lane or slip road of a street: the street's own asphalt (dgc), not a freeway ramp's concrete
     finish(s, false); if (s.dirt) { s.sw = 0; s.wl = s.wr = s.hw; }
     return s;
   }
@@ -193,8 +204,8 @@
 
   /* ---------- geometry accumulator ---------- */
   function Geo() { this.P = []; this.N = []; this.A = []; this.B = []; this.C = []; this.I = []; }
-  Geo.prototype.v = function (x, y, z, nx, ny, nz, a0, a1, a2, a3, b0, b1, b2, b3, c0, c1, c2) {
-    this.P.push(x, y, z); this.N.push(nx, ny, nz); this.A.push(a0, a1, a2, a3); this.B.push(b0, b1, b2, b3); this.C.push(c0 === undefined ? -1 : c0, c1 || 0, c2 || 0, 0); return this.P.length / 3 - 1;
+  Geo.prototype.v = function (x, y, z, nx, ny, nz, a0, a1, a2, a3, b0, b1, b2, b3, c0, c1, c2, c3) {
+    this.P.push(x, y, z); this.N.push(nx, ny, nz); this.A.push(a0, a1, a2, a3); this.B.push(b0, b1, b2, b3); this.C.push(c0 === undefined ? -1 : c0, c1 || 0, c2 || 0, c3 || 0); return this.P.length / 3 - 1;
   };
   /* a triangle whose face points the way its first vertex's normal does */
   Geo.prototype.t = function (a, b, c) {
@@ -288,7 +299,7 @@
   }
 
   function build(tile, env, params, NBS, GFAR) {
-    var NEAR = params.mode !== 'mid', LOW = params.tier === 'low', TS = tile.size, E = TS / 2;
+    var R2 = !!params.roads2, NEAR = params.mode !== 'mid', LOW = params.tier === 'low', TS = tile.size, E = TS / 2;
     var center = env.toLngLat(0, 0), sodP = sodiumShare(center[0], center[1]);
     var tseed = (tile.x * 7919 + tile.y * 104729) | 0;
     function toLocalW(X, Z) { return env.toLocal(X / KX + LON0, LAT0 - Z / KY); }
@@ -394,6 +405,66 @@
       }
       raw = raw.filter(function (r, i) { if (dead[i]) return false; for (var k = 0; k < r.x.length; k++) if (Math.abs(r.x[k]) < E + 700 && Math.abs(r.z[k]) < E + 700) return true; return false; });
     }
+    if (R2 && NEAR) raw = streets(raw);
+    function streets(raw) {
+      var RANKC = { motorway: 6, trunk: 5, primary: 4, secondary: 3, tertiary: 2, minor: 1, busway: 0 }, ST = /^(motorway|trunk|primary|secondary|tertiary|minor|busway)$/, DR = /^(motorway|trunk|primary|secondary|tertiary|minor|busway|service|track)$/, cnt = {}, G0 = {}, BK = 40, out = [], ED = [], ends = {}, i, k;
+      function dr(r) { return DR.test(r.p['class']) && r.p.brunnel !== 'tunnel'; }
+      raw.forEach(function (r) { for (var i = 0; i < r.x.length; i++) { var k = key(r.x[i], r.z[i]); if (!i || k !== key(r.x[i - 1], r.z[i - 1])) cnt[k] = (cnt[k] || 0) + 1; } });
+      /* an end that lies on another street without a point in common (simplified away in the map data) is tied to it */
+      raw.forEach(function (r, ri) { if (!dr(r)) return; for (var i = 0; i + 1 < r.x.length; i++) { var i0 = Math.floor((Math.min(r.x[i], r.x[i + 1]) - 2) / BK), i1 = Math.floor((Math.max(r.x[i], r.x[i + 1]) + 2) / BK), j0 = Math.floor((Math.min(r.z[i], r.z[i + 1]) - 2) / BK), j1 = Math.floor((Math.max(r.z[i], r.z[i + 1]) + 2) / BK); if ((i1 - i0 + 1) * (j1 - j0 + 1) > 400) continue; for (var a = i0; a <= i1; a++) for (var b = j0; b <= j1; b++) { var c = a + ',' + b; (G0[c] = G0[c] || []).push(ri, i); } } });
+      var ins = {};
+      raw.forEach(function (r, ri) { if (!dr(r) || r.p.service === 'parking_aisle') return; [0, r.x.length - 1].forEach(function (e) {
+        var x = r.x[e], z = r.z[e]; if (cnt[key(x, z)] > 1 || Math.max(Math.abs(x), Math.abs(z)) > E + 650) return;
+        var L = G0[Math.floor(x / BK) + ',' + Math.floor(z / BK)] || [], bd = 1.7, best = null;
+        for (var q = 0; q < L.length; q += 2) { var o = raw[L[q]], j = L[q + 1]; if (L[q] === ri || (o.p.layer || 0) !== (r.p.layer || 0) || (o.p.brunnel || '') !== (r.p.brunnel || '') || o.p.service === 'parking_aisle') continue;
+          var dx = o.x[j + 1] - o.x[j], dz = o.z[j + 1] - o.z[j], l2 = dx * dx + dz * dz; if (l2 < .01) continue; var t = Math.max(0, Math.min(1, ((x - o.x[j]) * dx + (z - o.z[j]) * dz) / l2)), px = o.x[j] + dx * t, pz = o.z[j] + dz * t, d = Math.hypot(px - x, pz - z); if (d < bd) { bd = d; best = [L[q], j, t, px, pz, Math.sqrt(l2)]; } }
+        if (!best) return; var o2 = raw[best[0]], t2 = best[2] * best[5];
+        if (t2 < .6 || best[5] - t2 < .6) { var j2 = t2 < .6 ? best[1] : best[1] + 1; r.x[e] = o2.x[j2]; r.z[e] = o2.z[j2]; }
+        else { r.x[e] = best[3]; r.z[e] = best[4]; (ins[best[0]] = ins[best[0]] || []).push([best[1], best[2], best[3], best[4]]); }
+        k = key(r.x[e], r.z[e]); cnt[k] = (cnt[k] || 0) + 2; }); });
+      /* and two streets that cross on the ground without a point in common get one */
+      var did = {};
+      for (k in G0) { var g = G0[k].slice(), m = g.length; if (m > 400) continue; for (i = 0; i < m; i += 2) { var A = raw[g[i]], ai = g[i + 1]; if (!ST.test(A.p['class']) || A.p['class'] === 'motorway' || A.p.brunnel) continue;
+        for (var q = i + 2; q < m; q += 2) { var B = raw[g[q]], bi = g[q + 1]; if (A === B || !ST.test(B.p['class']) || B.p['class'] === 'motorway' || B.p.brunnel || (A.p.layer || 0) !== (B.p.layer || 0)) continue;
+          var ax = A.x[ai], az = A.z[ai], ux = A.x[ai + 1] - ax, uz = A.z[ai + 1] - az, bx = B.x[bi], bz = B.z[bi], vx = B.x[bi + 1] - bx, vz = B.z[bi + 1] - bz, den = ux * vz - uz * vx; if (Math.abs(den) < 1e-6) continue;
+          var t = ((bx - ax) * vz - (bz - az) * vx) / den, u = ((bx - ax) * uz - (bz - az) * ux) / den, lu = Math.hypot(ux, uz) || 1, lv = Math.hypot(vx, vz) || 1; if (t * lu < -.5 || (t - 1) * lu > .5 || u * lv < -.5 || (u - 1) * lv > .5) continue;   // (a corner that lies on the other line counts)
+          var id = g[i] + ':' + ai + ':' + g[q] + ':' + bi; if (did[id]) continue; did[id] = 1; var x = ax + ux * t, z = az + uz * t, na = t * lu < .8 ? ai : (1 - t) * lu < .8 ? ai + 1 : -1, nb = u * lv < .8 ? bi : (1 - u) * lv < .8 ? bi + 1 : -1; if (na >= 0 && nb >= 0) continue;
+          if (na >= 0) { x = A.x[na]; z = A.z[na]; } else if (nb >= 0) { x = B.x[nb]; z = B.z[nb]; } var kk = key(x, z); cnt[kk] = Math.max(2, cnt[kk] || 0);
+          if (na < 0 && !did[g[i] + '@' + kk]) (did[g[i] + '@' + kk] = 1, ins[g[i]] = ins[g[i]] || []).push([ai, t, x, z]); if (nb < 0 && !did[g[q] + '@' + kk]) (did[g[q] + '@' + kk] = 1, ins[g[q]] = ins[g[q]] || []).push([bi, u, x, z]); } } }
+      for (k in ins) { var r0 = raw[k]; ins[k].sort(function (a, b) { return (b[0] - a[0]) || (b[1] - a[1]); }); r0.x = r0.x.slice(); r0.z = r0.z.slice(); ins[k].forEach(function (q) { r0.x.splice(q[0] + 1, 0, q[2]); r0.z.splice(q[0] + 1, 0, q[3]); }); }
+      /* the stretches between shared points */
+      raw.forEach(function (r) { if (!ST.test(r.p['class'])) { out.push(r); return; }
+        var a = 0, n = r.x.length, bl = nameLines.length ? blvdShare(r.x, r.z) > 0.6 : false;
+        for (var i = 1; i < n; i++) { if (i < n - 1 && !(cnt[key(r.x[i], r.z[i])] > 1)) continue; var e = { x: r.x.slice(a, i + 1), z: r.z.slice(a, i + 1), p: r.p, sig: r.sig, nb: r.nb, bl: bl, L: 0 }; a = i;
+          for (var j = 1; j < e.x.length; j++) e.L += Math.hypot(e.x[j] - e.x[j - 1], e.z[j] - e.z[j - 1]); if (e.L < .06) continue;
+          if (nameLines.length && e.L > 70) e.bl = blvdShare(e.x, e.z) > 0.6;
+          e.k0 = key(e.x[0], e.z[0]); e.k1 = key(e.x[e.x.length - 1], e.z[e.z.length - 1]); e.d0 = way(e, 0); e.d1 = way(e, 1); (ends[e.k0] = ends[e.k0] || []).push([e, 0]); (ends[e.k1] = ends[e.k1] || []).push([e, 1]); ED.push(e); } });
+      function way(e, end) {   // the stretch's own direction at its start or its end, over some 6 m
+        var n = e.x.length, d = 0, i = end ? n - 1 : 0, s = end ? -1 : 1, j = i; while (d < 6 && j + s >= 0 && j + s < n) { d += Math.hypot(e.x[j + s] - e.x[j], e.z[j + s] - e.z[j]); j += s; }
+        var dx = (e.x[j] - e.x[i]) * s, dz = (e.z[j] - e.z[i]) * s, l = Math.hypot(dx, dz) || 1; return [dx / l, dz / l]; }
+      /* roundabouts: from a stretch always the leftmost way on, back at the start after a short, round, anticlockwise turn. The map data does not
+         always mark them one-way; drawn and driven they are */
+      function one(r) { return r.p.oneway == 1 || r.p.oneway === true; }
+      ED.forEach(function (e0) { [0, 1].forEach(function (rev) {
+        if (e0.rb || (rev && one(e0)) || e0.p.ramp == 1 || e0.L > 160 || e0.p.brunnel) return;
+        var path = [[e0, rev]], cur = path[0], L = e0.L, closed = e0.k0 === e0.k1, h;
+        for (h = 0; h < 20 && !closed; h++) { var f0 = cur[0], din = cur[1] ? [-f0.d0[0], -f0.d0[1]] : f0.d1, best = null, bt = -.5;
+          (ends[cur[1] ? f0.k0 : f0.k1] || []).forEach(function (q) { var f = q[0], r = q[1]; if (f === f0 || f.rb || (r && one(f)) || f.p.ramp == 1) return; var o = r ? [-f.d1[0], -f.d1[1]] : f.d0, tn = Math.atan2(din[1] * o[0] - din[0] * o[1], din[0] * o[0] + din[1] * o[1]); if (tn < 1.3 && tn > bt) { bt = tn; best = [f, r]; } });
+          if (!best) return; if (best[0] === e0) { if (best[1] !== rev) return; closed = true; break; } for (var j = 0; j < path.length; j++) if (path[j][0] === best[0]) return; path.push(best); L += best[0].L; cur = best; if (L > 440) return; }
+        if (!closed) return; var X = [], Z = [], cx = 0, cz = 0, A = 0, n, i, lo = 1e9, hi = 0, top = e0;
+        path.forEach(function (q, k) { var f = q[0], m = f.x.length; if (RANKC[f.p['class']] > RANKC[top.p['class']]) top = f; for (var i = k ? 1 : 0; i < m; i++) { X.push(f.x[q[1] ? m - 1 - i : i]); Z.push(f.z[q[1] ? m - 1 - i : i]); } }); n = X.length - 1; if (n < 5) return;
+        for (i = 0; i < n; i++) { var cr = X[i] * Z[i + 1] - X[i + 1] * Z[i]; A += cr; cx += (X[i] + X[i + 1]) * cr; cz += (Z[i] + Z[i + 1]) * cr; } if (A > -200) return; cx /= 3 * A; cz /= 3 * A;
+        for (i = 0; i < n; i++) for (var t = 0; t < 1; t += .5) { var d = Math.hypot(X[i] + (X[i + 1] - X[i]) * t - cx, Z[i] + (Z[i + 1] - Z[i]) * t - cz); lo = Math.min(lo, d); hi = Math.max(hi, d); }
+        if (hi > lo * (hi > 45 ? 1.25 : 1.34) || hi > 70) return;
+        path.forEach(function (q) { q[0].rb = true; }); out.push({ x: X, z: Z, p: Object.assign({}, top.p, { oneway: 1 }), sig: top.sig, nb: e0.nb, rb: true }); }); });
+      /* joined again where one goes straight on into the other */
+      for (k in ends) { var L = ends[k], P = [], live = L.filter(function (q) { return !q[0].rb; });
+        live.forEach(function (a) { if (a[1] !== 1) return; live.forEach(function (b) { if (b[1] !== 0 || a[0] === b[0] || a[0].sig !== b[0].sig || a[0].bl !== b[0].bl) return; var dt = a[0].d1[0] * b[0].d0[0] + a[0].d1[1] * b[0].d0[1]; if (dt > .68 || (L.length === 2 && !(cnt[k] > 2) && dt > -.5)) P.push([dt, a[0], b[0]]); }); });
+        P.sort(function (a, b) { return b[0] - a[0]; }); P.forEach(function (q) { if (q[1].next || q[2].prev) return; q[1].next = q[2]; q[2].prev = q[1]; }); }
+      function chain(e) { var X = e.x.slice(), Z = e.z.slice(), f = e, nb = e.nb; e.done = true; for (i = 0; i < ED.length && f.next && !f.next.done; i++) { f = f.next; f.done = true; nb = nb || f.nb; for (var j = 1; j < f.x.length; j++) { X.push(f.x[j]); Z.push(f.z[j]); } } out.push({ x: X, z: Z, p: e.p, sig: e.sig, nb: nb }); }
+      ED.forEach(function (e) { if (!e.rb && !e.prev && !e.done) chain(e); }); ED.forEach(function (e) { if (!e.rb && !e.done) chain(e); });
+      return out;
+    }
     var RAWN = {};   // how many way points sit on each spot: shared points (junctions) survive simplification
     raw.forEach(function (r) { for (var i = 0; i < r.x.length; i++) { var k = key(r.x[i], r.z[i]); RAWN[k] = (RAWN[k] || 0) + 1; } });
 
@@ -414,8 +485,8 @@
     }
     raw.forEach(function (r) {
       var pr = r.p; if (pr.brunnel === 'tunnel' || (+pr.layer || 0) < 0) return;
-      var sp = spec(pr, !NEAR); if (!sp) return;
-      addWay(r.x, r.z, sp, pr, false);
+      var sp = spec(pr, !NEAR, R2), n0 = W.length; if (!sp) return; if (r.rb && sp.cls === MIN) { sp.w = 7; sp.hw = 3.5; sp.sw = 1.8; sp.wl = sp.wr = 5.3; }
+      addWay(r.x, r.z, sp, pr, false); if (r.rb && W.length > n0) W[n0].rb = true;
     });
     var aero = tile.layers.aeroway || [];
     for (var fa = 0; fa < aero.length; fa++) {
@@ -483,7 +554,7 @@
       var sp = w.sp; if (!w.adopt) return sp;
       var a = null, dmin = 1e9; for (var i = 0; i < w.adopt.length; i++) { var d = Math.abs(w.adopt[i].s - s); if (d < dmin) { dmin = d; a = w.adopt[i]; } }
       if (dmin > 250) return sp;
-      var k = sm(dmin / 250), o = { cls: sp.cls, gc: dmin < 125 ? a.gc : sp.gc, one: sp.one, ramp: sp.ramp, lanes: dmin < 125 ? a.lanes || sp.lanes : sp.lanes };
+      var k = sm(dmin / 250), o = { cls: sp.cls, gc: dmin < 125 ? a.gc : sp.gc, one: sp.one, ramp: sp.ramp, link: sp.link, dgc: sp.link ? sp.dgc : dmin < 125 ? a.gc : sp.dgc, lanes: dmin < 125 ? a.lanes || sp.lanes : sp.lanes };
       o.w = a.w + (sp.w - a.w) * k; finish(o, w.blvd); return o;
     }
 
@@ -526,6 +597,7 @@
       W.forEach(function (w) { if (!w.bridge) return; var root = find(w.id); w.comp = root; w.level = w.fixLevel || ((compRaised[root] || compLen[root] > 220) ? Math.max(1, w.layer) : 0); });
     }
     var nodeH = {};
+    var GRADE = 0.09;   // roads2: a road climbs to a deck no steeper than this where its own length allows
     function heights() {
       nodeH = {};
       W.forEach(function (w) { w.H = w.bridge ? HL(w.level || 0) : w.sp.cls === MONO ? 7.5 : 0; if (w.bridge && w.H > 0) for (var i = 0; i < w.n; i++) nodeH[w.keys[i]] = Math.max(nodeH[w.keys[i]] || 0, w.H); });
@@ -536,6 +608,21 @@
         w.rA = Math.min(90, w.L * 0.5 || 1); w.rB = Math.min(90, w.L * 0.5 || 1);
         w.raised = w.H > 0 || w.hA > 0 || w.hB > 0;
       });
+      if (R2 && NEAR) {
+        var WR = W.filter(function (w) { return !w.aero && w.sp.cls <= SRV; });
+        climb(); joins(); lower(); climb(); joins();
+        WR.forEach(function (w) { w.sag = !w.bridge && !w.H && w.hA > 0 && w.hB > 0 && lone(w); });
+      }
+      /* roads2: a road that comes down from a deck is on the ground where the first street crosses it */
+      function climb() { WR.forEach(function (w) { if (w.bridge || w.H) return; var a = w.hA > 0 ? level(w, 0) : 0, b = w.hB > 0 ? level(w, 1) : 0; if (a > 0) w.rA = Math.min(90, a); if (b > 0) w.rB = Math.min(90, b); }); }
+      /* a ramp that ends on a road which is itself on its way up to a deck ends at that road's height there */
+      function joins() { for (var ps = 0; ps < 2; ps++) WR.forEach(function (w) { [0, w.n - 1].forEach(function (v, e) { var k = w.keys[v], m = 0; if (w.cut[e] || !nodeFix[k]) return; var l = NODE[k]; for (var q = 0; q < l.length; q += 2) { var o = W[l[q]], i = l[q + 1]; if (o !== w && i > 0 && i < o.n - 1 && !o.aero && o.sp.cls <= SRV) m = Math.max(m, prof(o, o.S[i])); } if (m < .3) m = 0; if (e) w.hB = m; else w.hA = m; w.raised = w.H > 0 || w.hA > 0 || w.hB > 0; }); }); }
+      /* a deck whose road reaches the ground a few metres past its end comes down on its own length, not in one drop behind it */
+      function lower() { for (var kn in nodeH) { if (nodeFix[kn]) continue; var l = NODE[kn], decks = 0, lo = 1e9, q, o; for (q = 0; q < l.length; q += 2) { o = W[l[q]]; if (o.aero || o.sp.cls > SRV) continue; if (o.bridge) { if (o.H > 0) decks++; continue; } if (o.n > 1 && isEnd(o, l[q + 1])) { var df = level(o, l[q + 1] ? 1 : 0); if (df > 0) lo = Math.min(lo, Math.max(.6, df * .12)); else if (lone(o)) lo = Math.min(lo, (l[q + 1] === 0 ? o.hB : o.hA) + o.L * .12); } }
+          if (decks === 1 && lo < nodeH[kn]) for (q = 0; q < l.length; q += 2) { o = W[l[q]]; if (o.aero || o.sp.cls > SRV || !isEnd(o, l[q + 1])) continue; if (l[q + 1] === 0) o.hA = Math.max(.3, lo); else o.hB = Math.max(.3, lo); } } }
+      /* metres from one end of a road to where it must be level, some way before the first street that crosses it on the ground; 0: none does */
+      function level(w, e) { for (var j = 1; j < w.n - 1; j++) { var i = e ? w.n - 1 - j : j, l = NODE[w.keys[i]], d = e ? w.L - w.S[i] : w.S[i]; for (var q = 0; q < l.length; q += 2) { var o = W[l[q]]; if (o !== w && !o.aero && !o.bridge && !o.sp.ramp && !o.sp.link && o.sp.cls <= MIN && !isEnd(o, l[q + 1])) return Math.max(d - 18, d * .5); } } return 0; }
+      function lone(w) { for (var i = 1; i < w.n - 1; i++) if (NODE[w.keys[i]].length > 2) return false; return true; }
     }
     heights();
     /* where a deck crosses another road it must clear it by a storey: over a road at grade or on its ramp, and over another
@@ -559,6 +646,7 @@
     }
     function prof(w, s) {
       if (!w.raised) return 0;
+      if (w.sag) return Math.abs(w.hA - w.hB) >= w.L * GRADE ? w.hA + (w.hB - w.hA) * s / (w.L || 1) : Math.max(0, w.hA - s * GRADE, w.hB - (w.L - s) * GRADE);   // a short stretch between two decks stays up instead of dipping to the ground
       var y = w.H;
       if (w.hA !== w.H) { var t = s / w.rA; if (t < 1) y += (w.hA - w.H) * (1 - t); }
       if (w.hB !== w.H) { var t2 = (w.L - s) / w.rB; if (t2 < 1) y += (w.hB - w.H) * (1 - t2); }
@@ -611,6 +699,7 @@
     function lineY(S, x, z) { return S.y + S.dy * Math.max(0, Math.min(1, ((x - S.x) * S.dx + (z - S.z) * S.dz) / S.l2)); }
     function under(w, x, z, s) { var g = gnd(x, z); return !w.span ? g : w.span.l2 ? Math.max(g - w.H + 0.5, lineY(w.span, x, z)) : Math.max(g, w.span.y + w.span.k * (w.span.d + s)); }   // (the level deck itself, w.H above this, only has to clear the ground)
 
+    if (R2 && NEAR) links();
     /* ---------- 3. junctions: where paint stops, crossings and stop bars ---------- */
     function isEnd(w, i) { return i === 0 || i === w.n - 1; }
     W.forEach(function (w) {
@@ -624,6 +713,7 @@
         var r = 0, mr = -1;
         for (var k = 0; k < others.length; k++) {
           var os = others[k].sp; mr = Math.max(mr, RANK[os.cls]);
+          if (R2 && NEAR && (os.link || others[k].rb || w.rb || w.sp.cls <= TER)) continue;   // (roads2: a turn lane does not break the street it leaves; big junctions are cut out in knots())
           if (os.cls === RAIL || os.cls === MONO || (others[k].bridge !== w.bridge && (others[k].H || 0) !== (w.H || 0))) continue;
           if (RANK[os.cls] >= RANK[w.sp.cls] || w.sp.cls === LOT || w.sp.cls === SRV) r = Math.max(r, Math.max(os.wl, os.wr) + 0.3);
         }
@@ -634,15 +724,124 @@
       last = -1; for (var b = w.n - 1; b >= 0; b--) { if (w.jr[b] > 0) last = b; w.nj[b] = last; }
     });
 
+    /* ---------- 3b. roads2: neighbours, medians and big junctions ---------- */
+    function atS(w, s) { var S = w.S, a = 0, b = w.n - 1; s = Math.max(0, Math.min(w.L, s)); while (b - a > 1) { var m = (a + b) >> 1; if (S[m] <= s) a = m; else b = m; } var L = S[b] - S[a] || 1, t = (s - S[a]) / L; return { x: w.x[a] + (w.x[b] - w.x[a]) * t, z: w.z[a] + (w.z[b] - w.z[a]) * t, tx: (w.x[b] - w.x[a]) / L, tz: (w.z[b] - w.z[a]) / L, s: s, seg: a }; }
+    function street(w) { return !w.aero && !w.masked && !w.sp.dirt && w.sp.cls <= MIN && !(w.sp.cls === MOT && !w.sp.ramp); }
+    /* the ways that leave a point: [way, index, 1 along or -1 against, direction x, z, metres of way there] */
+    function armsAt(k, all) { var l = NODE[k] || [], out = []; for (var q = 0; q < l.length; q += 2) { var w = W[l[q]], i = l[q + 1]; if (all ? w.aero || w.sp.cls > SRV : !street(w)) continue;
+      for (var sg = -1; sg <= 1; sg += 2) { var room = sg > 0 ? w.L - w.S[i] : w.S[i]; if (room < .5) continue; var p = atS(w, w.S[i] + sg * Math.min(12, room)), dx = p.x - w.x[i], dz = p.z - w.z[i], d = Math.hypot(dx, dz) || 1; out.push([w, i, sg, dx / d, dz / d, room]); } } return out; }
+    var RG;
+    function links() {
+      RG = {}; W.forEach(function (w) { if (w.aero || w.sp.cls > SRV) return; for (var i = 0; i + 1 < w.n; i++) (function (i) { cellsOf(w.x[i], w.z[i], w.x[i + 1], w.z[i + 1], function (c) { (RG[c] = RG[c] || []).push(w, i); }); })(i); });
+      /* how each end of a way goes on: into another way (they share one mitre), into the side of a street, or not at all */
+      W.forEach(function (w) { w.mit = [null, null]; w.cap = [false, false]; w.side = [null, null]; });
+      for (var k in NODE) { var A = armsAt(k, true); if (A.length < 2) continue; var P = [], used = [], i, j;
+        for (i = 0; i < A.length; i++) for (j = i + 1; j < A.length; j++) { var dt = A[i][3] * A[j][3] + A[i][4] * A[j][4], same = A[i][0] === A[j][0] && (A[i][1] === A[j][1] || A[i][0].ring); if (same || dt < (A.length === 2 ? -.3 : -.6)) P.push([same ? -9 : dt, i, j]); }
+        /* the two halves of a divided road that end in one undivided road: each comes in on its own side of it, square to it */
+        var ST3 = A.filter(function (a) { return a[0].sp.cls <= MIN; }); if (ST3.length === 3) ST3.forEach(function (u) { if (u[0].sp.one || u[0].sp.link) return; var h = ST3.filter(function (a) { return a !== u; }); if (!h.every(function (a) { return a[0] !== u[0] && a[0].sp.one && !a[0].sp.ramp && !a[0].sp.link && !a[0].rb && (a[1] === 0 || a[1] === a[0].n - 1) && a[3] * u[3] + a[4] * u[4] < -.5; }) || h[0][0] === h[1][0] || h[0][2] === h[1][2]) return;
+          P = []; A.forEach(function (_, i) { used[i] = 1; }); h.forEach(function (a) { var e = a[2] > 0 ? 0 : 1, sg = e ? 1 : -1; a[0].mit[e] = [u[3], u[4]]; a[0].side[e] = [u[3] * sg, u[4] * sg, Math.max(0, u[0].sp.hw - a[0].sp.hw)]; }); u[0].mit[u[2] > 0 ? 0 : 1] = null; });
+        P.sort(function (a, b) { return a[0] - b[0]; }); P.forEach(function (p) { if (used[p[1]] || used[p[2]]) return; used[p[1]] = used[p[2]] = true; if (p[0] === -9) return; [[p[1], p[2]], [p[2], p[1]]].forEach(function (q) { var a = A[q[0]], b = A[q[1]]; a[0].mit[a[2] > 0 ? 0 : 1] = [b[3], b[4]]; }); });
+        A.forEach(function (a, i) { if (used[i]) return; A.forEach(function (b, j) { if (b[0] === a[0] || !used[j] || b[0].sp.link || (!a[0].sp.ramp && b[0].H !== a[0].H) || RANK[b[0].sp.cls] < RANK[a[0].sp.cls]) return; var sn = Math.abs(a[3] * b[4] - a[4] * b[3]); if (b[0].rb && sn > .08) { var u = Math.min(28, ((a[0].sp.hw + 4) * Math.sqrt(Math.max(0, 1 - sn * sn)) - b[0].sp.hw + .4) / Math.max(sn, .2)); if (u > 0) (a[0].ugaps = a[0].ugaps || []).push(a[2] > 0 ? [-1, u, null, null] : [a[0].L - u, a[0].L + 1, null, null]); }   // what lies beside an arm stops short of the ring, or its corner stands on the island
+          if (sn < (b[0].rb ? .25 : a[0].sp.ramp ? .45 : .6)) return; var cut = (b[0].sp.hw - .8 - (sn < .97 && !b[0].rb ? a[0].sp.hw * Math.sqrt(1 - sn * sn) : 0)) / Math.max(sn, .5); if (cut > .5) (a[0].gaps = a[0].gaps || []).push(a[2] > 0 ? [-1, cut, null, null] : [a[0].L - cut, a[0].L + 1, null, null]); }); });   // a street that ends in the side of another stops at its edge, so its lines never lie on the other's
+        if (P.length || used.length) continue; A.forEach(function (a) { if (a[0].sp.gc > 1 || a[0].sp.link) a[0].cap[a[2] > 0 ? 0 : 1] = true; }); }   // (a corner of ends: rounded off)
+      /* a short road that only joins the two halves of a divided one is a U turn gap: a link, not a crossing street */
+      W.forEach(function (w) { if (!street(w) || w.sp.ramp || w.sp.cls > TER || w.L > 60 || w.ring) return; var a = armsAt(w.keys[0]), b = armsAt(w.keys[w.n - 1]);
+        function thru(A) { var o = null; A.forEach(function (p) { if (p[0] !== w && p[0].sp.one && p[0].sp.cls <= TER && Math.abs(p[3] * A.d[0] + p[4] * A.d[1]) < .8) o = p; }); return o; }
+        a.d = b.d = [(w.x[w.n - 1] - w.x[0]) / (w.L || 1), (w.z[w.n - 1] - w.z[0]) / (w.L || 1)]; if (w.mit[0] || w.mit[1]) return;
+        var p = thru(a), q = thru(b); if (!p || !q || p[0] === q[0] || (p[3] * p[2] * q[3] * q[2] + p[4] * p[2] * q[4] * q[2]) > -.8) return;
+        var s = Object.assign({}, w.sp); s.link = true; s.sw = 0; s.wl = s.wr = s.hw; w.sp = s; });
+    }
+    /* the other half of a divided road, to the left of a point of this one: { D: metres between the two lines, hw } */
+    function partner(w, x, z, tx, tz, max) {
+      var nx = tz, nz = -tx, best = null, bd = max;
+      cellsOf(x, z, x + nx * max, z + nz * max, function (c) { var L = RG[c]; if (!L) return; for (var q = 0; q < L.length; q += 2) { var o = L[q], i = L[q + 1]; if (!o.sp.one || o.sp.ramp || o.sp.link || o.rb || Math.abs(o.sp.cls - w.sp.cls) > 1) continue;
+        var dx = o.x[i + 1] - o.x[i], dz = o.z[i + 1] - o.z[i], l = Math.hypot(dx, dz) || 1; if ((dx * tx + dz * tz) / l > -.55) continue; var t = ((x - o.x[i]) * dx + (z - o.z[i]) * dz) / l; if (t < -1 || t > l + 1) continue;
+        var d = (o.x[i] + dx / l * t - x) * nx + (o.z[i] + dz / l * t - z) * nz; if (d > .5 && d < bd) { bd = d; best = o; } } });
+      return best ? { D: bd, hw: best.sp.hw } : null;
+    }
+    /* does a point lie on the asphalt (and m metres beside it) of a road other than w, of class cl or higher? */
+    function onRoad(x, z, w, m, cl) { var L = RG && RG[Math.floor(x / CELL) + ',' + Math.floor(z / CELL)]; if (!L) return false;
+      for (var q = 0; q < L.length; q += 2) { var o = L[q], i = L[q + 1]; if (o === w || o.sp.cls > cl || o.bridge) continue; var dx = o.x[i + 1] - o.x[i], dz = o.z[i + 1] - o.z[i], t = Math.max(0, Math.min(1, ((x - o.x[i]) * dx + (z - o.z[i]) * dz) / (dx * dx + dz * dz || 1))), ex = o.x[i] + dx * t - x, ez = o.z[i] + dz * t - z, r = o.sp.hw + m; if (ex * ex + ez * ez < r * r) return true; } return false; }
+    /* does this side of a raised piece lie on the lanes of another road at the same height (a ramp that runs onto a deck)? No wall there */
+    function atop(w, p, q, op, oq, e0, e1) {
+      for (var k = 0; k < 3; k++) { var g = .15 + .35 * k, x = (p.x + op.nx * e0) * (1 - g) + (q.x + oq.nx * e1) * g, z = (p.z + op.nz * e0) * (1 - g) + (q.z + oq.nz * e1) * g, y = p.y * (1 - g) + q.y * g, L = RG[Math.floor(x / CELL) + ',' + Math.floor(z / CELL)]; if (!L) continue;
+      for (var i = 0; i < L.length; i += 2) { var o = L[i], j = L[i + 1]; if (o === w || !o.raised) continue; var dx = o.x[j + 1] - o.x[j], dz = o.z[j + 1] - o.z[j], l2 = dx * dx + dz * dz || 1, t = ((x - o.x[j]) * dx + (z - o.z[j]) * dz) / l2; if (t < 0 || t > 1) continue; var ex = o.x[j] + dx * t - x, ez = o.z[j] + dz * t - z, r = o.sp.hw - .4; if (ex * ex + ez * ez > r * r) continue; var s = o.S[j] + t * (o.S[j + 1] - o.S[j]); if (Math.abs(under(o, x, z, s) + prof(o, s) - y) < 1.6) return true; } } return false; }
+    var KNOTS = [], BARS = [];
+    if (R2 && NEAR) knots();
+    function knots() {
+      function major(w) { return street(w) && w.sp.cls <= TER && !w.sp.link && !w.rb; }
+      var X = {}, par = {}, C = {}, k;
+      function find(a) { for (var n = 0; n < 400 && par[a] !== a; n++) a = par[a]; return a; }
+      for (k in NODE) { var l = NODE[k]; if (l.length < 4) continue; var ring = false; for (var q = 0; q < l.length; q += 2) if (W[l[q]].rb) ring = true; if (ring) continue;
+        var A = armsAt(k).filter(function (a) { return major(a[0]); }); if (A.length < 3 || !A.some(function (a) { return !a[0].sp.ramp; })) continue;
+        if (A.some(function (a) { return A.some(function (b) { return a[0] !== b[0] && Math.abs(a[3] * b[4] - a[4] * b[3]) > .42; }); })) { X[k] = A; par[k] = k; } }
+      /* the meeting points of one junction: those between the two halves of a divided road, and those whose roads would lie on each other */
+      W.forEach(function (w) { if (!street(w) || w.sp.link || w.rb) return; var last = -1; for (var i = 0; i < w.n; i++) { var k = w.keys[i]; if (!X[k]) continue; if (last >= 0) { var ds = w.S[i] - w.S[last], a = across(X[w.keys[last]], w, last), b = across(X[k], w, i), join = false;
+        a.forEach(function (p) { b.forEach(function (q) { if (p[0] !== q[0] && ds < p[0].sp.hw + q[0].sp.hw + 8) join = true; if (ds < 50 && (p[0] !== q[0] || p[1] !== q[1]) && p[0].sp.one && q[0].sp.one && (p[3] * q[3] + p[4] * q[4]) * p[2] * q[2] < -.8) join = true; }); });
+        if (join) par[find(k)] = find(w.keys[last]); } last = i; } });
+      function across(A, w, i) { var p = atS(w, w.S[i] - 12), q = atS(w, w.S[i] + 12), dx = q.x - p.x, dz = q.z - p.z, l = Math.hypot(dx, dz) || 1; return A.filter(function (a) { return a[0] !== w && Math.abs(a[3] * dz - a[4] * dx) / l > .42; }); }
+      for (k in X) { var r = find(k); (C[r] = C[r] || []).push(k); }
+      for (k in C) knot(C[k], X);
+    }
+    function knot(keys, X) {
+      var O = { x: 0, z: 0 }, ways = {}, arms = [], legs = [], i, j, k, own = {};
+      keys.forEach(function (k) { own[k] = 1; var w = W[NODE[k][0]], i = NODE[k][1]; O.x += w.x[i] / keys.length; O.z += w.z[i] / keys.length; });
+      if (Math.max(Math.abs(O.x), Math.abs(O.z)) > E + 130) return;
+      keys.forEach(function (k) { var l = NODE[k]; for (var q = 0; q < l.length; q += 2) { var w = W[l[q]], i = l[q + 1]; if (!street(w) || w.sp.link || w.rb || (w.ring && isEnd(w, i))) continue; var g = null; for (var h = 0; h < 6; h++) { var id = w.id + ':' + h; if (!ways[id]) { g = ways[id] = { w: w, a: i, b: i }; break; } if (Math.abs(w.S[ways[id].a] - w.S[i]) < 130) { g = ways[id]; break; } } if (!g) continue; g.a = Math.min(g.a, i); g.b = Math.max(g.b, i); } });   // (a way that comes back on the road's other side counts there on its own)
+      for (k in ways) { var g = ways[k], w = g.w; if (w.S[g.b] - w.S[g.a] > 130) return; g.lo = -1; g.hi = w.L + 1;
+        [[g.a, -1], [g.b, 1]].forEach(function (e) { var i = e[0], sg = e[1], s0 = w.S[i], room = sg > 0 ? w.L - s0 : s0; if (room < 4) return;
+          for (var j = i + sg; j >= 0 && j < w.n; j += sg) if (X[w.keys[j]]) { room = Math.min(room, Math.abs(w.S[j] - s0) * .5); break; }
+          var p = atS(w, s0 + sg * Math.min(room, 8)), q = atS(w, s0 + sg * Math.min(room, 40)), dx = q.x - p.x, dz = q.z - p.z, l = Math.hypot(dx, dz); if (l < 2) { dx = q.x - w.x[i]; dz = q.z - w.z[i]; l = Math.hypot(dx, dz) || 1; }
+          arms.push({ g: g, w: w, i: i, sg: sg, s0: s0, room: room, dx: dx / l, dz: dz / l }); }); }
+      /* the two halves of a road are one leg of the junction */
+      arms.sort(function (a, b) { return b.room - a.room || a.w.id - b.w.id; });
+      arms.forEach(function (a) { var L = null; legs.forEach(function (g) { if (L || g.dx * a.dx + g.dz * a.dz < .9) return; var p = atS(a.w, a.s0 + a.sg * Math.min(15, a.room)), b = g.arms[0], q = atS(b.w, b.s0 + b.sg * Math.min(15, b.room)); if (Math.abs((p.x - q.x) * g.dz - (p.z - q.z) * g.dx) < 40) L = g; });
+        if (L) L.arms.push(a); else legs.push({ dx: a.dx, dz: a.dz, arms: [a] }); });
+      var big = legs.filter(function (g) { return g.arms.some(function (a) { return a.w.sp.cls <= TER; }); }); if (legs.length < 3 || big.length < 2) return;
+      legs.forEach(function (g) { var x = 0, z = 0; g.arms.forEach(function (a) { var m = Math.min(a.room, 40); x += a.dx * m; z += a.dz * m; }); var l = Math.hypot(x, z) || 1; g.dx = x / l; g.dz = z / l; g.px = -g.dz; g.pz = g.dx; g.an = Math.atan2(g.dz, g.dx);
+        g.tn = -1e9; g.max = 1e9; g.arms.forEach(function (a) { var t = (a.w.x[a.i] - O.x) * g.dx + (a.w.z[a.i] - O.z) * g.dz; g.tn = Math.max(g.tn, t); g.max = Math.min(g.max, t + a.room - 4.8); }); g.t = g.tn + 8; });
+      legs.sort(function (a, b) { return a.an - b.an; });
+      /* where an arm crosses the line t metres out along its leg */
+      function cross(g, a, t) { var w = a.w, i = a.i, x = w.x[i], z = w.z[i], u = (x - O.x) * g.dx + (z - O.z) * g.dz, s = a.s0; if (u >= t) return { x: x, z: z, s: s };
+        for (var j = i + a.sg; j >= 0 && j < w.n; j += a.sg) { var u2 = (w.x[j] - O.x) * g.dx + (w.z[j] - O.z) * g.dz; if (u2 >= t) { var f = (t - u) / (u2 - u || 1); return { x: x + (w.x[j] - x) * f, z: z + (w.z[j] - z) * f, s: s + (w.S[j] - s) * f }; } x = w.x[j]; z = w.z[j]; s = w.S[j]; u = u2; }
+        return { x: x, z: z, s: s }; }
+      function edges(g, t) { var r = { q0: 1e9, q1: -1e9, s0: 0, s1: 0, at: [] }; g.arms.forEach(function (a) { var p = cross(g, a, t), c = secAt(a.w, p.s), q = (p.x - O.x) * g.px + (p.z - O.z) * g.pz; r.at.push({ a: a, s: p.s, q: q, hw: c.hw, x: p.x, z: p.z }); if (q - c.hw < r.q0) { r.q0 = q - c.hw; r.s0 = c.sw; } if (q + c.hw > r.q1) { r.q1 = q + c.hw; r.s1 = c.sw; } }); return r; }
+      var n = legs.length, turn;
+      for (var it = 0; it < 3; it++) {
+        legs.forEach(function (g) { g.e = edges(g, g.t); g.need = g.tn + 1.5; g.corner = null; });
+        for (i = 0; i < n; i++) { var a = legs[i], b = legs[(i + 1) % n]; turn = b.an - a.an; if (turn <= 0) turn += 2 * Math.PI; if (turn > 2.75) continue; var sn = Math.sin(turn); if (sn < .3) { if (turn < 1) return; continue; }   // (two legs that nearly lie on each other: left as it is)
+          var x = b.px * b.e.q0 - a.px * a.e.q1, z = b.pz * b.e.q0 - a.pz * a.e.q1, u = (x * b.dz - z * b.dx) / sn, v = (x * a.dz - z * a.dx) / sn, sk = Math.max(sn, .5);
+          a.corner = [O.x + a.px * a.e.q1 + a.dx * u, O.z + a.pz * a.e.q1 + a.dz * u]; a.need = Math.max(a.need, u + Math.max(b.e.s0, 1.5) / sk + .3); b.need = Math.max(b.need, v + Math.max(a.e.s1, 1.5) / sk + .3); }
+        legs.forEach(function (g) { g.tight = g.need > g.max; g.t = Math.max(g.tn + .2, Math.min(g.need, g.max, g.tn + 45)); });
+      }
+      /* raised (a junction on a deck or a ramp): no shape is laid, only the paint */
+      var soft = false, sig = 0; legs.forEach(function (g) { g.b = edges(g, g.t + 4.3); g.e = edges(g, g.t); g.b.at.concat(g.e.at).forEach(function (p) { if (Math.abs(prof(p.a.w, p.s)) > .2) soft = true; }); });
+      legs.forEach(function (g) { g.big = g.arms.some(function (a) { return a.w.sp.cls <= TER; }); g.inn = g.arms.some(function (a) { return !a.w.sp.one || a.sg < 0; }); if (g.big && (g.inn || g.arms.some(function (a) { return !a.w.sp.ramp; }))) sig++; });
+      var K = { x: O.x, z: O.z, legs: legs, soft: soft, sig: sig >= 3, id: BARS.n = (BARS.n || 0) + 1 }, half = legs.filter(function (g) { if (g.arms.length !== 1 || !g.arms[0].w.sp.one || g.arms[0].w.sp.ramp) return false; var a = g.arms[0], p = g.b.at[0], q = atS(a.w, p.s); return partner(a.w, p.x, p.z, q.tx, q.tz, 45); }).length;
+      if (!K.sig || half > 1 || (soft && legs.filter(function (g) { return g.tight; }).length * 2 >= legs.length)) return;   // a ramp that slips in, or a street that meets one half of a divided road only (its median goes on): no crossing junction
+      var mine = Math.max(Math.abs(O.x), Math.abs(O.z)) < E + .5;
+      legs.forEach(function (g) { g.b.at.forEach(function (p) { var a = p.a, w = a.w, cutS = p.s; if (a.sg > 0) a.g.hi = cutS; else a.g.lo = cutS;
+        if (mine && K.sig && !g.tight && w.sp.cls <= TER) { var q = cross(g, a, g.t + 4.2); BARS.push(K.id, q.x, q.z, g.dx, g.dz); } }); });
+      /* a turn lane that comes in between the halves has its bar on the same line */
+      if (K.sig) legs.forEach(function (g) { g.turn = []; if (g.tight) return; var t = g.t + 4.2, ax = O.x + g.dx * t + g.px * g.b.q0, az = O.z + g.dz * t + g.pz * g.b.q0, bx = O.x + g.dx * t + g.px * g.b.q1, bz = O.z + g.dz * t + g.pz * g.b.q1, seen = {};
+        cellsOf(ax, az, bx, bz, function (c) { var L = RG[c]; if (!L) return; for (var q = 0; q < L.length; q += 2) { var o = L[q], j = L[q + 1]; if (!o.sp.link || !o.sp.one || seen[o.id] || !segX(ax, az, bx, bz, o.x[j], o.z[j], o.x[j + 1], o.z[j + 1])) continue;
+          var ux = o.x[j + 1] - o.x[j], uz = o.z[j + 1] - o.z[j], l = Math.hypot(ux, uz) || 1, cs = (ux * g.dx + uz * g.dz) / l; if (cs > -.85) continue; seen[o.id] = 1; var ta = (o.x[j] - O.x) * g.dx + (o.z[j] - O.z) * g.dz, f = (t - ta) / (cs * l), x = o.x[j] + ux * f, z = o.z[j] + uz * f; g.turn.push({ q: (x - O.x) * g.px + (z - O.z) * g.pz, hw: o.sp.hw }); if (mine) BARS.push(K.id, x, z, g.dx, g.dz); } }); });
+      for (k in ways) { var h = ways[k], v = h.w; if (!v.jA) { v.jA = new Float32Array(v.n); v.jB = new Float32Array(v.n); }
+        v.jr[h.a] = v.jr[h.b] = .1; v.jB[h.a] = h.lo < 0 ? .1 : Math.max(.1, v.S[h.a] - h.lo); v.jA[h.b] = h.hi > v.L ? .1 : Math.max(.1, h.hi - v.S[h.b]); if (h.a !== h.b) { v.jA[h.a] = v.jB[h.b] = 200; }
+        near(v); if (!soft) { var dl = null, dh = null; arms.forEach(function (a) { if (a.g !== h) return; legs.forEach(function (g) { if (g.arms.indexOf(a) >= 0) { if (a.sg > 0) dh = [g.dx, g.dz]; else dl = [-g.dx, -g.dz]; } }); }); (v.gaps = v.gaps || []).push([h.lo < 0 ? h.lo : h.lo + .3, h.hi > v.L ? h.hi : h.hi - .3, dl, dh]); } }
+      if (Math.max(Math.abs(O.x), Math.abs(O.z)) < E + 90) KNOTS.push(K);
+    }
+    function near(w) { var last = -1; for (var a = 0; a < w.n; a++) { if (w.jr[a] > 0) last = a; w.pj[a] = last; } last = -1; for (var b = w.n - 1; b >= 0; b--) { if (w.jr[b] > 0) last = b; w.nj[b] = last; } }
+
     /* ---------- 4. dense points along each way, clipped to a square and kept out of the Guide's box ---------- */
     function pt(w, x, z, s, seg) { return { x: x, z: z, s: s, seg: seg, y: under(w, x, z, s) + prof(w, s) }; }
     function lerpPt(w, a, b, t) { return pt(w, a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t, a.s + (b.s - a.s) * t, a.seg); }
     /* the parts of a-b inside B and outside the Guide's box: [[t0, t1, startKind, endKind]], kinds 'sq' (square edge), 'gd' (box edge) */
-    function parts(a, b, B) {
+    function parts(a, b, B, GX) {   // GX: another box to keep out of instead of the Guide's (trafficWays)
       var t = lb(a.x, a.z, b.x, b.z, B); if (!t) return [];
       var k0 = t[0] > 0 ? 'sq' : '', k1 = t[1] < 1 ? 'sq' : '';
-      if (!GR) return [[t[0], t[1], k0, k1]];
-      var g = lb(a.x, a.z, b.x, b.z, GR); if (!g || g[1] <= t[0] || g[0] >= t[1]) return [[t[0], t[1], k0, k1]];
+      GX = GX || GR; if (!GX) return [[t[0], t[1], k0, k1]];
+      var g = lb(a.x, a.z, b.x, b.z, GX); if (!g || g[1] <= t[0] || g[0] >= t[1]) return [[t[0], t[1], k0, k1]];
       var out = [];
       if (g[0] > t[0]) out.push([t[0], g[0], k0, 'gd']);
       if (g[1] < t[1]) out.push([g[1], t[1], 'gd', k1]);
@@ -661,7 +860,7 @@
       var t2 = t * t, t3 = t2 * t, h1 = 2 * t3 - 3 * t2 + 1, h2 = t3 - 2 * t2 + t, h3 = -2 * t3 + 3 * t2, h4 = t3 - t2;
       return [h1 * w.x[i] + h2 * tx1 + h3 * w.x[i + 1] + h4 * tx2, h1 * w.z[i] + h2 * tz1 + h3 * w.z[i + 1] + h4 * tz2];
     }
-    function pieces(w, B) {
+    function pieces(w, B, GX) {
       var out = [], cur = null, prev = null, step = NEAR || w.sp.cls < MIN ? STEP : STEP * 2;
       for (var i = 0; i + 1 < w.n; i++) {
         var ax = w.x[i], az = w.z[i], bx = w.x[i + 1], bz = w.z[i + 1], L = w.S[i + 1] - w.S[i], m = Math.max(1, Math.ceil(L / step));
@@ -675,7 +874,7 @@
           var a = (s === 0 && prev) ? prev : pt(w, qa[0], qa[1], w.S[i] + L * s / m, i);
           var b = pt(w, qb[0], qb[1], w.S[i] + L * (s + 1) / m, i);
           a.seg = i; prev = b;
-          var P = parts(a, b, B);
+          var P = parts(a, b, B, GX);
           if (!P.length) { if (cur) { out.push(cur); cur = null; } continue; }
           for (var q = 0; q < P.length; q++) {
             var iv = P[q];
@@ -710,6 +909,7 @@
     }
     function jvals(w, seg, s) {   // metres past the junction behind (less its clearance) and before the one ahead
       var J = w.pj[seg], K = w.nj[Math.min(seg + 1, w.n - 1)];
+      if (w.jA) return [J >= 0 ? s - w.S[J] - (w.jA[J] || w.jr[J]) : 1e4, K >= 0 ? w.S[K] - (w.jB[K] || w.jr[K]) - s : 1e4, 0, 0];
       return [J >= 0 ? s - w.S[J] - w.jr[J] : 1e4, K >= 0 ? w.S[K] - w.jr[K] - s : 1e4, J >= 0 ? w.jc[J] : 0, K >= 0 ? w.jc[K] : 0];
     }
 
@@ -740,7 +940,7 @@
         if (w.aero) { jp = [p.s, w.L - p.s, 0, 0]; jq = [q.s, w.L - q.s, 0, 0]; if (!w.endFree[0] || w.cut[0]) { jp[0] = jq[0] = 1e4; } if (!w.endFree[1] || w.cut[1]) { jp[1] = jq[1] = 1e4; } }
         var fl = flagsBase | (jp[2] ? FL_CWA : 0) | (jp[3] ? FL_CWB : 0);
         var hp = p.y - gnd(p.x, p.z), hq = q.y - gnd(q.x, q.z), raisedQ = NEAR && w.raised && (hp > 0.3 || hq > 0.3), T = raisedQ ? GS : G;
-        var gc = sp.gc;
+        var gc = sp.link ? sp.dgc : sp.gc;
         if ((cls === LOT || cls === SRV) && env.inMask((p.x + q.x) / 2, (p.z + q.z) / 2)) continue;
         if (w.masked) continue;
         var ex1 = p.x + op.nx * sp.wl * op.mi, ez1 = p.z + op.nz * sp.wl * op.mi, ex2 = p.x - op.nx * sp.wr * op.mi, ez2 = p.z - op.nz * sp.wr * op.mi;
@@ -755,8 +955,31 @@
         var rq = T.v(fx2, yr2, fz2, 0, 1, 0, U(q.s), -sq.wr, sq.hw, cls, lanes, fl, jq[0], jq[1], gc, sq.sw, UT(q.s));
         T.quad(lp, lq, cp, cq); T.quad(cp, cq, rp, rq);
         if (raisedQ) {
+          sides(w, p, q, op, oq, sp, sq, hp, hq);
+        }
+      }
+      // round ends where a road really ends; a turning circle at a residential dead end
+      [0, 1].forEach(function (e) {
+        if (!NEAR || (cls > SRV && cls !== RACE)) return;
+        if ((e === 0 ? pc.startT : pc.endT) !== 'real' || w.seam) return;
+        var pn = e === 0 ? pc[1] : pc[n - 2]; if (w.masked || ((cls === LOT || cls === SRV) && env.inMask((pc[e ? n - 1 : 0].x + pn.x) / 2, (pc[e ? n - 1 : 0].z + pn.z) / 2))) return;   // no round end where the road's own last piece is hidden by a mask (the same test as above)
+        var p = e === 0 ? pc[0] : pc[n - 1], o = e === 0 ? offs[0] : offs[n - 1], sp = secs[e === 0 ? 0 : n - 1], bulb = cls === MIN && w.endFree[e] && !w.bridge;
+        var rad = bulb ? 12 : Math.max(sp.wl, sp.wr), sg = bulb ? 18 : 8, dir = e === 0 ? -1 : 1, jj = jvals(w, p.seg, p.s);
+        var fl = flagsBase | (bulb ? FL_BULB : 0), hw = bulb ? 10.2 : sp.hw, T2 = p.y - gnd(p.x, p.z) > 0.3 ? GS : G;
+        var cI = T2.v(p.x, p.y, p.z, 0, 1, 0, U(p.s), 0, hw, cls, sp.lanes, fl, jj[0], jj[1], sp.gc, bulb ? 1.8 : sp.sw, UT(p.s));
+        var a0 = bulb ? 0 : -Math.PI / 2, a1 = bulb ? Math.PI * 2 : Math.PI / 2, prevI = -1;
+        for (var k = 0; k <= sg; k++) {
+          var ang = a0 + (a1 - a0) * k / sg, ca = Math.cos(ang), sa = Math.sin(ang);
+          var ox = (o.tx * dir * ca + o.nx * sa) * rad, oz = (o.tz * dir * ca + o.nz * sa) * rad;
+          var vI = T2.v(p.x + ox, p.y, p.z + oz, 0, 1, 0, U(p.s), bulb ? rad : sa * rad, hw, cls, sp.lanes, fl, jj[0], jj[1], sp.gc, bulb ? 1.8 : sp.sw, UT(p.s));
+          if (prevI >= 0) T2.t(cI, prevI, vI); prevI = vI;
+        }
+      });
+    }
+    function sides(w, p, q, op, oq, sp, sq, hp, hq) {
           // walls under raised roads (a deck edge on bridges, an embankment wall on the approaches) and a parapet on top
           for (var sd = -1; sd <= 1; sd += 2) {
+            if (R2 && NEAR && atop(w, p, q, op, oq, sd * (sd > 0 ? sp.wl : sp.wr), sd * (sd > 0 ? sq.wl : sq.wr))) continue;
             var ext = sd > 0 ? sp.wl : sp.wr, exq = sd > 0 ? sq.wl : sq.wr, xp = p.x + sd * op.nx * ext * op.mi, zp = p.z + sd * op.nz * ext * op.mi, xq = q.x + sd * oq.nx * exq * oq.mi, zq = q.z + sd * oq.nz * exq * oq.mi;
             var gp = gnd(xp, zp), gq = gnd(xq, zq), deck = w.bridge && w.H > 0;
             var bp = deck ? Math.max(gp - 0.3, p.y - 1.8) : gp - 0.3, bq = deck ? Math.max(gq - 0.3, q.y - 1.8) : gq - 0.3;
@@ -790,25 +1013,6 @@
               for (var ci = 0; ci < cols.length; ci++) column(x + op.nx * cols[ci], z + op.nz * cols[ci], g - 0.5, y - 1.7, op.tx, op.tz, sp.hw > 6 ? 1.5 : 1.3);
             }
           }
-        }
-      }
-      // round ends where a road really ends; a turning circle at a residential dead end
-      [0, 1].forEach(function (e) {
-        if (!NEAR || (cls > SRV && cls !== RACE)) return;
-        if ((e === 0 ? pc.startT : pc.endT) !== 'real' || w.seam) return;
-        var pn = e === 0 ? pc[1] : pc[n - 2]; if (w.masked || ((cls === LOT || cls === SRV) && env.inMask((pc[e ? n - 1 : 0].x + pn.x) / 2, (pc[e ? n - 1 : 0].z + pn.z) / 2))) return;   // no round end where the road's own last piece is hidden by a mask (the same test as above)
-        var p = e === 0 ? pc[0] : pc[n - 1], o = e === 0 ? offs[0] : offs[n - 1], sp = secs[e === 0 ? 0 : n - 1], bulb = cls === MIN && w.endFree[e] && !w.bridge;
-        var rad = bulb ? 12 : Math.max(sp.wl, sp.wr), sg = bulb ? 18 : 8, dir = e === 0 ? -1 : 1, jj = jvals(w, p.seg, p.s);
-        var fl = flagsBase | (bulb ? FL_BULB : 0), hw = bulb ? 10.2 : sp.hw, T2 = p.y - gnd(p.x, p.z) > 0.3 ? GS : G;
-        var cI = T2.v(p.x, p.y, p.z, 0, 1, 0, U(p.s), 0, hw, cls, sp.lanes, fl, jj[0], jj[1], sp.gc, bulb ? 1.8 : sp.sw, UT(p.s));
-        var a0 = bulb ? 0 : -Math.PI / 2, a1 = bulb ? Math.PI * 2 : Math.PI / 2, prevI = -1;
-        for (var k = 0; k <= sg; k++) {
-          var ang = a0 + (a1 - a0) * k / sg, ca = Math.cos(ang), sa = Math.sin(ang);
-          var ox = (o.tx * dir * ca + o.nx * sa) * rad, oz = (o.tz * dir * ca + o.nz * sa) * rad;
-          var vI = T2.v(p.x + ox, p.y, p.z + oz, 0, 1, 0, U(p.s), bulb ? rad : sa * rad, hw, cls, sp.lanes, fl, jj[0], jj[1], sp.gc, bulb ? 1.8 : sp.sw, UT(p.s));
-          if (prevI >= 0) T2.t(cI, prevI, vI); prevI = vI;
-        }
-      });
     }
     function column(x, z, y0, y1, tx, tz, wd) {
       var h = wd / 2, c = [[tx, tz], [-tz, tx], [-tx, -tz], [tz, -tx]];
@@ -819,6 +1023,97 @@
         var cc = GS.v(x0, y1, z0, n1[0], 0, n1[1], 0, 0, 0, WALL, 2, 0, 1e4, 1e4), d = GS.v(x1, y1, z1, n1[0], 0, n1[1], 0, 0, 0, WALL, 2, 0, 1e4, 1e4);
         GS.quad(a, b, cc, d);
       }
+    }
+
+    /* ---------- 5b. roads2: a road in two layers. und: what lies beside it (sidewalks, median), at one low height under every road; else its asphalt.
+       Lifts in metres (the shader also draws asphalt a little towards the eye): sidewalks .075, turn lanes .088, freeway ramps .102, roads by class, a ring .131,
+       the junctions' shape .134, paint .16 ---------- */
+    var LIFT2 = [.13, .125, .12, .115, .11, .1, .09], UNDL = .075;
+    function ribbon2(w, pc, b0, und) {
+      var cls = w.sp.cls; if (w.aero || w.masked || cls > SRV || (und && !(w.sp.sw > 0 || w.blvd || w.rb))) return;
+      var n = pc.length, an = anchor(w, pc, PP), anT = anchor(w, pc, PT), Q = [], runs = [], i;
+      function U(s) { return an.U0 + (s - an.s0) * an.K; } function UT(s) { return anT.U0 + (s - anT.s0) * anT.K; }
+      for (i = 0; i < n; i++) {
+        var a = pc[Math.max(i - 1, 0)], b = pc[i], c = pc[Math.min(i + 1, n - 1)], d1x = b.x - a.x, d1z = b.z - a.z, d2x = c.x - b.x, d2z = c.z - b.z, l1 = Math.hypot(d1x, d1z) || 1, l2 = Math.hypot(d2x, d2z) || 1; d1x /= l1; d1z /= l1; d2x /= l2; d2z /= l2;
+        if (i === 0) { d1x = d2x; d1z = d2z; } if (i === n - 1) { d2x = d1x; d2z = d1z; }
+        if (i === 0 && pc.startT === 'real') { if (w.seam || w.rb) { var bk = pc.endT === 'real' ? pc[n - 2] : { x: w.x[w.n - 2], z: w.z[w.n - 2] }; d1x = b.x - bk.x; d1z = b.z - bk.z; l1 = Math.hypot(d1x, d1z) || 1; d1x /= l1; d1z /= l1; } else if (w.mit[0]) { d1x = -w.mit[0][0]; d1z = -w.mit[0][1]; } }
+        if (i === n - 1 && pc.endT === 'real') { if (w.seam || w.rb) { var fw = pc.startT === 'real' ? pc[1] : { x: w.x[1], z: w.z[1] }; d2x = fw.x - b.x; d2z = fw.z - b.z; l2 = Math.hypot(d2x, d2z) || 1; d2x /= l2; d2z /= l2; } else if (w.mit[1]) { d2x = w.mit[1][0]; d2z = w.mit[1][1]; } }
+        var tx = d1x + d2x, tz = d1z + d2z, tl = Math.hypot(tx, tz); if (tl < 1e-4) { tx = d2x; tz = d2z; tl = 1; } tx /= tl; tz /= tl;
+        Q.push({ x: b.x, y: b.y, z: b.z, s: b.s, seg: b.seg, nx: tz, nz: -tx, tx: tx, tz: tz, mi: Math.min(2.5, 1 / Math.max(.35, tz * d2z + tx * d2x)) });
+      }
+      [0, 1].forEach(function (e) { var h = w.side && w.side[e], q = Q[e ? n - 1 : 0]; if (!h || (e ? pc.endT : pc.startT) !== 'real') return; q.tx = h[0]; q.tz = h[1]; q.nx = h[1]; q.nz = -h[0]; q.mi = 1; q.x -= q.nx * h[2]; q.z -= q.nz * h[2]; q.half = true; });
+      /* the parts of this piece that are drawn: not what a junction's shape covers, nor the last metres before a turning circle */
+      var bulb = [0, 1].map(function (e) { return cls === MIN && w.endFree[e] && !w.bridge && !w.seam && !w.sp.dirt && (e ? pc.endT : pc.startT) === 'real' && w.L > 16; }), gaps = (w.gaps || []).concat(und && w.ugaps || []);
+      if (bulb[0]) gaps.push([-1, 8.6, null, null]); if (bulb[1]) gaps.push([w.L - 8.6, w.L + 1, null, null]);
+      runs.push(Q); gaps.forEach(function (g) { var R = []; runs.forEach(function (r) { [cutRun(w, r, -1, g[0], g[2]), cutRun(w, r, 1, g[1], g[3])].forEach(function (p) { if (p.length > 1) R.push(p); }); }); runs = R; });
+      var fb = (w.sp.one ? FL_ONE : 0) | (w.bridge && w.H > 0 ? FL_BRG : 0) | (w.sp.ramp ? FL_RAMP : 0) | (w.blvd ? FL_BLVD : 0) | (w.sp.dirt ? FL_DIRT : 0) | ((w.p.oneway == 1 || w.p.oneway === true) ? FL_TONE : 0) | (und ? FL_UND : 0);
+      var lift = und ? UNDL : w.rb ? .131 : w.sp.link ? .088 : w.sp.ramp ? .102 : LIFT2[cls];
+      runs.forEach(function (r) {
+        r.forEach(function (q) { var sp = q.sp = secAt(w, q.s); q.h = q.y - gnd(q.x, q.z); q.L = q.al = sp.hw; q.R = sp.wr; q.md = 0; q.wl = sp.wl;
+          if (w.rb) { q.wl = sp.hw + 1; q.md = 1; } else if (sp.one && !sp.ramp && !sp.link && cls > MOT) { var o = partner(w, q.x, q.z, q.tx, q.tz, 60);
+            if (q.half) { q.wl = sp.hw + 2; q.md = 1; } else if (o) { var gap = o.D - sp.hw - o.hw; q.wl = gap > 26 || q.h > .3 ? sp.hw + 1 : w.blvd ? Math.min(sp.wl, sp.hw + Math.max(0, gap / 2)) : sp.hw + Math.max(0, gap < 10 ? gap - .45 : gap / 2 + 2); q.md = 1; if (gap < 0) q.al = Math.max(sp.hw * .6, sp.hw + gap / 2); } } });
+        for (var j = 0; j + 1 < r.length; j++) {
+          var p = r[j], q = r[j + 1]; if (cls === SRV && env.inMask((p.x + q.x) / 2, (p.z + q.z) / 2)) continue;
+          var raisedQ = w.raised && (p.h > .3 || q.h > .3), T = raisedQ ? GS : G, flat = !raisedQ && !(w.raised && (p.h > .05 || q.h > .05)), sg = Math.min(p.seg, q.seg), jp = jvals(w, sg, p.s), jq = jvals(w, sg, q.s), sp = p.sp, sq = q.sp;
+          var pl = und ? p.wl : p.al, pr = und ? p.R : sp.hw, ql = und ? q.wl : q.al, qr = und ? q.R : sq.hw, fl = fb | (p.md && q.md && !w.blvd ? FL_MED : 0), gc = sp.dgc === undefined ? sp.gc : sp.dgc;
+          var A = edge(p, pl, pr), B = edge(q, ql, qr), mid = !flat ? 0 : Math.max(Math.abs(A.c - A.m), Math.abs(B.c - B.m)) > (und ? .035 : .02);
+          function edge(p, l, r) { var x0 = p.x + p.nx * l * p.mi, z0 = p.z + p.nz * l * p.mi, x1 = p.x - p.nx * r * p.mi, z1 = p.z - p.nz * r * p.mi, y0 = flat ? gnd(x0, z0) : p.y, y1 = flat ? gnd(x1, z1) : p.y; return { x0: x0, z0: z0, y0: y0, x1: x1, z1: z1, y1: y1, c: p.y, m: y1 + (y0 - y1) * r / ((l + r) || 1) }; }
+          function V(p, x, y, z, v, s, jj) { return T.v(x, y, z, 0, 1, 0, U(p.s), v, s.hw, cls, s.lanes, fl, jj[0], jj[1], gc, s.sw, UT(p.s), lift); }
+          var a0 = V(p, A.x0, A.y0, A.z0, pl, sp, jp), a1 = V(p, A.x1, A.y1, A.z1, -pr, sp, jp), b0i = V(q, B.x0, B.y0, B.z0, ql, sq, jq), b1 = V(q, B.x1, B.y1, B.z1, -qr, sq, jq);
+          if (mid) { var am = V(p, p.x, p.y, p.z, 0, sp, jp), bm = V(q, q.x, q.y, q.z, 0, sq, jq); T.quad(a0, b0i, am, bm); T.quad(am, bm, a1, b1); } else T.quad(a0, b0i, a1, b1);
+          if (raisedQ && !und) { var s1 = Object.assign({}, sp, { wl: p.wl }), s2 = Object.assign({}, sq, { wl: q.wl }); sides(w, p, q, p, q, s1, s2, p.h, q.h); }
+        }
+      });
+      if (und) return;
+      /* a round end where a road really ends (or at a bare corner of ends), a turning circle at a residential dead end */
+      [0, 1].forEach(function (e) {
+        if ((e ? pc.endT : pc.startT) !== 'real' || w.seam || w.rb || w.sp.link) return; var free = w.endFree[e]; if (!free && !w.cap[e]) return;
+        var p = Q[e ? n - 1 : 0], pn = pc[e ? n - 2 : 1]; if (cls === SRV && env.inMask((p.x + pn.x) / 2, (p.z + pn.z) / 2)) return; if (Math.abs(p.y - gnd(p.x, p.z)) > .3) return;
+        var sp = secAt(w, p.s), bl = bulb[e], rad = bl ? 12 : sp.hw, sg = bl ? 16 : 6, hw = bl ? 10.2 : sp.hw, dir = e ? 1 : -1, fl = fb | (bl ? FL_BULB : FL_PLAIN), lf = bl ? .085 : lift, jx = bl ? 1e4 : -1, prev = -1, k;
+        var cI = G.v(p.x, p.y, p.z, 0, 1, 0, U(p.s), 0, hw, cls, sp.lanes, fl, jx, jx, sp.gc, bl ? 1.8 : 0, UT(p.s), lf);
+        for (k = 0; k <= sg; k++) { var g = bl ? Math.PI * 2 * k / sg : -Math.PI / 2 + Math.PI * k / sg, ca = Math.cos(g), sa = Math.sin(g), x = p.x + (p.tx * dir * ca + p.nx * sa) * rad, z = p.z + (p.tz * dir * ca + p.nz * sa) * rad, vI = G.v(x, bl ? gnd(x, z) : p.y, z, 0, 1, 0, U(p.s), bl ? rad : 0, hw, cls, sp.lanes, fl, jx, jx, sp.gc, bl ? 1.8 : 0, UT(p.s), lf); if (prev >= 0) G.t(cI, prev, vI); prev = vI; }
+      });
+    }
+    /* the part of a run of sections before (side -1) or after (1) the place s; its new end is square to the direction d */
+    function cutRun(w, r, side, s, d) {
+      var out = [], i, n = r.length; if (side < 0 ? r[n - 1].s <= s : r[0].s >= s) return r; if (side < 0 ? r[0].s >= s : r[n - 1].s <= s) return out;
+      for (i = 0; i + 1 < n; i++) if (r[i].s < s && r[i + 1].s >= s) { var a = r[i], b = r[i + 1], t = (s - a.s) / (b.s - a.s || 1), dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1, c = { x: a.x + dx * t, y: a.y + (b.y - a.y) * t, z: a.z + dz * t, s: s, seg: a.seg }; if (d) { dx = d[0]; dz = d[1]; l = 1; }
+        c.tx = dx / l; c.tz = dz / l; c.nx = c.tz; c.nz = -c.tx; c.mi = 1; if (side < 0) { out = r.slice(0, i + 1); out.push(c); } else { out = r.slice(i + 1); out.unshift(c); } return out; }
+      return out;
+    }
+    /* a flat polygon of [x, z, u, v], cut to this tile, in cells small enough to lie on the ground */
+    function poly(R, cls, a2, lanes, fl, jA, gc, sw, lift, yOf) {
+      function clip(P, ax, v, side) { var o = [], n = P.length; for (var i = 0; i < n; i++) { var a = P[i], b = P[(i + 1) % n], da = (v - a[ax]) * side, db = (v - b[ax]) * side; if (da >= 0) o.push(a); if ((da >= 0) !== (db >= 0)) { var t = da / (da - db); o.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, a[3] + (b[3] - a[3]) * t]); } } return o; }
+      function box(P, x0, z0, x1, z1) { P = clip(P, 0, x1, 1); if (P.length > 2) P = clip(P, 0, x0, -1); if (P.length > 2) P = clip(P, 1, z1, 1); if (P.length > 2) P = clip(P, 1, z0, -1); return P; }
+      yOf = yOf || gnd; R = box(R, -E, -E, E, E); if (R.length < 3) return;
+      var x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9, i, dev = 0; R.forEach(function (p) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); });
+      var y00 = yOf(x0, z0), y10 = yOf(x1, z0), y01 = yOf(x0, z1), y11 = yOf(x1, z1); for (i = 0; i < 25; i++) { var u = (i % 5) / 4, v = Math.floor(i / 5) / 4; dev = Math.max(dev, Math.abs(yOf(x0 + (x1 - x0) * u, z0 + (z1 - z0) * v) - (y00 + (y10 - y00) * u + (y01 - y00) * v)) * 1); }
+      var CS = dev < (cls === PAINT ? .02 : .05) ? 1e4 : cls === PAINT || dev > .25 ? 10 : 20, parts = [];
+      if (CS > 1e3) parts.push(R); else for (var cx = Math.floor(x0 / CS); cx * CS < x1; cx++) for (var cz = Math.floor(z0 / CS); cz * CS < z1; cz++) { var q = box(R, cx * CS, cz * CS, (cx + 1) * CS, (cz + 1) * CS); if (q.length > 2) parts.push(q); }
+      parts.forEach(function (P) { var f = []; P.forEach(function (p) { f.push(p[0], p[1]); }); var tr = P.length === 3 ? [0, 1, 2] : env.earcut(f, null, 2), base = G.P.length / 3;
+        P.forEach(function (p) { G.v(p[0], yOf(p[0], p[1]), p[1], 0, 1, 0, p[2], p[3], a2, cls, lanes, fl, jA, jA, gc, sw, 0, lift); }); for (var i = 0; i < tr.length; i += 3) G.t(base + tr[i], base + tr[i + 1], base + tr[i + 2]); });
+    }
+    /* a big junction: one asphalt shape from stop bar to stop bar with rounded corners, the sidewalk round each corner, crossings and bars */
+    function patch(K) {
+      var L = K.legs, n = L.length, ring = [], i, k;
+      function P(g, t, q) { return [K.x + g.dx * t + g.px * q, K.z + g.dz * t + g.pz * q]; }
+      if (!K.soft) {
+        for (i = 0; i < n; i++) { var a = L[i], b = L[(i + 1) % n], tb = a.t + 4.3, ub = b.t + 4.3;
+          ring.push(P(a, tb, a.b.q0)); var inn = [P(a, tb, a.b.q1), P(a, a.t, a.e.q1)], c = a.corner, e0 = inn[1], e1 = P(b, b.t, b.e.q0), out = [P(a, tb, a.b.q1 + a.b.s1)], w0 = a.b.s1, w1 = b.b.s0;
+          if (c) for (k = 1; k < 4; k++) { var t = k / 4, u = 1 - t; inn.push([e0[0] * u * u + 2 * c[0] * u * t + e1[0] * t * t, e0[1] * u * u + 2 * c[1] * u * t + e1[1] * t * t]); }
+          inn.push(e1, P(b, ub, b.b.q0)); inn.forEach(function (p) { ring.push(p); });
+          /* the sidewalk: its outer edge is the two roads' own outer edges, up to where they meet */
+          var far = null; if (c) { var sn = a.dx * b.dz - a.dz * b.dx, A0 = P(a, 0, a.e.q1 + w0), B0 = P(b, 0, b.e.q0 - w1), x = B0[0] - A0[0], z = B0[1] - A0[1], m = (x * b.dz - z * b.dx) / sn; far = [A0[0] + a.dx * m, A0[1] + a.dz * m]; }
+          var N = inn.length, u0 = 0; for (k = 1; k < N; k++) { var s = k / (N - 1); if (k === N - 1) out.push(P(b, ub, b.b.q0 - w1)); else if (far) out.push(k === 1 && Math.hypot(far[0] - inn[1][0], far[1] - inn[1][1]) > 14 ? P(a, a.t, a.e.q1 + w0) : far); else out.push(k === 1 ? P(a, a.t, a.e.q1 + w0) : P(b, b.t, b.e.q0 - w1)); }
+          if (w0 > .1 || w1 > .1) for (k = 0; k + 1 < N; k++) { var h = Math.hypot(inn[k + 1][0] - inn[k][0], inn[k + 1][1] - inn[k][1]), v0 = 5 + Math.hypot(out[k][0] - inn[k][0], out[k][1] - inn[k][1]), v1 = 5 + Math.hypot(out[k + 1][0] - inn[k + 1][0], out[k + 1][1] - inn[k + 1][1]);
+            var q4 = [[inn[k][0], inn[k][1], u0, 5], [inn[k + 1][0], inn[k + 1][1], u0 + h, 5], [out[k + 1][0], out[k + 1][1], u0 + h, v1], [out[k][0], out[k][1], u0, v0]]; if (Math.hypot(out[k][0] - out[k + 1][0], out[k][1] - out[k + 1][1]) < .05) q4.pop(); poly(q4, SEC, 5, 2, FL_UND, 1e4, 3, 3, UNDL); u0 += h; } }
+        poly(ring.map(function (p) { return [p[0], p[1], p[0] - K.x, p[1] - K.z]; }), SEC, 1e3, 2, FL_PLAIN, -1, 2, 0, .134);
+      }
+      if (K.sig) L.forEach(function (g) { if (g.tight) return;
+        (K.soft ? g.e.at : [null]).forEach(function (p) { var q0 = p ? p.q - p.hw + .2 : Math.max(g.e.q0, g.b.q0) + .2, q1 = p ? p.q + p.hw - .2 : Math.min(g.e.q1, g.b.q1) - .2; strip(g, g.t + .4, g.t + 3.4, q0, q1, 0, p); });
+        g.b.at.forEach(function (p) { if (p.a.w.sp.one && p.a.sg > 0) return; strip(g, g.t + 3.8, g.t + 4.25, p.q - p.hw + .2, p.a.w.sp.one ? p.q + p.hw - .2 : p.q, 1, K.soft ? p : null); }); if (!K.soft) g.turn.forEach(function (p) { strip(g, g.t + 3.8, g.t + 4.25, Math.max(g.b.q0, p.q - p.hw + .2), Math.min(g.b.q1, p.q + p.hw - .2), 1, null); }); });
+      function strip(g, t0, t1, q0, q1, kind, on) { var yf = null; if (on) { var w = on.a.w; yf = function (x, z) { var t = (x - K.x) * g.dx + (z - K.z) * g.dz, s = Math.max(0, Math.min(w.L, on.s + on.a.sg * (t - (kind ? g.t + 4.3 : g.t)))), c = atS(w, s); return under(w, c.x, c.z, s) + prof(w, s); }; }
+        poly([[t0, q0], [t1, q0], [t1, q1], [t0, q1]].map(function (p) { var o = P(g, p[0], p[1]); return [o[0], o[1], p[0], p[1]]; }), PAINT, 1, kind, 0, 1e4, 2, 0, .16, yf); }
     }
 
     /* ---------- 6. lamps (the Guide's kinds, spacing and sides), traffic, parked cars ---------- */
@@ -841,11 +1136,12 @@
         fn(s, a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t, a.y + (b.y - a.y) * t, (b.x - a.x) / Ls, (b.z - a.z) / Ls, a.seg, i);
       }
     }
+    function inJ(w, seg, s) { var j = jvals(w, seg, s); return j[0] < 1 || j[1] < 1; }   // inside a junction
     function lampsAlong(w, pc, inst) {
-      var sp = w.sp, gc = sp.gc; if (gc < 0 || gc > 4) return;
+      var sp = w.sp, gc = sp.gc; if (gc < 0 || gc > 4 || sp.link) return;
       if (w.blvd && sp.one) {   // the Guide's Boulevard: LED standards in the median, lower lanterns along the sidewalk
-        along(w, pc, 30, function (s, x, z, y, tx, tz) { var nx = tz, nz = -tx, o = sp.hw + 1.6; addLamp(x + nx * o, z + nz * o, y, 1, -nx, -nz, tx, tz, 12, inst); });
-        along(w, pc, 42, function (s, x, z, y, tx, tz) { var nx = tz, nz = -tx, o = -(sp.hw + 5.5); addLamp(x + nx * o, z + nz * o, y, 2, nx, nz, tx, tz, 6.5, inst); });
+        along(w, pc, 30, function (s, x, z, y, tx, tz, seg) { var nx = tz, nz = -tx, o = sp.hw + 1.6; if (R2 && NEAR) { if (inJ(w, seg, s)) return; var ot = partner(w, x, z, tx, tz, 30); if (ot) o = Math.min(o, ot.D / 2); } addLamp(x + nx * o, z + nz * o, y, 1, -nx, -nz, tx, tz, 12, inst); });
+        along(w, pc, 42, function (s, x, z, y, tx, tz, seg) { var nx = tz, nz = -tx, o = -(sp.hw + 5.5); if (R2 && NEAR && inJ(w, seg, s)) return; addLamp(x + nx * o, z + nz * o, y, 2, nx, nz, tx, tz, 6.5, inst); });
         return;
       }
       var S = gc <= 1 ? 55 : gc === 2 ? 42 : gc === 3 ? 48 : 70, kk = gc <= 1 ? 6 : gc <= 3 ? 0 : 5, h = gc <= 1 ? 12 : gc === 4 ? 8 : 10;
@@ -856,6 +1152,7 @@
           if (gc === 4 && (sd > 0) !== (i % 2 === 1)) continue;
           if (sp.one && gc <= 2 && sd > 0) continue;
           var o = sd * (sec.w / 2 + 1.5);
+          if (R2 && NEAR && ((sp.one && sd > 0 && gc === 3 && partner(w, x, z, tx, tz, 30)) || onRoad(x + nx * o, z + nz * o, w, 0.2, TER))) continue;   // (roads2: none in a median, none on another road's lanes)
           addLamp(x + nx * o, z + nz * o, y + (w.raised ? 0.9 : 0), kk, -nx * sd, -nz * sd, tx, tz, h, inst);
         }
       });
@@ -880,6 +1177,27 @@
         }
         i0 = i1;
       }
+    }
+    /* the roads that carry traffic, for the main thread (ground.js trafficSim): a list of numbers, 14 for each piece of road (points, class,
+       Guide class, one-way section, ways allowed: 1 along and 2 against, ramp, Boulevard, lanes a side, left and right edge with sidewalk, a
+       roundabout's ring, 3 spare) and then x, y, z and half width of each point. Freeways, ramps and roads down to tertiary; never a local street, a lot's aisle, a
+       drive, an alley, a path, a track or rails, nor a road that a landmark hides. Into the Guide's box they run on for 250 m, where the two
+       traffics hand over. Where a road's lanes change the piece is cut in two. */
+    function trafficWays() {
+      var out = [], GI = GR && GR[2] - GR[0] > 600 && GR[3] - GR[1] > 600 ? [GR[0] + 250, GR[1] + 250, GR[2] - 250, GR[3] - 250] : null;
+      W.forEach(function (w) {
+        var sp = w.sp, gc = sp.gc; if (w.aero || w.masked || sp.dirt || sp.cls > TER || !(gc >= 0 && gc <= 3)) return;
+        var one = !!sp.one, dirs = one ? 1 : +w.p.oneway === -1 ? 2 : 3;
+        pieces(w, MY, GI).forEach(function (pc) {
+          var cur = null, n = pc.length; if (n < 2) return;
+          for (var i = 0; i < n; i++) {
+            var p = pc[i], c = secAt(w, p.s), c2 = i + 1 < n ? secAt(w, (p.s + pc[i + 1].s) / 2) : null, lp = c2 && (one ? Math.max(1, c2.lanes) : Math.max(1, Math.floor(c2.lanes / 2))), g2 = c2 && Math.max(0, Math.min(3, c2.gc));
+            if (cur !== null) { out.push(p.x, p.y, p.z, c.hw); out[cur]++; }
+            if (c2 && (cur === null || out[cur + 7] !== lp || out[cur + 2] !== g2)) { cur = out.length; out.push(1, sp.cls, g2, one ? 1 : 0, dirs, sp.ramp || sp.link ? 1 : 0, w.blvd ? 1 : 0, lp, c2.wl, c2.wr, w.rb ? 1 : 0, 0, 0, 0, p.x, p.y, p.z, c.hw); }
+          }
+        });
+      });
+      return out;
     }
     var staticQ = [];
     function staticLight(x, y, z, r, g, b, size, period, phase, fc) { staticQ.push([x, y, z, r, g, b, size, period || 0, period ? (phase || 0) : (fc === undefined ? 2 : fc)]); }
@@ -913,6 +1231,7 @@
             if (ihJ(k, sd, seed) >= occ) continue;
             var sg = sd ? 1 : -1, cx = x0 + nx * sg * 6.3, cz = z0 + nz * sg * 6.3;
             if (!inTile(cx, cz) || nCars >= carCap || inGuide(cx, cz, 0) || env.inMask(cx, cz)) continue;
+            if (R2 && onRoad(cx, cz, w, 2.6, MIN)) continue;   // never in a street that only passes the lot
             var h = ihJ(k, sd, seed + 3), ci = 0; while (h >= CARP[ci]) ci++;
             var jr = (hash2(k * 2 + sd, seed) - 0.5) * 0.08;
             box(cx, y0, cz, rot + jr, 1.84, 0.74, 4.6, 1, 1.62, 0.6, 2.5, 0.92, sg * -0.15, 0.2, CARCOL[ci]); nCars++;
@@ -965,11 +1284,13 @@
     /* ---------- run over the ways ---------- */
     var lotSeedBase = pmod(tseed, 600), MY = [-E, -E, E, E];
     var order = W.slice().sort(function (a, b) { return (RANK[a.sp.cls] - RANK[b.sp.cls]) || ((a.H || 0) - (b.H || 0)); });
+    var NEW = R2 && NEAR, PCS = NEW ? order.map(function (w) { return pieces(w, MY); }) : null;
+    if (NEW) order.forEach(function (w, i) { PCS[i].forEach(function (pc) { if (pc.length > 1) ribbon2(w, pc, 0, true); }); });   // everything that lies beside a road first, under every road
     for (var oi = 0; oi < order.length; oi++) {
-      var w = order[oi], seed = (lotSeedBase + w.id * 7) % 997, pcs = pieces(w, MY);
+      var w = order[oi], seed = (lotSeedBase + w.id * 7) % 997, pcs = NEW ? PCS[oi] : pieces(w, MY);
       for (var pi = 0; pi < pcs.length; pi++) {
         var pc = pcs[pi]; if (pc.length < 2) continue;
-        ribbon(w, pc, seed);
+        if (NEW && !w.aero && w.sp.cls <= SRV) ribbon2(w, pc, seed, false); else ribbon(w, pc, seed);
         if (w.aero) airportLights(w, pc);
         else if (w.sp.cls === LOT) lotStuff(w, pc, seed);
         else { lampsAlong(w, pc, true); trafficAlong(w, pc); }
@@ -980,6 +1301,8 @@
         if (nearE) for (var ny = -1; ny <= 1; ny++) for (var nx = -1; nx <= 1; nx++) { if (!nx && !ny) continue; pieces(w, [-E + nx * TS, -E + ny * TS, E + nx * TS, E + ny * TS]).forEach(function (pc2) { if (pc2.length > 1) lampsAlong(w, pc2, false); }); }
       }
     }
+
+    if (NEW) KNOTS.forEach(patch);
 
     /* ---------- 8. aprons: concrete pads, floodlight masts ---------- */
     var APRONS = [];
@@ -1072,13 +1395,15 @@
     }
 
     /* ---------- pack ---------- */
-    if (!G.I.length && !GS.I.length && !nLight && !nBox) return null;
+    var TW = NEAR && params.traffic2 ? trafficWays() : null;
+    if (!G.I.length && !GS.I.length && !nLight && !nBox && !(TW && TW.length)) return null;
     var d = { lm: LM, lmN: NL, tint: TC, tN: TN, nBox: nBox, nLight: nLight };
     if (params.whole && !NEAR && G.I.length) {   // &cells=0, mid: triangles by quadrant, so the main thread can leave out the ones under the near circle
       var Q = [[], [], [], []], I = G.I, P = G.P;
       for (var ti = 0; ti < I.length; ti += 3) { var cxq = P[3 * I[ti]] + P[3 * I[ti + 1]] + P[3 * I[ti + 2]], czq = P[3 * I[ti] + 2] + P[3 * I[ti + 1] + 2] + P[3 * I[ti + 2] + 2]; Q[(cxq >= 0 ? 1 : 0) + (czq >= 0 ? 2 : 0)].push(I[ti], I[ti + 1], I[ti + 2]); }
       G.I = Q[0].concat(Q[1], Q[2], Q[3]); d.groups = [0, Q[0].length, Q[0].length, Q[1].length, Q[0].length + Q[1].length, Q[2].length, Q[0].length + Q[1].length + Q[2].length, Q[3].length];
     }
+    if (TW && TW.length) { d.tw = new Float32Array(TW); if (BARS.length) d.tb = new Float32Array(BARS); }
     G.pack(d, ''); if (GS.I.length) GS.pack(d, 's_');
     if (!params.whole) [[G, ''], [GS, 's_']].forEach(function (m) { if (!m[0].I.length) return; var q = inCells(m[0].I, m[0].P, TS, 8); d[m[1] + 'index'] = q.index; d[m[1] + 'cells'] = q.cells; });
     if (nBox) { d.nPost = nPost; d.bP = new Float32Array(BOX.P.concat(BOXP.P)); d.bA = new Float32Array(BOX.A.concat(BOXP.A)); d.bB = new Float32Array(BOX.B.concat(BOXP.B)); d.bO = new Float32Array(BOX.O.concat(BOXP.O)); d.bC = new Float32Array(BOX.C.concat(BOXP.C)); }

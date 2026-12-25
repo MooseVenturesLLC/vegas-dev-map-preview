@@ -10,7 +10,7 @@
   'use strict';
   var SITE = 'https://vegasdevmap.com/';
   var here = (document.currentScript && document.currentScript.src) || location.href;
-  var DEFAULT_URL = new URL('../data/projects.json?v=1224125307', here).href;
+  var DEFAULT_URL = new URL('../data/projects.json?v=1225052007', here).href;
 
   var CATEGORIES = {
     nonTourism: { key: 'nonTourism', label: 'Non-Tourism', color: '#1c40b4', order: 1 },
