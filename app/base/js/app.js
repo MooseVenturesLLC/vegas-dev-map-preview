@@ -39,11 +39,12 @@ var rig={tx:0,tz:0,dist:6000,tdist:6000,minD:260,maxD:16000,homeD:6000,vx:0,vz:0
 function rubber(v,lo,hi){if(v>hi)return hi+RB*(1-Math.exp(-(v-hi)/RB));if(v<lo)return lo-RB*(1-Math.exp(-(lo-v)/RB));return v}
 function tiltFor(d){var k=clamp(Math.log(d/rig.minD)/Math.log(Math.max(1.01,rig.homeD/rig.minD)),0,1);if(TOP)return TOP_TILT*topK(d);return lerp(TILT_NEAR,TILT,VX.smooth(0,1,k))}
 function curTilt(){var t=rubber(tiltFor(rig.dist)+rig.tilt,TILT_MIN,tiltMax());return TOP?Math.max(0,t):t} // VDM: in top view never past straight down
-/* VDM: &near=<120 to 400>: a switch to TRY a closer camera (2026-12-24, brief NEAR-41). Without it NEAR is 0 and minAt is rig.minD, as ever.
+/* VDM: how close a visitor's own zoom may come away from the Strip (2026-12-24, brief NEAR-41). OWNER'S DECISION of 2026-12-24 ("Yes, closer"):
+   200 m is the rule; &near=<120 to 400> sets another distance, &near=0 gives the old limit (NEAR is 0 and minAt is rig.minD, as before that day).
    rig.minD itself never changes: the framing of a place or project goes on reading it. Only the visitor's own zoom asks minAt: NEAR metres
    away from the Strip, today's rig.minD inside the hand-built Strip's box, and an even ease between the two over the NEAR_EASE metres
    outside the box. nearHold eases a visitor out who drags from outside into the box. */
-var NEAR=+((/[?&]near=(\d+(?:\.\d+)?)(?:&|$)/.exec(location.search)||[])[1]||0),NEAR_EASE=400;if(!(NEAR>=120&&NEAR<=400))NEAR=0;
+var NEAR_Q=/[?&]near=([^&]*)/.exec(location.search),NEAR=NEAR_Q?+NEAR_Q[1]:200,NEAR_EASE=400;if(!(NEAR>=120&&NEAR<=400))NEAR=0;
 function minAt(x,z){if(!NEAR||!S)return rig.minD;var b=S.bbox,k=VX.smooth(0,NEAR_EASE,Math.hypot(Math.max(b.x0-x,0,x-b.x1),Math.max(-b.y1-z,0,z+b.y0)));
   return k<=0?rig.minD:k>=1?NEAR:Math.exp(lerp(Math.log(rig.minD),Math.log(NEAR),k))}
 function minNow(d){return NEAR?Math.min(minAt(rig.tx,rig.tz),d):rig.minD} // never pushes out a camera (at d) that already stands closer: nearHold does that, gently

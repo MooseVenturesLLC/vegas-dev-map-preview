@@ -333,7 +333,7 @@
     function LngLat(lng, lat) { return { lng: lng, lat: lat, toArray: function () { return [lng, lat]; } }; }
     function pad(p) { p = p == null ? 0 : p; return typeof p === 'number' ? { top: p, bottom: p, left: p, right: p } : { top: p.top || 0, bottom: p.bottom || 0, left: p.left || 0, right: p.right || 0 }; }
     function curBearing() { return wrap((C.AZ + C.curYaw()) / D2R); }
-    /* the closest a move may end. Today's rig.minD, always, without the switch &near= (app/base/js/app.js). With it, closer only when the
+    /* the closest a move may end. rig.minD, always, with &near=0 (app/base/js/app.js). Otherwise (200 m is the rule since 2026-12-24), closer only when the
        visitor's own zoom asks: the + button (`own`), a #v= address, a turn or a pan that keeps the distance, and the way back to where
        the visitor was. A project, a place button or a searched place never comes closer than today. */
     function least(o, w, own) {
@@ -620,7 +620,7 @@
     note.innerHTML = 'The 3D map needs a newer device or browser, so this is a still picture of it. <a href="' + new URL('../dashboard/', SRC_CG).href + '" style="color:#ffd9a8">Open the Project Dashboard</a>';
     document.body.appendChild(box); document.body.appendChild(note);
     if (flatUI(fr, TL, BR)) return;   // the interface runs on the picture: its own dots, menu, search and project panel
-    fetch(new URL('../data/projects.json?v=1224102907', SRC_CG).href).then(function (r) { return r.json(); }).then(function (d) {
+    fetch(new URL('../data/projects.json?v=1224125307', SRC_CG).href).then(function (r) { return r.json(); }).then(function (d) {
       (d.features || []).forEach(function (f) { var c = f.geometry && f.geometry.coordinates, p = f.properties || {}; if (!c) return;
         var x = (c[0] - TL[0]) / (BR[0] - TL[0]), y = (TL[1] - c[1]) / (TL[1] - BR[1]); if (x < 0 || x > 1 || y < 0 || y > 1) return;
         var a = document.createElement('a'); a.href = new URL('../dashboard/?q=' + encodeURIComponent(p.name || ''), SRC_CG).href; a.title = p.name || '';
